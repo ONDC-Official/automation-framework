@@ -74,7 +74,7 @@ export function buildTraceability(
     ...errors.codes.map((c) => ({
       id: `error:${c.code}`,
       kind: "error" as const,
-      title: `${c.class} ${c.reason}`,
+      title: `${c.class} ${c.name}${c.reason === null ? " (transport)" : ""}`,
       phase: null,
       source: c.source,
       citedBy: [],

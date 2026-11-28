@@ -8,6 +8,7 @@ import { buildErrorCatalogue } from "./catalogue.ts";
 import { GenerateError } from "./errors-util.ts";
 import { buildRouteTable } from "./routes.ts";
 import { buildSchemaBundle } from "./schemas.ts";
+import { buildTemplates } from "./templates.ts";
 import type { PrdFixture, ScenarioFixture } from "./trace.ts";
 import { buildTraceability } from "./trace.ts";
 
@@ -16,6 +17,7 @@ export const OUTPUTS = {
   routes: "packages/fd-routes/generated/routes.json",
   schemas: "packages/fd-schemas/generated/schemas.json",
   errors: "packages/fd-errors/generated/errors.json",
+  templates: "packages/fd-templates/generated/templates.json",
   traceability: "traceability/matrix.json",
 } as const;
 
@@ -59,6 +61,7 @@ export function generateAll(root: string): Record<keyof typeof OUTPUTS, string> 
   const routes = buildRouteTable(spec);
   const schemas = buildSchemaBundle(spec);
   const catalogue = buildErrorCatalogue(spec, supplement);
+  const templates = buildTemplates(spec, routes, schemas);
   const traceability = buildTraceability(routes, catalogue, prd, scenarios, {
     "fd-prd-v3.md": sha("fd-prd-v3.md"),
     "docs-site/docs/getting-started/testing.md": sha("docs-site/docs/getting-started/testing.md"),
@@ -67,6 +70,7 @@ export function generateAll(root: string): Record<keyof typeof OUTPUTS, string> 
     routes: stableStringify(routes),
     schemas: stableStringify(schemas),
     errors: stableStringify(catalogue),
+    templates: stableStringify(templates),
     traceability: stableStringify(traceability),
   };
 }

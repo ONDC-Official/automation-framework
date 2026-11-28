@@ -49,7 +49,8 @@ receiver could match one concrete path, so matching needs no precedence rule.
 
 ## Schema bundle — `packages/fd-schemas/generated/schemas.json`, format `fd-schema-bundle/1`
 
-One self-contained JSON Schema 2020-12 document, `$id` `urn:ondc:fd:schema-bundle`:
+One self-contained JSON Schema 2020-12 document, `$id` `urn:ondc:fd:schema-bundle`. Its format
+id is in `bundleFormat`, not `format`, which at a schema's root is the string-format keyword:
 
 - `$defs.<Name>` — every `components.schemas` entry, with each `#/components/schemas/X`
   reference rewritten to `#/$defs/X`. Any other reference inside a schema fails generation.
@@ -62,11 +63,32 @@ One self-contained JSON Schema 2020-12 document, `$id` `urn:ondc:fd:schema-bundl
 ## Error catalogue — `packages/fd-errors/generated/errors.json`, format `fd-error-catalogue/1`
 
 ```
-{ format, spec: { version, sha256 }, codes: [{ code, class, reason, retryable, meaning, source }] }
+{ format, spec: { version, sha256 }, codes: [{ code, class, reason, name, retryable, meaning, source }] }
 ```
 
-Sorted by code. `source` is `spec` for the spec's 24 codes and `workbench` for the 23
-provisional codes in `spec/supplements/error-codes.yaml`.
+Sorted by code. `source` is `spec` for the spec's 24 codes and `workbench` for the
+provisional codes in `spec/supplements/error-codes.yaml`: 23 **reason codes** (90xx), for the
+RejectionReasons the spec gives no code, and 12 **transport codes** (91xx), for rejections the
+spec requires — malformed, unsigned, expired `ttl`, replay with another body, too large — but
+allocates neither a code nor a reason. A transport code has `reason: null`; `name` is the
+reason, or the transport code's own label (`SIGNATURE_INVALID`).
+
+## Templates — `packages/fd-templates/generated/templates.json`, format `fd-templates/1`
+
+```
+{ format, spec: { version, sha256 }, templates: { <action>: { request?: { body, source }, response?: { body, source } } } }
+```
+
+A body for every action: `request` for every POST (operations, callbacks, webhooks), `response`
+for every SYNC operation's business answer. In order of preference a template is the action's
+own worked example (`example:<Name>`); a worked example of the same shared body under another
+action, with `context.action` and the envelope's mode, role and reply linkage set for this one
+(`example:<Name> as <action> (from <action>)`); or assembled from the schema, re-using the
+fullest valid sub-object the worked examples hold for each schema slot (`assembled`). Strings a
+schema constrains by `pattern` and no harvested value covers take a fixed sample
+(`PATTERN_SAMPLES`), each tested against its pattern. Every template validates against the
+schema bundle, or generation fails. The playground personalises them per request; their
+business figures are the examples', not computed.
 
 ## Traceability matrix — `traceability/matrix.json`, format `fd-traceability/1`
 

@@ -1,0 +1,41 @@
+{
+  "generator": "ondc-crypto-sdk-nodejs@2.1.1 + libsodium-wrappers@0.7.15",
+  "vectors": [
+    {
+      "seedHex": "1111111111111111111111111111111111111111111111111111111111111111",
+      "body": "{\"context\":{\"action\":\"quote_request\"},\"message\":{}}",
+      "created": "1758084510",
+      "expires": "1758088110",
+      "privateKey": "ERERERERERERERERERERERERERERERERERERERERERHQSrIydCu0qzoTaL1GFeTm0CJKtxoBa6+FIKMyyXeHNw==",
+      "publicKey": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc=",
+      "subscriberId": "fd.example.in",
+      "uniqueKeyId": "k1",
+      "signingString": "(created): 1758084510\n(expires): 1758088110\ndigest: BLAKE-512=I28EdL4AhM81mRgYX3o/y5wcWaVSdh+7NkOBQr+x2ZQ7C3ixdB1xyUPfEl4VYtQFQeo/JjvjEsVReDbm3s667A==",
+      "authorization": "Signature keyId=\"fd.example.in|k1|ed25519\",algorithm=\"ed25519\",created=\"1758084510\",expires=\"1758088110\",headers=\"(created) (expires) digest\",signature=\"n0Ni5aJvqtIUAPFKZekmhMB5rZiqmPs+I12Nj7uspfQEvqjETJH4TwmNx7V6MR+ZQ3C3tbVNu3zq/WHeYpkMCA==\""
+    },
+    {
+      "seedHex": "a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a73c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+      "body": "",
+      "created": "1758084600",
+      "expires": "1758084630",
+      "privateKey": "p6enp6enp6enp6enp6enpzw8PDw8PDw8PDw8PDw8PDy8k4P81+MP9Ob9ubAvD2S5f/cexVrF1T+/5TR/J2CrLg==",
+      "publicKey": "vJOD/NfjD/Tm/bmwLw9kuX/3HsVaxdU/v+U0fydgqy4=",
+      "subscriberId": "fd.example.in",
+      "uniqueKeyId": "k1",
+      "signingString": "(created): 1758084600\n(expires): 1758084630\ndigest: BLAKE-512=eGoC90IBWQPGxv2FJVLScpEvR0DhWEdhiobiF/cfVBnSXhAxr+5YUxOJZESTTrBLkDpoWxRIt1XVb3Aa/pvizg==",
+      "authorization": "Signature keyId=\"fd.example.in|k1|ed25519\",algorithm=\"ed25519\",created=\"1758084600\",expires=\"1758084630\",headers=\"(created) (expires) digest\",signature=\"Gw5Zo/efX6B8+JkKx11eUTN/wzPgoOZCt7ASQ16FhEkrcbXuj1vpV7wNfLFZZHDaFjbi2kcAioNSwOWcUm25Cw==\""
+    },
+    {
+      "seedHex": "0000000000000000000000000000000000000000000000000000000000000001",
+      "body": "{\"text\":\"₹5,00,000 — नमस्ते\"}",
+      "created": "1700000000",
+      "expires": "1700003600",
+      "privateKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFMtav2rXn79au8yvzCadhc0mUe1LiFtYafJBrt8KW6KQ==",
+      "publicKey": "TLWr9q15+/WrvMr8wmnYXNJlHtS4hbWGnyQa7fCluik=",
+      "subscriberId": "fd.example.in",
+      "uniqueKeyId": "k1",
+      "signingString": "(created): 1700000000\n(expires): 1700003600\ndigest: BLAKE-512=77wgJ7OWOmRm5aONAXx4enQF6LrCQQkaB+8rKPPSmam+KFkmut6269S7EVjN/xI1mOw4xRRm2CVNrUN3rKNHQQ==",
+      "authorization": "Signature keyId=\"fd.example.in|k1|ed25519\",algorithm=\"ed25519\",created=\"1700000000\",expires=\"1700003600\",headers=\"(created) (expires) digest\",signature=\"NIrOUpz/kxzej/FigkLglmRS6rFondKBFttjX8tCM/vIMiFzz67zVP+i24NCTEc2HbVYtoSUfaWj8LukI6//AA==\""
+    }
+  ]
+}

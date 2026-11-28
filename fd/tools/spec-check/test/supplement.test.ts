@@ -74,6 +74,27 @@ describe("the workbench error-code supplement", () => {
   mutation("SUP-04 codes one reason twice", ["SUP-04"], (s) => {
     codes(s)["FD-IDENTITY-9099"] = { class: "IDENTITY", reason: "KYC_FAILED", retryable: false, meaning: "dup" };
   });
+  const transport = (s: ErrorCodeSupplement) => s.doc["transportCodes"] as JsonObject;
+  mutation("SUP-05 transport code outside 91xx", ["SUP-05"], (s) => {
+    transport(s)["FD-PROTOCOL-9201"] = transport(s)["FD-PROTOCOL-9101"]!;
+    delete transport(s)["FD-PROTOCOL-9101"];
+  });
+  mutation("SUP-05 transport code named like a RejectionReason", ["SUP-05"], (s) => {
+    (transport(s)["FD-PROTOCOL-9101"] as JsonObject)["name"] = "QUOTE_EXPIRED";
+  });
+  mutation("SUP-05 transport code carrying a reason", ["SUP-05"], (s) => {
+    (transport(s)["FD-PROTOCOL-9101"] as JsonObject)["reason"] = "KYC_FAILED";
+  });
+  mutation("SUP-05 two transport codes with one name", ["SUP-05"], (s) => {
+    (transport(s)["FD-PROTOCOL-9102"] as JsonObject)["name"] = "BODY_NOT_JSON";
+  });
+  mutation("SUP-05 transport code in the wrong class range", ["SUP-05"], (s) => {
+    (transport(s)["FD-PROTOCOL-9103"] as JsonObject)["class"] = "TECHNICAL";
+  });
+  mutation("SUP-03 reason code in the transport range", ["SUP-03"], (s) => {
+    codes(s)["FD-CONSENT-9101"] = codes(s)["FD-CONSENT-9001"]!;
+    delete codes(s)["FD-CONSENT-9001"];
+  });
   it("a missing entry makes the gap a warning again", () => {
     const s = fresh();
     delete codes(s)["FD-PAYMENT-9002"];

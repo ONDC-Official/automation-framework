@@ -1649,12 +1649,17 @@
     {
       "rule": "SUP-03",
       "category": "catalogue",
-      "checks": "A supplement code is in its class's 9xxx range, does not clash with a spec code, and is for a reason the spec leaves uncatalogued."
+      "checks": "A supplement reason code is in its class's 90xx range, does not clash with a spec code, and is for a reason the spec leaves uncatalogued."
     },
     {
       "rule": "SUP-04",
       "category": "catalogue",
       "checks": "The supplement codes each reason at most once."
+    },
+    {
+      "rule": "SUP-05",
+      "category": "catalogue",
+      "checks": "Each transport code (no RejectionReason) is in its class's 91xx range, has a unique UPPER_SNAKE `name` that is not a RejectionReason, carries no `reason`, clashes with no other code, and satisfies the Error schema."
     },
     {
       "rule": "ENM-01",

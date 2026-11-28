@@ -9578,8 +9578,8 @@
       }
     }
   },
-  "bundleHash": "e51fb48b9d5e83caf18d2ff5e8655311f1c75d76462a1d253776d238748db2cb",
-  "format": "fd-schema-bundle/1",
+  "bundleFormat": "fd-schema-bundle/1",
+  "bundleHash": "180b4de4a4eb500c0479dfc235975add20bc65fbbdc88e07d49e80dd3e5ed045",
   "gatewayNack": {
     "properties": {
       "context": {

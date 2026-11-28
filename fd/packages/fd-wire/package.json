@@ -1,0 +1,10 @@
+{
+  "name": "@ondc-fd/fd-wire",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ONDC transport for FD: Ed25519 + BLAKE-512 signing exactly as the official ONDC SDK does it, and message time (timestamp + ttl).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

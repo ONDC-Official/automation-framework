@@ -13,7 +13,12 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `packages/fd-spec` | Loads the spec (strict YAML, pin check), resolves references, lists every action. |
 | `packages/fd-routes` | The generated route table, its integrity check and a path matcher. |
 | `packages/fd-schemas` | The generated schema bundle and a validator for FD bodies. |
-| `packages/fd-errors` | The generated error catalogue, with lookup by code and by reason. |
+| `packages/fd-errors` | The generated error catalogue, with lookup by code, by reason and by transport name. |
+| `packages/fd-templates` | A generated, schema-valid body for every action, for the playground. |
+| `packages/fd-wire` | ONDC signing (Ed25519 + BLAKE-512), byte-identical to ONDC's official SDK, and message time. |
+| `packages/fd-edge` | Serves every FD action at its spec path; checks signature, schema, context and idempotency; sends signed callbacks, webhooks and requests; keeps the evidence log. |
+| `packages/fd-simulator` | Plays the workbench's side of an exchange from the templates. |
+| `apps/playground` | The FD playground: see below. |
 | `traceability/matrix.json` | Generated: every action, error code, PRD requirement, design principle, use case and certification scenario. |
 | `tools/spec-check` | Checks the spec for internal consistency. |
 | `tools/generate` | Writes everything under `generated/` and `traceability/`. Refuses while the spec check has an error. |
@@ -37,3 +42,45 @@ npm run verify          # typecheck, spec check, generate:check and tests, as CI
 ```
 
 Node 24 or later runs the TypeScript sources directly; there is no build step.
+
+## Playground
+
+The workbench as **deposit issuer**, **index** and **investor app** on one HTTPS origin, with a
+Registry stub and a console. Point your app at it and it answers as the counterparty.
+
+```bash
+npm run playground                 # https://localhost:7443 — console at /
+npm run playground:demo            # a built-in demo participant runs 14 checks against a fresh playground
+npm run playground:keygen          # a key pair for your app, as the Registry takes it
+npm run playground:sign -- --key <privateKey> --subscriber <id> --ukid <k> --body body.json
+```
+
+| What | Where |
+|---|---|
+| Workbench as issuer (your app is an investor app) | `https://localhost:7443/fd/v0.1/issuer` — subscriber `issuer.fd-workbench.local` |
+| Workbench as index | `https://localhost:7443/fd/v0.1/index` — `index.fd-workbench.local` |
+| Workbench as investor app (your app is an issuer) | `https://localhost:7443/fd/v0.1/investor-app` — `investor-app.fd-workbench.local` |
+| Registry lookup | `POST https://localhost:7443/registry/v2.0/lookup` with `{subscriber_id, ukId}` |
+| Console and control API | `https://localhost:7443/` and `/control/*` |
+
+1. **Register your app** in the console (or `POST /control/participants`): its role,
+   `subscriber_id`, `ukId`, signing public key and `subscriber_url` (its `https://…/fd/v0.1` base).
+   Workbench keys are in `/control/info` and in the Registry lookup.
+2. **Call the workbench** at the spec's paths, signed as ONDC signs. A SYNC action is answered in
+   the `200` body; an ASYNC action gets `202` with an `ACK`, then a signed callback at
+   `{bap_uri}/on_<action>`. Every rejection is a `NACK` with a catalogued code: signature,
+   schema (with `fieldPath`), action/path mismatch, expired `ttl`, wrong recipient or sender,
+   `message_id` reused with another body, unknown signer, body over 8 MiB.
+3. **Or have the workbench call you** from the console: a request to your issuer, or a webhook
+   to your investor app. Its answer is checked against the spec.
+4. **Watch** every exchange in the console, with what the workbench found wrong; the evidence is
+   also appended to `.playground/evidence.jsonl`.
+
+A repeated `message_id` with the same body gets the original response, concurrent duplicates
+included. The playground serves HTTPS with a self-signed certificate (`.playground/tls/`),
+because the spec requires `https://` URIs, and accepts self-signed certificates when it calls
+you. Control endpoints are unauthenticated and bound to 127.0.0.1: it is a local tool.
+
+**What it is not, yet.** Answers are the spec's worked examples, personalised to your
+identifiers and always schema-valid — but their figures are the examples', and journey state
+is not enforced. The engine (next phase) makes them computed.

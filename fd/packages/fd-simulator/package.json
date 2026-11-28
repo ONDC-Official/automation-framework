@@ -1,0 +1,15 @@
+{
+  "name": "@ondc-fd/fd-simulator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plays the workbench's side of an FD exchange from the generated templates: answers SYNC requests, acknowledges ASYNC ones and schedules their callbacks.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ondc-fd/fd-edge": "0.0.0",
+    "@ondc-fd/fd-routes": "0.0.0",
+    "@ondc-fd/fd-templates": "0.0.0"
+  }
+}

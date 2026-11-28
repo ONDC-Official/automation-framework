@@ -1,0 +1,276 @@
+import { readFileSync } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { FdEdge, Evidence, FD_BASE_PATH, MemoryRegistry, readBody, SEGMENT_OF } from "@ondc-fd/fd-edge";
+import type { Exchange, Identity, JsonObject } from "@ondc-fd/fd-edge";
+import { ErrorCodes, loadErrorCatalogue } from "@ondc-fd/fd-errors";
+import type { Role, RouteTable } from "@ondc-fd/fd-routes";
+import { loadRouteTable } from "@ondc-fd/fd-routes";
+import { FdValidator, loadSchemaBundle } from "@ondc-fd/fd-schemas";
+import { Simulator } from "@ondc-fd/fd-simulator";
+import { loadTemplates } from "@ondc-fd/fd-templates";
+import { publicKeyObject } from "@ondc-fd/fd-wire";
+import type { Participant, StateDir } from "./state.ts";
+import { ensureDir, ensureTls, loadKeys, loadParticipants, saveParticipants } from "./state.ts";
+
+export const WORKBENCH_IDS: Record<Role, { subscriberId: string; uniqueKeyId: string; type: string }> = {
+  DEPOSIT_ISSUER: { subscriberId: "issuer.fd-workbench.local", uniqueKeyId: "wb-issuer-1", type: "BPP" },
+  INDEX: { subscriberId: "index.fd-workbench.local", uniqueKeyId: "wb-index-1", type: "BPP" },
+  INVESTOR_APP: { subscriberId: "investor-app.fd-workbench.local", uniqueKeyId: "wb-investor-app-1", type: "BAP" },
+};
+
+const UI = fileURLToPath(new URL("./console.html", import.meta.url));
+
+export interface PlaygroundOptions {
+  /** State directory: keys, TLS, participants, evidence log. */
+  stateDir: string;
+  port?: number;
+  host?: string;
+  /** The origin counterparties use to reach the playground. Defaults to https://localhost:<port>. */
+  publicOrigin?: string;
+  /** Serve plain HTTP instead of HTTPS (the spec requires https URIs, so counterparties' bodies will fail the schema). */
+  insecureHttp?: boolean;
+  /** Delay before a callback is sent, ms. */
+  callbackDelayMs?: number;
+  /** Accept self-signed certificates when calling counterparties. Default true: the playground is local. */
+  insecureOutboundTls?: boolean;
+}
+
+export interface Playground {
+  origin: string;
+  server: Server;
+  edge: FdEdge;
+  registry: MemoryRegistry;
+  evidence: Evidence;
+  simulator: Simulator;
+  identities: Record<Role, Identity>;
+  routes: RouteTable;
+  certPath?: string;
+  register(p: Participant): void;
+  close(): Promise<void>;
+}
+
+const json = (res: ServerResponse, status: number, value: unknown) => {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(value, null, 2));
+};
+
+export async function startPlayground(opts: PlaygroundOptions): Promise<Playground> {
+  const state: StateDir = ensureDir(opts.stateDir);
+  const routes = loadRouteTable();
+  const specSha = routes.spec.sha256;
+  const validator = new FdValidator(loadSchemaBundle(undefined, specSha));
+  const codes = new ErrorCodes(loadErrorCatalogue(undefined, specSha));
+  const templates = loadTemplates(undefined, specSha);
+  const keys = loadKeys(state);
+  const evidence = new Evidence({ file: join(state.dir, "evidence.jsonl") });
+  const registry = new MemoryRegistry();
+  const simulator = new Simulator({ templates, routes, callbackDelayMs: opts.callbackDelayMs ?? 300 });
+
+  const tls = opts.insecureHttp ? undefined : ensureTls(state);
+  // The identities' URIs need the port, so the server is created before the edge and listens first.
+  let edge: FdEdge | undefined;
+  const handler = (req: IncomingMessage, res: ServerResponse) => {
+    void route(req, res).catch((e) => {
+      if (!res.headersSent) json(res, 500, { error: (e as Error).message });
+    });
+  };
+  const server = tls ? createHttpsServer({ key: tls.key, cert: tls.cert }, handler) : createHttpServer(handler);
+  await new Promise<void>((resolve) => server.listen(opts.port ?? 7443, opts.host ?? "127.0.0.1", resolve));
+  const port = (server.address() as AddressInfo).port;
+  const origin = (opts.publicOrigin ?? `${tls ? "https" : "http"}://localhost:${port}`).replace(/\/+$/, "");
+
+  const identityOf = (role: Role): Identity => ({
+    role,
+    subscriberId: WORKBENCH_IDS[role].subscriberId,
+    uniqueKeyId: WORKBENCH_IDS[role].uniqueKeyId,
+    privateKey: keys[role].privateKey,
+    publicKey: keys[role].publicKey,
+    uri: `${origin}${FD_BASE_PATH}/${SEGMENT_OF[role]}`,
+  });
+  const identities: Record<Role, Identity> = {
+    DEPOSIT_ISSUER: identityOf("DEPOSIT_ISSUER"),
+    INDEX: identityOf("INDEX"),
+    INVESTOR_APP: identityOf("INVESTOR_APP"),
+  };
+  for (const id of Object.values(identities)) {
+    registry.put({ subscriber_id: id.subscriberId, ukId: id.uniqueKeyId, signing_public_key: id.publicKey, subscriber_url: id.uri, type: WORKBENCH_IDS[id.role].type, domain: "ONDC:FIS14:FD", status: "SUBSCRIBED" });
+  }
+  let participants = loadParticipants(state);
+  for (const p of participants) registry.put(p);
+
+  edge = new FdEdge({ routes, validator, codes, registry, identities, handler: simulator, evidence, insecureOutboundTls: opts.insecureOutboundTls ?? true });
+
+  const register = (p: Participant) => {
+    publicKeyObject(p.signing_public_key); // throws on a malformed key
+    participants = [...participants.filter((x) => x.subscriber_id !== p.subscriber_id), p];
+    saveParticipants(state, participants);
+    registry.remove(p.subscriber_id);
+    registry.put(p);
+  };
+
+  async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? "/", origin);
+    const path = url.pathname;
+    if (path.startsWith(`${FD_BASE_PATH}/`)) {
+      await edge!.handle(req, res, path.slice(FD_BASE_PATH.length), `${origin}${req.url ?? ""}`);
+      return;
+    }
+    if (req.method === "POST" && /^\/registry\/(v2\.0\/)?lookup\/?$/.test(path)) {
+      let q: { subscriber_id?: string; ukId?: string; unique_key_id?: string } = {};
+      try {
+        q = JSON.parse((await readBody(req, 1 << 20)).toString("utf8"));
+      } catch {
+        json(res, 400, { error: "body must be JSON: {subscriber_id, ukId}" });
+        return;
+      }
+      const ukId = q.ukId ?? q.unique_key_id;
+      const found = registry.all().filter((r) => r.subscriber_id === q.subscriber_id && (ukId === undefined || r.ukId === ukId));
+      json(res, 200, found);
+      return;
+    }
+    if (path.startsWith("/control/")) {
+      await control(req, res, path.slice("/control".length), url);
+      return;
+    }
+    if (path === "/" || path === "/index.html") {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(readFileSync(UI, "utf8"));
+      return;
+    }
+    json(res, 404, { error: `nothing at ${path}` });
+  }
+
+  async function control(req: IncomingMessage, res: ServerResponse, sub: string, url: URL): Promise<void> {
+    const method = req.method ?? "GET";
+    const bodyOf = async () => JSON.parse((await readBody(req, 16 << 20)).toString("utf8") || "{}") as JsonObject;
+    if (method === "GET" && sub === "/info") {
+      json(res, 200, {
+        spec: routes.spec,
+        release: edge!.release,
+        origin,
+        registry: { lookup: `${origin}/registry/v2.0/lookup` },
+        tls: tls ? { certificate: tls.certPath } : null,
+        workbench: Object.values(identities).map((i) => ({ role: i.role, subscriber_id: i.subscriberId, ukId: i.uniqueKeyId, signing_public_key: i.publicKey, subscriber_url: i.uri })),
+      });
+      return;
+    }
+    if (sub === "/participants") {
+      if (method === "GET") return json(res, 200, participants);
+      if (method === "POST") {
+        const b = await bodyOf();
+        const role = b["role"];
+        if (role !== "INVESTOR_APP" && role !== "DEPOSIT_ISSUER") return json(res, 400, { error: "role must be INVESTOR_APP or DEPOSIT_ISSUER" });
+        for (const k of ["subscriber_id", "ukId", "signing_public_key", "subscriber_url"]) {
+          if (typeof b[k] !== "string" || (b[k] as string).trim() === "") return json(res, 400, { error: `${k} is required` });
+        }
+        const p: Participant = {
+          subscriber_id: String(b["subscriber_id"]),
+          ukId: String(b["ukId"]),
+          signing_public_key: String(b["signing_public_key"]),
+          subscriber_url: String(b["subscriber_url"]).replace(/\/+$/, ""),
+          role,
+          type: role === "INVESTOR_APP" ? "BAP" : "BPP",
+          domain: "ONDC:FIS14:FD",
+          status: "SUBSCRIBED",
+        };
+        try {
+          register(p);
+        } catch (e) {
+          return json(res, 400, { error: `signing_public_key: ${(e as Error).message}` });
+        }
+        const warning = p.subscriber_url!.startsWith("https://") ? undefined : "subscriber_url is not https://: every bap_uri / bpp_uri must be HTTPS, so messages naming it will fail the schema";
+        return json(res, 200, { registered: p, ...(warning ? { warning } : {}) });
+      }
+    }
+    const del = /^\/participants\/([^/]+)$/.exec(sub);
+    if (del && method === "DELETE") {
+      const id = decodeURIComponent(del[1]!);
+      participants = participants.filter((p) => p.subscriber_id !== id);
+      saveParticipants(state, participants);
+      registry.remove(id);
+      return json(res, 200, { removed: id });
+    }
+    if (method === "GET" && sub === "/actions") {
+      return json(
+        res,
+        200,
+        routes.routes.map((r) => ({
+          action: r.action,
+          kind: r.kind,
+          method: r.method,
+          path: r.path,
+          mode: r.mode,
+          sender: r.sender,
+          receiver: r.receiver,
+          pathParams: r.pathParams,
+          request: templates.templates[r.action]?.request?.source ?? null,
+          response: templates.templates[r.action]?.response?.source ?? null,
+        })),
+      );
+    }
+    const compose = /^\/compose\/([a-z0-9_]+)$/.exec(sub);
+    if (compose && method === "GET") {
+      try {
+        return json(res, 200, simulator.compose(compose[1]!));
+      } catch (e) {
+        return json(res, 404, { error: (e as Error).message });
+      }
+    }
+    if (method === "POST" && sub === "/send") {
+      const b = await bodyOf();
+      const action = String(b["action"] ?? "");
+      let r;
+      try {
+        r = edge!.route(action);
+      } catch {
+        return json(res, 400, { error: `no action ${action}` });
+      }
+      if (r.sender === "INDEX" || !identities[r.sender]) return json(res, 400, { error: `the workbench cannot send ${action}` });
+      const to = participants.find((p) => p.subscriber_id === b["to"]);
+      if (!to) return json(res, 400, { error: `no registered participant ${String(b["to"])}` });
+      if (to.role !== r.receiver) return json(res, 400, { error: `${action} goes to a ${r.receiver}; ${to.subscriber_id} is registered as ${to.role}` });
+      const params = (b["params"] as Record<string, string> | undefined) ?? {};
+      const missing = r.pathParams.filter((p) => !params[p]);
+      if (missing.length > 0) return json(res, 400, { error: `path parameters needed: ${missing.join(", ")}` });
+      if (r.kind === "callback") return json(res, 400, { error: `${action} is a callback; the workbench sends it in reply to a request` });
+      const body = r.method === "POST" ? ((b["body"] as JsonObject | undefined) ?? simulator.compose(action, params)) : {};
+      const exchange: Exchange = await edge!.send(r.sender, { action, toUri: to.subscriber_url!, toSubscriberId: to.subscriber_id, body, params });
+      return json(res, 200, exchange);
+    }
+    if (method === "GET" && sub === "/exchanges") {
+      return json(res, 200, evidence.since(Number(url.searchParams.get("since") ?? 0)));
+    }
+    if (method === "GET" && sub === "/events") {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+      res.write(": connected\n\n");
+      const off = evidence.onRecord((e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
+      req.on("close", off);
+      return;
+    }
+    json(res, 404, { error: `no control endpoint ${method} ${sub}` });
+  }
+
+  return {
+    origin,
+    server,
+    edge,
+    registry,
+    evidence,
+    simulator,
+    identities,
+    routes,
+    ...(tls ? { certPath: tls.certPath } : {}),
+    register,
+    close: () =>
+      new Promise<void>((resolve) => {
+        edge!.close();
+        server.closeAllConnections?.();
+        server.close(() => resolve());
+      }),
+  };
+}

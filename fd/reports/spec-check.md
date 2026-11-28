@@ -162,8 +162,9 @@ Facts the plan depends on, including the gateway findings that drive phase P9.
 | CAT-05 | catalogue | A reason is not catalogued under two codes in a way that makes the code ambiguous for one class. |
 | SUP-01 | catalogue | The workbench error-code supplement names the pinned spec's SHA-256, so it is re-reviewed whenever the spec changes. |
 | SUP-02 | catalogue | Each supplement entry meets CAT-01 and CAT-02, and carries a `meaning`. |
-| SUP-03 | catalogue | A supplement code is in its class's 9xxx range, does not clash with a spec code, and is for a reason the spec leaves uncatalogued. |
+| SUP-03 | catalogue | A supplement reason code is in its class's 90xx range, does not clash with a spec code, and is for a reason the spec leaves uncatalogued. |
 | SUP-04 | catalogue | The supplement codes each reason at most once. |
+| SUP-05 | catalogue | Each transport code (no RejectionReason) is in its class's 91xx range, has a unique UPPER_SNAKE `name` that is not a RejectionReason, carries no `reason`, clashes with no other code, and satisfies the Error schema. |
 | ENM-01 | enums | `x-fd-active-values` and `x-fd-reserved-values` are disjoint, lie inside the enum and together cover it. |
 | ENM-02 | enums | `x-fd-value-scope` keys are active values and its roles are PartyRole values. |
 | GW-01 | gateway | The gateway reads the action from the last URL segment (Context.action). Lists operations whose path does not end in their action name. |

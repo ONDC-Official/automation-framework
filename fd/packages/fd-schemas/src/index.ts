@@ -22,7 +22,7 @@ export class SchemaBundleError extends Error {}
 export function loadSchemaBundle(path = BUNDLE_PATH, expectedSpecSha256?: string): SchemaBundle {
   const bundle = JSON.parse(readFileSync(path, "utf8")) as SchemaBundle;
   const problems: string[] = [];
-  if (bundle.format !== SCHEMA_BUNDLE_FORMAT) problems.push(`format is ${bundle.format}, expected ${SCHEMA_BUNDLE_FORMAT}`);
+  if (bundle.bundleFormat !== SCHEMA_BUNDLE_FORMAT) problems.push(`bundleFormat is ${bundle.bundleFormat}, expected ${SCHEMA_BUNDLE_FORMAT}`);
   if (bundle.$id !== SCHEMA_BUNDLE_ID) problems.push(`$id is ${bundle.$id}, expected ${SCHEMA_BUNDLE_ID}`);
   const actual = computeBundleHash(bundle);
   if (actual !== bundle.bundleHash) problems.push(`bundleHash ${bundle.bundleHash} does not match (computed ${actual})`);
