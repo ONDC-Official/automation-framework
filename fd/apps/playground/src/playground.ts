@@ -11,7 +11,7 @@ import { ErrorCodes, loadErrorCatalogue } from "@ondc-fd/fd-errors";
 import type { Role, RouteTable } from "@ondc-fd/fd-routes";
 import { loadRouteTable } from "@ondc-fd/fd-routes";
 import { FdValidator, loadSchemaBundle } from "@ondc-fd/fd-schemas";
-import { Simulator } from "@ondc-fd/fd-simulator";
+import { IssuerModel, Simulator } from "@ondc-fd/fd-simulator";
 import { loadTemplates } from "@ondc-fd/fd-templates";
 import { publicKeyObject } from "@ondc-fd/fd-wire";
 import type { Participant, StateDir } from "./state.ts";
@@ -36,6 +36,8 @@ export interface PlaygroundOptions {
   insecureHttp?: boolean;
   /** Delay before a callback is sent, ms. */
   callbackDelayMs?: number;
+  /** Delay before an accepted payment is realised and the deposit booked, ms. */
+  realisationDelayMs?: number;
   /** Accept self-signed certificates when calling counterparties. Default true: the playground is local. */
   insecureOutboundTls?: boolean;
 }
@@ -47,6 +49,7 @@ export interface Playground {
   registry: MemoryRegistry;
   evidence: Evidence;
   simulator: Simulator;
+  issuer: IssuerModel;
   identities: Record<Role, Identity>;
   routes: RouteTable;
   certPath?: string;
@@ -69,7 +72,6 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
   const keys = loadKeys(state);
   const evidence = new Evidence({ file: join(state.dir, "evidence.jsonl") });
   const registry = new MemoryRegistry();
-  const simulator = new Simulator({ templates, routes, callbackDelayMs: opts.callbackDelayMs ?? 300 });
 
   const tls = opts.insecureHttp ? undefined : ensureTls(state);
   // The identities' URIs need the port, so the server is created before the edge and listens first.
@@ -97,6 +99,8 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     INDEX: identityOf("INDEX"),
     INVESTOR_APP: identityOf("INVESTOR_APP"),
   };
+  const issuer = new IssuerModel({ templates, codes, identity: identities.DEPOSIT_ISSUER, callbackDelayMs: opts.callbackDelayMs ?? 300, realisationDelayMs: opts.realisationDelayMs ?? 1000 });
+  const simulator = new Simulator({ templates, routes, issuer, callbackDelayMs: opts.callbackDelayMs ?? 300 });
   for (const id of Object.values(identities)) {
     registry.put({ subscriber_id: id.subscriberId, ukId: id.uniqueKeyId, signing_public_key: id.publicKey, subscriber_url: id.uri, type: WORKBENCH_IDS[id.role].type, domain: "ONDC:FIS14:FD", status: "SUBSCRIBED" });
   }
@@ -262,6 +266,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     registry,
     evidence,
     simulator,
+    issuer,
     identities,
     routes,
     ...(tls ? { certPath: tls.certPath } : {}),

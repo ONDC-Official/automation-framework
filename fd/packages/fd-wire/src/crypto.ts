@@ -81,6 +81,21 @@ export function signString(text: string, privateKeyB64: string): string {
   return edSign(null, Buffer.from(text, "utf8"), privateKeyObject(privateKeyB64)).toString("base64");
 }
 
+/** Ed25519 over raw bytes (for example a digest), standard Base64. */
+export function signBytes(bytes: Uint8Array, privateKeyB64: string): string {
+  return edSign(null, bytes, privateKeyObject(privateKeyB64)).toString("base64");
+}
+
+export function verifyBytes(bytes: Uint8Array, signatureB64: string, publicKeyB64: string): boolean {
+  let signature: Buffer;
+  try {
+    signature = strictB64(signatureB64, 64, "signature");
+  } catch {
+    return false;
+  }
+  return edVerify(null, bytes, publicKeyObject(publicKeyB64), signature);
+}
+
 export function verifyString(text: string, signatureB64: string, publicKeyB64: string): boolean {
   let signature: Buffer;
   try {
