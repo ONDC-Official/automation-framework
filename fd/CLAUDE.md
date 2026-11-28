@@ -78,7 +78,7 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 
 ## Phase 4 — where it stands
 
-**Done. Uncommitted at handoff, now committed on `feat/fd-phase4-engine` as WIP. All 421 tests pass and the demo passes 14/14.**
+**Steps 1–3 done (demo, unit tests, docs). 486 tests pass and the demo passes 23/23. Remaining: commit and the stacked PR.**
 
 - **`packages/fd-engine`**, written from the spec's text (`Compounding`, `ClosurePreview`, `TermsDigest`):
   - exact rational arithmetic (`ratio.ts`, BigInt), the three rounding rules, civil dates with month-end roll-back
@@ -97,28 +97,15 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 - **`fd-edge`**: passes query parameters, gains outcome kind `nack` (a business-rule rejection) and optional `followUps` on `received`; outbound GETs take a `query`.
 - **`fd-wire`**: `signBytes` / `verifyBytes`, so the quote signature covers the 64 raw digest bytes.
 
-**Still to do in phase 4, in this order:**
+**Finished after the handoff:**
 
-1. **Update the demo** (`apps/playground/src/demo.ts`) to drive the computed journey. Today it still uses template bodies: its `application_create` cites a template quote ID, which the issuer now rejects with `FD-PRODUCT-0007`. The checks still pass, but they no longer test what their names say. New checks:
-   - quote → verify `termsDigest` (recompute with `termsDigest()`) and the signature (`verifyBytes` with the workbench issuer key)
-   - create with that quote → `QUOTED` v1
-   - confirm with a wrong version → `FD-PROTOCOL-0011`, version unchanged
-   - confirm with a wrong digest → `FD-PRODUCT-0011`
-   - confirm → `FUNDING_PENDING` v2
-   - `payment_instruct` → `on_payment_instruct`, `on_payment_status` `REALISED`, `on_deposit_booked` whose `maturityAmount` equals the quote's `projectedMaturityAmount` (the binding guarantee)
-   - `party_submit` twice with a different PAN → `FD-PROTOCOL-0012` with `fieldPath`
-   - accrual read on `FD-EXBANK-0000912233` `?asOf=2026-12-18` → 9972.60
-   - full-withdrawal preview at 2027-02-15 → net 513441.30, penalty 1041.00
-   - partial preview of 100000 at 2027-04-06 → net 103458.83, remainder 432972.84
-   - partial of 5000 → `NACK FD-SERVICING-0007` with `fieldPath /message/amount`
+1. **Demo** (`apps/playground/src/demo.ts`) drives the computed journey: 23 checks. Quote (digest recomputed, signature verified) → create `QUOTED` v1 → confirm stale `FD-PROTOCOL-0011` / wrong digest `FD-PRODUCT-0011`, version unchanged → confirm `FUNDING_PENDING` v2 → `party_submit` then a different PAN → `FD-PROTOCOL-0012` at `/message/parties/0/identifiers/0/value` → payment, `REALISED`, booked at the quoted maturity amount; accrual 9972.60; full preview net 513441.30 / penalty 1041.00; partial preview net 103458.83 / remainder 432972.84; partial 5000 → `FD-SERVICING-0007`. The concurrency check now uses a real quote and requires acceptance.
+   - The two `party_submit` checks run **before** payment: once `BOOKED`, the issuer refuses changes (`FD-SERVICING-0011`).
+   - Some templates carry a placeholder `message.quoteId` (`quoteId-example`) that `personalize` cannot map; the demo sets it.
+2. **Unit tests**: `packages/fd-engine/test/rules.test.ts` (41) and `packages/fd-simulator/test/issuer.test.ts` (24, including the rate card against `$defs/RateCard` and the spec's quote priced exactly on 2026-09-17).
+3. **Docs**: README (computed issuer answers), `packages/fd-engine/README.md` (I-1..I-3, P-1..P-7). FORMAT unchanged (no generated format changed).
 
-   Then update `apps/playground/test/playground.test.ts` (the count of checks and the codes the evidence audit allows).
-2. **Unit tests**:
-   - `fd-engine`: rounding (HALF_EVEN ties, TRUNCATE, negatives), `ACT_ACT` across 31 Dec, `THIRTY_360` with day 31, month-end roll-back anchored on the value date (31 Jan + 1M = 28/29 Feb; + 2M = 31 Mar), band boundaries (`holdingTo` is exclusive), `checkPartial` (each reason), JCS key order.
-   - `IssuerModel`: each guard path, and that a stale or digest failure leaves the version unchanged.
-   - The rate card must validate against `$defs/RateCard`.
-3. **Docs**: README (the playground answers are now computed for the issuer), FORMAT if anything changed, and a short `packages/fd-engine/README.md` listing the interpretation decisions below.
-4. `npm run verify`, commit, then open a PR stacked on `feat/fd-phase3-playground`.
+**Still to do in phase 4:** commit, then open a PR stacked on `feat/fd-phase3-playground`.
 
 Not in phase 4 (left for the scenarios phase): executing withdrawals (`servicing_request_create` still answers from templates), refunds, lifecycle events, VKYC sequencing, eligibility outcomes and a full state machine for every state.
 

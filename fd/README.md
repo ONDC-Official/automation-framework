@@ -17,7 +17,8 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `packages/fd-templates` | A generated, schema-valid body for every action, for the playground. |
 | `packages/fd-wire` | ONDC signing (Ed25519 + BLAKE-512), byte-identical to ONDC's official SDK, and message time. |
 | `packages/fd-edge` | Serves every FD action at its spec path; checks signature, schema, context and idempotency; sends signed callbacks, webhooks and requests; keeps the evidence log. |
-| `packages/fd-simulator` | Plays the workbench's side of an exchange from the templates. |
+| `packages/fd-engine` | The normative interest computation, withdrawal figures and the quote's `termsDigest`, in exact arithmetic. See `packages/fd-engine/README.md`. |
+| `packages/fd-simulator` | Plays the workbench's side of an exchange. The workbench issuer (`IssuerModel`) answers from the engine; everything else from the templates. |
 | `apps/playground` | The FD playground: see below. |
 | `traceability/matrix.json` | Generated: every action, error code, PRD requirement, design principle, use case and certification scenario. |
 | `tools/spec-check` | Checks the spec for internal consistency. |
@@ -50,7 +51,7 @@ Registry stub and a console. Point your app at it and it answers as the counterp
 
 ```bash
 npm run playground                 # https://localhost:7443 — console at /
-npm run playground:demo            # a built-in demo participant runs 14 checks against a fresh playground
+npm run playground:demo            # a built-in demo participant runs 23 checks against a fresh playground
 npm run playground:keygen          # a key pair for your app, as the Registry takes it
 npm run playground:sign -- --key <privateKey> --subscriber <id> --ukid <k> --body body.json
 ```
@@ -81,6 +82,27 @@ included. The playground serves HTTPS with a self-signed certificate (`.playgrou
 because the spec requires `https://` URIs, and accepts self-signed certificates when it calls
 you. Control endpoints are unauthenticated and bound to 127.0.0.1: it is a local tool.
 
-**What it is not, yet.** Answers are the spec's worked examples, personalised to your
-identifiers and always schema-valid — but their figures are the examples', and journey state
-is not enforced. The engine (next phase) makes them computed.
+**What the workbench issuer computes.** Calls to the workbench as issuer are answered by the
+engine, not copied from the examples:
+
+- `quote_request`: a binding quote priced from the issuer's rate card
+  (`packages/fd-simulator/fixtures/rate-card.source.json`, workbench data), with its
+  `termsDigest` and the issuer's signature over the digest bytes.
+- `application_create` and every version-guarded action: an application ledger. A request
+  decided against another version gets `FD-PROTOCOL-0011`, a wrong `quoteDigest`
+  `FD-PRODUCT-0011`, terms or an established identifier that differ from the quote's
+  `FD-PROTOCOL-0012`; a refused request changes nothing.
+- `payment_instruct`: the payment is realised, then the deposit is booked
+  (`on_payment_status`, then `on_deposit_booked`) at the quoted maturity amount.
+- `deposit_read`, `deposit_accrual_read`, `servicing_request_preview`: computed. The worked
+  journey's deposit `FD-EXBANK-0000912233` is pre-loaded, so the spec's preview examples come
+  back exactly.
+
+The index serves the same issuer's scheme and rate card. Where the spec leaves an issuer's choice
+open, the playground's choice is named (P-1 to P-7 in `packages/fd-engine/README.md`).
+
+**What it is not, yet.** Withdrawals are previewed but not executed
+(`servicing_request_create` still answers from the templates), and refunds, lifecycle events,
+VKYC sequencing and eligibility outcomes are not modelled. An application the playground does not
+know (one made before a restart) is answered from the templates. Answers sent by the workbench as
+investor app are the spec's examples, personalised and schema-valid.

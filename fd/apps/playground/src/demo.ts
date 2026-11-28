@@ -8,7 +8,8 @@ import { ErrorCodes, loadErrorCatalogue } from "@ondc-fd/fd-errors";
 import { FdValidator, loadSchemaBundle } from "@ondc-fd/fd-schemas";
 import { Simulator } from "@ondc-fd/fd-simulator";
 import { loadTemplates } from "@ondc-fd/fd-templates";
-import { authorizationHeader, generateKeyPair, istTimestamp } from "@ondc-fd/fd-wire";
+import { termsDigest } from "@ondc-fd/fd-engine";
+import { authorizationHeader, generateKeyPair, istTimestamp, verifyBytes } from "@ondc-fd/fd-wire";
 import type { Playground } from "./playground.ts";
 
 export interface CheckResult {
@@ -104,7 +105,44 @@ export async function runDemo(pg: Playground, stateDir: string): Promise<CheckRe
   };
 
   let quote: Exchange | undefined;
+  let quoted: JsonObject | undefined; // the Quote the workbench issuer returned
   let applicationId = "";
+  let version = 0;
+
+  const toIssuer = (action: string, body: JsonObject, extra: { params?: Record<string, string>; query?: Record<string, string> } = {}) =>
+    edge!.send("INVESTOR_APP", { action, toUri: wbIssuer.uri, toSubscriberId: wbIssuer.subscriberId, body, ...extra });
+  const messageOf = (text: string) => (JSON.parse(text) as JsonObject)["message"] as JsonObject;
+  /** A fresh computed quote for the template's terms (₹5,00,000, 1 year, cumulative, senior citizen). */
+  const requestQuote = async () => {
+    const e = await toIssuer("quote_request", sim.compose("quote_request"));
+    clean(e, 200);
+    return { exchange: e, quote: messageOf(e.responseBody)["quote"] as JsonObject };
+  };
+  /** Sends a version-guarded request and returns its one callback's message. */
+  const guarded = async (action: string, body: JsonObject) => {
+    const e = await toIssuer(action, body, { params: { applicationId } });
+    clean(e, 202);
+    const cb = await awaitCallback(`on_${action}`, e.messageId!);
+    expect(cb.length === 1, `expected one on_${action} callback, got ${cb.length}`);
+    clean(cb[0]!, 200);
+    return messageOf(cb[0]!.requestBody);
+  };
+  const errorCodeOf = (m: JsonObject) => (isObj(m["error"]) ? String((m["error"] as JsonObject)["code"]) : undefined);
+  /** The application as the issuer holds it now. */
+  const readApplication = async () => {
+    const e = await toIssuer("application_read", {}, { params: { applicationId } });
+    clean(e, 200);
+    return messageOf(e.responseBody)["application"] as JsonObject;
+  };
+  /** A body for `action` on the demo application, decided against `v` (default: the current version). */
+  const onApplication = (action: string, v = version) => {
+    const body = sim.compose(action, { applicationId, quoteId: String(quoted!["quoteId"]) }, v);
+    // Some templates carry a placeholder quoteId the substitution cannot recognise.
+    const message = body["message"] as JsonObject;
+    if ("quoteId" in message) message["quoteId"] = String(quoted!["quoteId"]);
+    return body;
+  };
+  const amount = (m: unknown) => String((m as JsonObject)["amount"]);
 
   await check("discovery_schemes_query → workbench index: SYNC answer, schema-valid", async () => {
     const e = await edge!.send("INVESTOR_APP", { action: "discovery_schemes_query", toUri: wbIndex.uri, toSubscriberId: wbIndex.subscriberId, body: sim.compose("discovery_schemes_query") });
@@ -112,25 +150,34 @@ export async function runDemo(pg: Playground, stateDir: string): Promise<CheckRe
     return `${e.durationMs} ms`;
   });
 
-  await check("quote_request → workbench issuer: SYNC answer echoing message_id", async () => {
-    quote = await edge!.send("INVESTOR_APP", { action: "quote_request", toUri: wbIssuer.uri, toSubscriberId: wbIssuer.subscriberId, body: sim.compose("quote_request") });
-    clean(quote, 200);
-    return `quote ${String(((JSON.parse(quote.responseBody) as JsonObject)["message"] as JsonObject)["quote"] ? "received" : "missing")}`;
+  await check("quote_request → a computed quote whose termsDigest recomputes and whose signature verifies", async () => {
+    const r = await requestQuote();
+    quote = r.exchange;
+    quoted = r.quote;
+    const digest = quoted["termsDigest"] as JsonObject;
+    expect(termsDigest(quoted).value === digest["value"], "termsDigest does not recompute from the quote's members");
+    expect(verifyBytes(Buffer.from(String(digest["value"]), "base64"), String(quoted["signature"]), wbIssuer.publicKey), "the signature does not verify with the issuer's key");
+    return `${String(quoted["quoteId"])} at ${String((quoted["interestRate"] as JsonObject)["value"])}%, matures ${String(quoted["projectedMaturityDate"])} at ${amount(quoted["projectedMaturityAmount"])}`;
   });
 
-  await check("application_create → 202 ACK, then a signed on_application_create callback that replies to it", async () => {
-    const body = sim.compose("application_create", { applicationId: `APP-DEMO-${Date.now()}` });
-    applicationId = String(((body["message"] as JsonObject)["application"] as JsonObject)["applicationId"]);
-    const e = await edge!.send("INVESTOR_APP", { action: "application_create", toUri: wbIssuer.uri, toSubscriberId: wbIssuer.subscriberId, body });
+  await check("application_create with that quote → 202 ACK, then on_application_create: QUOTED, version 1", async () => {
+    expect(!!quoted, "needs the quote");
+    applicationId = `APP-DEMO-${Date.now()}`;
+    const body = sim.compose("application_create", { applicationId, quoteId: String(quoted!["quoteId"]) });
+    const e = await toIssuer("application_create", body);
     clean(e, 202);
     const cb = await awaitCallback("on_application_create", e.messageId!);
     expect(cb.length === 1, `expected one callback, got ${cb.length}`);
     clean(cb[0]!, 200);
     const cbBody = JSON.parse(cb[0]!.requestBody) as JsonObject;
-    const app = (cbBody["message"] as JsonObject)["application"] as JsonObject;
+    const m = cbBody["message"] as JsonObject;
+    const app = m["application"] as JsonObject;
+    expect(errorCodeOf(m) === undefined, `rejected: ${JSON.stringify(m["error"])}`);
     expect(app["applicationId"] === applicationId, `callback is for ${String(app["applicationId"])}, not ${applicationId}`);
     expect(((cbBody["fdEnvelope"] as JsonObject)["inReplyTo"]) === e.messageId, "inReplyTo does not name the request");
-    return `${applicationId}, version ${String(app["version"])}`;
+    expect(app["state"] === "QUOTED" && app["version"] === 1, `${String(app["state"])} v${String(app["version"])}, expected QUOTED v1`);
+    version = 1;
+    return `${applicationId}, QUOTED v1`;
   });
 
   await check("application_read (GET, no body) → the application by its path id", async () => {
@@ -200,8 +247,125 @@ export async function runDemo(pg: Playground, stateDir: string): Promise<CheckRe
     return nackWith("FD-PARTICIPANT-9101", quote!.url, JSON.stringify(b), investor, authorizationHeader({ body: JSON.stringify(b), ...stranger }));
   });
 
+  await check("application_confirm decided against a stale version → FD-PROTOCOL-0011, version unchanged", async () => {
+    const m = await guarded("application_confirm", { ...onApplication("application_confirm", version + 1) });
+    expect(errorCodeOf(m) === "FD-PROTOCOL-0011", `expected FD-PROTOCOL-0011, got ${errorCodeOf(m) ?? "no error"}`);
+    const app = await readApplication();
+    expect(app["version"] === version && app["state"] === "QUOTED", `now ${String(app["state"])} v${String(app["version"])}`);
+    return `still QUOTED v${version}`;
+  });
+
+  await check("application_confirm with a quoteDigest that is not the quote's → FD-PRODUCT-0011, version unchanged", async () => {
+    const body = onApplication("application_confirm");
+    (body["message"] as JsonObject)["quoteDigest"] = { algorithm: "BLAKE2B-512-JCS", value: Buffer.alloc(64, 7).toString("base64") };
+    const m = await guarded("application_confirm", body);
+    expect(errorCodeOf(m) === "FD-PRODUCT-0011", `expected FD-PRODUCT-0011, got ${errorCodeOf(m) ?? "no error"}`);
+    const app = await readApplication();
+    expect(app["version"] === version, `version moved to ${String(app["version"])}`);
+    return `still v${version}`;
+  });
+
+  await check("application_confirm with the quote's digest → FUNDING_PENDING, version 2", async () => {
+    const body = onApplication("application_confirm");
+    (body["message"] as JsonObject)["quoteDigest"] = structuredClone(quoted!["termsDigest"] as JsonObject);
+    const m = await guarded("application_confirm", body);
+    expect(errorCodeOf(m) === undefined, `rejected: ${JSON.stringify(m["error"])}`);
+    const app = m["application"] as JsonObject;
+    expect(app["state"] === "FUNDING_PENDING" && app["version"] === 2, `${String(app["state"])} v${String(app["version"])}, expected FUNDING_PENDING v2`);
+    version = 2;
+    return "FUNDING_PENDING v2";
+  });
+
+  await check("party_submit, then again with a different PAN → FD-PROTOCOL-0012 with fieldPath, version unchanged", async () => {
+    const first = await guarded("party_submit", onApplication("party_submit"));
+    expect(errorCodeOf(first) === undefined, `the first submission was rejected: ${JSON.stringify(first["error"])}`);
+    version = (first["application"] as JsonObject)["version"] as number;
+    const body = onApplication("party_submit");
+    const party = ((body["message"] as JsonObject)["parties"] as JsonObject[])[0]!;
+    (party["identifiers"] as JsonObject[])[0]!["value"] = "ZZZPZ9999Z";
+    const second = await guarded("party_submit", body);
+    expect(errorCodeOf(second) === "FD-PROTOCOL-0012", `expected FD-PROTOCOL-0012, got ${errorCodeOf(second) ?? "no error"}`);
+    const fieldPath = String((second["error"] as JsonObject)["fieldPath"]);
+    expect(fieldPath === "/message/parties/0/identifiers/0/value", `fieldPath ${fieldPath}`);
+    const app = await readApplication();
+    expect(app["version"] === version, `version moved from ${version} to ${String(app["version"])}`);
+    return `${fieldPath}, still v${version}`;
+  });
+
+  await check("payment_instruct → on_payment_instruct, on_payment_status REALISED, on_deposit_booked at the quoted maturity amount", async () => {
+    const body = onApplication("payment_instruct");
+    const message = body["message"] as JsonObject;
+    message["quoteDigest"] = structuredClone(quoted!["termsDigest"] as JsonObject);
+    (message["paymentInstruction"] as JsonObject)["applicationId"] = applicationId;
+    const m = await guarded("payment_instruct", body);
+    expect(errorCodeOf(m) === undefined, `rejected: ${JSON.stringify(m["error"])}`);
+    const webhook = async (action: string) => {
+      const until = Date.now() + 5000;
+      while (Date.now() < until) {
+        const hit = evidence.since(0).find((x) => x.direction === "in" && x.action === action && x.requestBody.includes(applicationId));
+        if (hit) {
+          clean(hit, 200);
+          return messageOf(hit.requestBody);
+        }
+        await sleep(50);
+      }
+      throw new Error(`no ${action} webhook for ${applicationId}`);
+    };
+    const status = await webhook("on_payment_status");
+    expect((status["paymentInstruction"] as JsonObject)["state"] === "REALISED", `payment ${String((status["paymentInstruction"] as JsonObject)["state"])}`);
+    const booked = await webhook("on_deposit_booked");
+    const deposit = booked["deposit"] as JsonObject;
+    expect(amount(deposit["maturityAmount"]) === amount(quoted!["projectedMaturityAmount"]), `booked at ${amount(deposit["maturityAmount"])}, quoted ${amount(quoted!["projectedMaturityAmount"])}`);
+    expect((booked["application"] as JsonObject)["state"] === "BOOKED", `application ${String((booked["application"] as JsonObject)["state"])}`);
+    return `${String(deposit["depositId"])} matures at ${amount(deposit["maturityAmount"])}, as quoted`;
+  });
+
+  // The worked journey's deposit, pre-loaded in the issuer: the spec's examples must come back.
+  const workedDeposit = "FD-EXBANK-0000912233";
+  const preview = (message: JsonObject) => {
+    const body = sim.compose("servicing_request_preview", { depositId: workedDeposit });
+    body["message"] = message;
+    return toIssuer("servicing_request_preview", body, { params: { depositId: workedDeposit } });
+  };
+
+  await check("deposit_accrual_read on the worked deposit as of 2026-12-18 → 9972.60 (the spec's figure)", async () => {
+    const e = await toIssuer("deposit_accrual_read", {}, { params: { depositId: workedDeposit }, query: { asOf: "2026-12-18" } });
+    clean(e, 200);
+    const gross = amount(messageOf(e.responseBody)["accruedGross"]);
+    expect(gross === "9972.60", `accruedGross ${gross}`);
+    return gross;
+  });
+
+  await check("full-withdrawal preview at 2027-02-15 → net 513441.30, penalty 1041.00 (the spec's figures)", async () => {
+    const e = await preview({ requestType: "PREMATURE_FULL_WITHDRAWAL", requestedEffectiveDate: "2027-02-15" });
+    clean(e, 200);
+    const p = messageOf(e.responseBody)["closurePreview"] as JsonObject;
+    const got = `net ${amount(p["netPayable"])}, penalty ${amount(p["penaltyApplied"])}`;
+    expect(got === "net 513441.30, penalty 1041.00", got);
+    return got;
+  });
+
+  await check("partial-withdrawal preview of 100000 at 2027-04-06 → net 103458.83, remainder matures at 432972.84", async () => {
+    const e = await preview({ requestType: "PARTIAL_WITHDRAWAL", requestedEffectiveDate: "2027-04-06", amount: { amount: "100000.00", currency: "INR", minorUnits: 2 } });
+    clean(e, 200);
+    const p = messageOf(e.responseBody)["closurePreview"] as JsonObject;
+    const got = `net ${amount(p["netPayable"])}, remainder ${amount((p["remainder"] as JsonObject)["maturityAmount"])}`;
+    expect(got === "net 103458.83, remainder 432972.84", got);
+    return got;
+  });
+
+  await check("partial-withdrawal preview of 5000 → NACK FD-SERVICING-0007 with fieldPath /message/amount", async () => {
+    const e = await preview({ requestType: "PARTIAL_WITHDRAWAL", requestedEffectiveDate: "2027-04-06", amount: { amount: "5000.00", currency: "INR", minorUnits: 2 } });
+    expect(e.status === 200, `HTTP ${e.status}, a NACK is HTTP 200`);
+    const err = (JSON.parse(e.responseBody) as JsonObject)["error"] as JsonObject | undefined;
+    expect(err?.["code"] === "FD-SERVICING-0007", `expected NACK FD-SERVICING-0007, got ${e.responseBody.slice(0, 200)}`);
+    expect(err!["fieldPath"] === "/message/amount", `fieldPath ${String(err!["fieldPath"])}`);
+    return "FD-SERVICING-0007 at /message/amount";
+  });
+
   await check("five concurrent copies of one application_create → one effect: identical answers, one callback", async () => {
-    const body = sim.compose("application_create", { applicationId: `APP-DEMO-DUP-${Date.now()}` });
+    const fresh = await requestQuote();
+    const body = sim.compose("application_create", { applicationId: `APP-DEMO-DUP-${Date.now()}`, quoteId: String(fresh.quote["quoteId"]) });
     const first = await edge!.send("INVESTOR_APP", { action: "application_create", toUri: wbIssuer.uri, toSubscriberId: wbIssuer.subscriberId, body });
     // Re-send the identical signed bytes four more times, all at once.
     const copies = await Promise.all([1, 2, 3, 4].map(() => raw(first.url, first.requestBody, investor, first.authorization)));
@@ -209,6 +373,8 @@ export async function runDemo(pg: Playground, stateDir: string): Promise<CheckRe
     await sleep(600);
     const cbs = await awaitCallback("on_application_create", first.messageId!);
     expect(cbs.length === 1, `expected exactly one callback, got ${cbs.length}`);
+    const m = messageOf(cbs[0]!.requestBody);
+    expect(errorCodeOf(m) === undefined && (m["application"] as JsonObject)["state"] === "QUOTED", `the application was not accepted: ${JSON.stringify(m["error"] ?? (m["application"] as JsonObject)["state"])}`);
     return "1 callback for 5 deliveries";
   });
 
