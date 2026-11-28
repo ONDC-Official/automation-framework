@@ -15,7 +15,7 @@ import { FdValidator, loadSchemaBundle } from "@ondc-fd/fd-schemas";
 import { IssuerModel, Simulator, TestClock } from "@ondc-fd/fd-simulator";
 import { loadTemplates } from "@ondc-fd/fd-templates";
 import { istTimestamp, publicKeyObject } from "@ondc-fd/fd-wire";
-import { coverageCounts, loadCatalogue, playable, runInvestorAppChecks, runScenarios, SCENARIO_NEEDS } from "@ondc-fd/fd-scenarios";
+import { coverageCounts, loadCatalogue, playable, runInvestorAppChecks, runScenarios, runSweep, SCENARIO_NEEDS } from "@ondc-fd/fd-scenarios";
 import { Certification } from "@ondc-fd/fd-certification";
 import type { Declaration } from "@ondc-fd/fd-certification";
 import { certificationRoute } from "./certification.ts";
@@ -225,7 +225,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
   };
 
   const sessions = new SessionStore(join(state.dir, "sessions"));
-  const sessionCtx = { store: sessions, certification, evidence, participants: () => participants, register: registerFromBody };
+  const sessionCtx = { store: sessions, certification, evidence, participants: () => participants, register: registerFromBody, workbench: Object.values(identities).map((i) => ({ role: i.role, subscriber_id: i.subscriberId, subscriber_url: i.uri })) };
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", origin);
@@ -365,6 +365,23 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
         const results = await runScenarios(target, numbers);
         scenarioRuns.set(target.issuer.subscriberId, results);
         return json(res, 200, { issuer: target.issuer, results });
+      } catch (e) {
+        return json(res, 400, { error: (e as Error).message });
+      }
+    }
+    if (method === "POST" && sub === "/sweep") {
+      // {"to": "<issuer subscriber_id>", "groups"?: [...], "pan"?: "..."}: this playground's investor app sends the
+      // coverage journey (every request of the groups) to that issuer. How a pretend investor app drives its own
+      // requests during a certification run at another workbench.
+      const b = await bodyOf();
+      if (typeof b["to"] !== "string" || !b["to"]) return json(res, 400, { error: 'send {"to": "<issuer subscriber_id>"}' });
+      const known = [...new Set(routes.routes.map((r) => r.actionGroup))].sort();
+      const groups = Array.isArray(b["groups"]) ? (b["groups"] as unknown[]).map(String) : known.filter((g) => g !== "DISCOVERY");
+      if (groups.some((g) => !known.includes(g))) return json(res, 400, { error: `groups must be some of ${known.join(", ")}` });
+      try {
+        const target = scenarioTarget({ edge: edge!, evidence, simulator, codes, registry, clock, identities, participants: () => participants }, b["to"] as string);
+        const steps = await runSweep(target, { groups, etb: true, ...(typeof b["pan"] === "string" ? { pan: b["pan"] as string } : {}) });
+        return json(res, 200, { issuer: target.issuer, groups, steps });
       } catch (e) {
         return json(res, 400, { error: (e as Error).message });
       }

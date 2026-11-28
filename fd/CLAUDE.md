@@ -1,6 +1,6 @@
 # FD workbench — handoff notes
 
-_Last updated 28 Nov 2026, after phase 8 (certification). Read this before you change anything in `fd/`._
+_Last updated 28 Nov 2026, during phase 9 (website). Read this before you change anything in `fd/`._
 
 ## What we are building
 
@@ -31,7 +31,8 @@ A **standalone FD workbench** for the ONDC fixed-deposit protocol (`ONDC:FIS14:F
 | 6: scenarios, test clock, faults | `feat/fd-phase6-scenarios` | #1561 → phase 5 branch | Open |
 | 7: judge and report | `feat/fd-phase7-judge` | #1562 → phase 6 branch | Open |
 | 7a: audit fixes (hardening) | `feat/fd-phase7a-hardening` | #1563 → phase 7 branch | Open |
-| **8: certification** | `feat/fd-phase8-certification` | stacked on #1563 | See "Phase 8" below |
+| 8: certification | `feat/fd-phase8-certification` | #1564 → phase 7a branch | Open |
+| **9: website** | `feat/fd-phase9-website` (+ automation-frontend `feat/fd-website`, automation-frontend #877) | stacked on #1564 | See "Phase 9" below |
 
 Merge in order: #1556, #1557, #1558, #1559, #1560, #1561, #1562, #1563, then phase 8. After each merge, retarget the next PR to `main`.
 
@@ -87,7 +88,7 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 | 7 | fd-judge: evidence with personal data masked, verdicts, report | Done (#1562) |
 | 7a | Audit fixes: see below | Done (#1563). 29 of 60 playable |
 | **8** | **fd-certification: plan, runs, Network Admin signing, verify, lapse, waivers, appeals, `/golive`** | **Done, PR stacked on #1563. Gate met: VALID certificates for a full run of a participant issuer and investor app; go-live passes** |
-| 9 | Website (frontend on `main-tech`) + session handoff (decision 3) + deploy | Not started |
+| **9** | **Website (frontend on `main-tech`) + session handoff (decision 3) + deploy** | **Website and handoff done (see "Phase 9"). Deploy: only the Dockerfile** |
 | 10 | Gateway mode for preprod/prod (decision 4). Needs spec changes, see below | Not started |
 
 ## Phase 4 — where it stands
@@ -209,6 +210,16 @@ Audit of phase 8 (before phase 9), fixed:
 Known limits, by design for now: appeals and waivers are recorded by the Network Admin (control token), since participants have no login until phase 9; there is one Network Admin key and no rotation (a rotated key would make older certificates fail to verify, so rotation needs a published key history first); there is no revocation.
 
 Not done: the FD pages (phase 9) and a console view for runs and certificates; Mongo-backed stores; the HLD's `/control/sessions` (a run is per participant for now).
+
+## Phase 9 — website and session handoff
+
+Started by rishabhjain-sudo (sessions API `/control/sessions`, Dockerfile); finished here.
+
+- **Workbench (`fd/`)**: `apps/playground/src/participant.ts` — `npm run participant` (a pretend participant on :7444 with its own ids and keys, trusting the workbench's Registry; prints and writes `.participant/registration.json`) and `npm run participant:drive` (its investor app sends the coverage journey to the workbench issuer, via the new `POST /control/sweep`). `GET /control/runs/:id/report` returns `{html}` for a finished run. The session view has `counterpart`. Tests: `apps/playground/test/participant.test.ts`.
+- **Website backend** (automation-frontend `backend/`): `services/fdWorkbenchService.ts` (FD_WORKBENCH_URL, FD_CONTROL_TOKEN, FD_WORKBENCH_INSECURE_TLS); `createSessionService` opens FD sessions on the workbench and skips the config service (only when FD_WORKBENCH_URL is set); the domain list gains FD; `/fd/sessions/:id/…` (controllers/fdController.ts) relays session, exchanges, runs (start, play, finish, stop, report) and certificates (issue, read, verify), always for the session's own participant. Tests: `src/__tests__/fdWorkbench.test.ts`.
+- **Website frontend**: the New session form asks FD's fields when the domain is ONDC:FIS14:FD; FD sessions open `/fd/session?sessionId=…` (`src/pages/fd-session/`: Run, Plan, Exchanges, Certificate). Tests: `src/pages/fd-session/__tests__/`.
+- **Local run**: see README "Website". `github-import-modal.test.tsx` (protocol playground) fails on `main-tech` already; not ours.
+- **Not done**: a deployment (only `fd/Dockerfile`); FD sessions are reached by session id, like `/flow-testing` (no owner check yet); verdicts are polled, not pushed.
 
 ## Interpretation decisions (where the spec's prose left a choice)
 

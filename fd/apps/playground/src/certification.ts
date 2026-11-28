@@ -7,6 +7,7 @@
  *                     GET  /control/runs[?participant=…]   GET /control/runs/:id
  *                     POST /control/runs/:id/play {scenarios?, pack?, sweep?, knownPan?}
  *                     POST /control/runs/:id/finish        DELETE /control/runs/:id
+ *                     GET  /control/runs/:id/report        {html}: the judge's report on a finished run, masked
  *                     POST /cert/issue {participant, runs, waivers?}
  *                     POST /cert/:id/appeals {reason, by}
  *                     POST /cert/:id/appeals/:appealId/resolve {decision, by, note}
@@ -18,12 +19,12 @@
  *   INVESTOR_APP    pack: IA-1..IA-7 on the plan's webhook; sweep: each webhook the app must
  *                   receive. The app's own requests are its tester's to make during the run.
  */
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Evidence, FdEdge, JsonObject } from "@ondc-fd/fd-edge";
+import type { Evidence, Exchange, FdEdge, JsonObject } from "@ondc-fd/fd-edge";
 import type { Certification, Waiver } from "@ondc-fd/fd-certification";
 import { CertificationError } from "@ondc-fd/fd-certification";
-import { judge, maskExchange } from "@ondc-fd/fd-judge";
+import { judge, maskExchange, reportHtml } from "@ondc-fd/fd-judge";
 import type { Route } from "@ondc-fd/fd-routes";
 import { runInvestorAppChecks, runScenarios, runSweep, runWebhookSweep } from "@ondc-fd/fd-scenarios";
 import type { Simulator } from "@ondc-fd/fd-simulator";
@@ -111,9 +112,17 @@ export async function certificationRoute(ctx: CertificationContext, method: stri
       return b["finish"] === true ? finish(ctx, run.runId) : c.runs.get(run.runId);
     })), true;
   }
-  if ((m = /^\/control\/runs\/([A-Z0-9-]+)(\/play|\/finish)?$/.exec(path))) {
+  if ((m = /^\/control\/runs\/([A-Z0-9-]+)(\/play|\/finish|\/report)?$/.exec(path))) {
     const runId = m[1]!;
     const action = m[2];
+    if (method === "GET" && action === "/report") {
+      const run = c.runs.get(runId);
+      if (!run) return void reply(404, { error: `no run ${runId}` }), true;
+      if (!run.verdict) return void reply(409, { error: `run ${runId} is ${run.status}: finish it first` }), true;
+      // The run's own masked evidence, as kept when it finished.
+      const exchanges = run.evidenceFile && existsSync(run.evidenceFile) ? readFileSync(run.evidenceFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Exchange) : [];
+      return void reply(200, { html: reportHtml({ verdict: run.verdict, exchanges, ...(run.scenarios ? { scenarios: run.scenarios } : {}), title: `FD conformance report: ${run.participant}, ${runId}` }) }), true;
+    }
     if (method === "GET" && !action) return void (await handle(() => c.runs.get(runId) ?? notFound(runId))), true;
     if (method === "DELETE" && !action) return void (await handle(() => c.stopRun(runId))), true;
     if (method === "POST" && action === "/play") {

@@ -89,4 +89,15 @@ describe("the control token from the environment (deployment)", () => {
       else process.env["FD_CONTROL_TOKEN"] = before;
     }
   });
+
+  it("refuses a session that would change a registered participant's role, and keeps its declaration when none is given", async () => {
+    const bare = { userId: "tester", subscriber_id: "app.session-test.in", ukId: "k1", signing_public_key: keys.publicKey, subscriber_url: "https://app.session-test.in/fd/v0.1" };
+    const asIssuer = await call("POST", "/control/sessions", { ...bare, sessionId: "role-change-0001", role: "DEPOSIT_ISSUER" });
+    assert.equal(asIssuer.status, 409);
+    assert.match(String(asIssuer.body["error"]), /registered as an investor app/);
+    const again = await call("POST", "/control/sessions", { ...bare, sessionId: "no-declaration-0001", role: "INVESTOR_APP" });
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+    const v = (await call("GET", "/control/sessions/no-declaration-0001")).body;
+    assert.equal((v["participant"] as JsonObject)["hasDeclaration"], true);
+  });
 });

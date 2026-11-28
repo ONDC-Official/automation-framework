@@ -57,6 +57,8 @@ export interface SessionContext {
   evidence: Evidence;
   participants: () => Participant[];
   register: (b: JsonObject) => { status: number; body: JsonObject };
+  /** The workbench's own identities: the session page shows the one the participant exchanges with. */
+  workbench: { role: string; subscriber_id: string; subscriber_url: string }[];
 }
 
 type Reply = (status: number, body: unknown) => void;
@@ -69,6 +71,13 @@ export async function sessionRoute(ctx: SessionContext, method: string, sub: str
     if (!SESSION_ID.test(sessionId)) return reply(400, { error: "sessionId must be 8–128 letters, digits, '-' or '_'" }), true;
     const existing = ctx.store.get(sessionId);
     if (existing && existing.participant !== b["subscriber_id"]) return reply(409, { error: `session ${sessionId} is already for ${existing.participant}` }), true;
+    // A session registers the participant; it must not quietly change one already registered.
+    const known = ctx.participants().find((x) => x.subscriber_id === b["subscriber_id"]);
+    if (known && known.role !== b["role"]) {
+      return reply(409, { error: `${known.subscriber_id} is registered as ${known.role === "DEPOSIT_ISSUER" ? "a deposit issuer (BPP)" : "an investor app (BAP)"}; pick that role, or register another subscriber id` }), true;
+    }
+    // No declaration given: keep the one it has (dropping it would lapse its certificates).
+    if (known?.declaration && b["declaration"] === undefined) b["declaration"] = known.declaration as unknown as JsonObject;
     const r = ctx.register(b);
     if (r.status !== 200) return reply(r.status, r.body), true;
     const s: FdSession = existing ?? {
@@ -114,5 +123,7 @@ function view(ctx: SessionContext, s: FdSession): JsonObject {
     runs: runs as unknown as JsonObject[],
     certificates,
     goLive: ctx.certification.goLive(s.participant) as unknown as JsonObject,
+    // An issuer is tested by the workbench's investor app; an investor app sends its requests to the workbench's issuer.
+    counterpart: (ctx.workbench.find((w) => w.role === (s.role === "DEPOSIT_ISSUER" ? "INVESTOR_APP" : "DEPOSIT_ISSUER")) ?? null) as JsonObject | null,
   };
 }

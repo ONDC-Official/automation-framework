@@ -23,6 +23,8 @@
     "playground:demo": "node apps/playground/src/cli.ts demo",
     "playground:keygen": "node apps/playground/src/cli.ts keygen",
     "playground:sign": "node apps/playground/src/cli.ts sign",
+    "participant": "node apps/playground/src/cli.ts participant",
+    "participant:drive": "node apps/playground/src/cli.ts drive",
     "harness": "node apps/harness/src/cli.ts",
     "scenarios": "node apps/playground/src/cli.ts scenarios",
     "test:trace": "rm -rf .trace && FD_TRACE_DIR=\"$PWD/.trace\" npm test",

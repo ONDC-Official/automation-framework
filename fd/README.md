@@ -56,6 +56,8 @@ Registry stub and a console. Point your app at it and it answers as the counterp
 
 ```bash
 npm run playground                 # https://localhost:7443 — console at /
+npm run participant         # a pretend participant (issuer + investor app) to register, on :7444
+npm run participant:drive   # its investor app sends its requests to the workbench issuer
 npm run playground:demo            # a built-in demo participant runs 23 checks against a fresh playground
 npm run playground:keygen          # a key pair for your app, as the Registry takes it
 npm run playground:sign -- --key <privateKey> --subscriber <id> --ukid <k> --body body.json
@@ -297,6 +299,46 @@ once its `declarationEffectiveTo` has passed. Go-live follows the participant's 
 supersedes an older pass. An appeal (`POST /cert/<id>/appeals {reason, by}`, resolved with `…/appeals/<appealId>/resolve
 {decision: UPHELD | DISMISSED, by, note}`) is recorded against a decision and changes nothing by
 itself: an upheld one is followed by a new decision, with a waiver where that is the remedy.
+
+## Website: test FD like a tester (phase 9)
+
+FD sessions open from the website's **Scenario Testing** page (automation-frontend, branch
+`main-tech`), which hands them to this workbench (decision 3). The website's backend holds the
+control token; the browser never sees it.
+
+**Run it locally** (four terminals; your Docker Beckn stack keeps running untouched):
+
+```bash
+# 1. the workbench                      (fd/)
+npm run playground                      # https://localhost:7443
+# 2. a pretend participant to test      (fd/) — prints what to paste into the form
+npm run participant                     # https://localhost:7444
+# 3. the website's backend              (automation-frontend/backend, .env as below)
+npm run dev                             # http://localhost:5050
+# 4. the website                        (automation-frontend/frontend, VITE_BACKEND_URL=http://localhost:5050)
+npm run dev -- --port 5173              # http://localhost:5173
+```
+
+The website's backend needs `FD_WORKBENCH_URL=https://localhost:7443`, `FD_CONTROL_TOKEN=<contents
+of fd/.playground/control-token>` and, for the self-signed local certificate,
+`FD_WORKBENCH_INSECURE_TLS=true`. Without `FD_WORKBENCH_URL`, FD sessions take the old Beckn path.
+
+**As a tester:** open http://localhost:5173/scenario → New session (or *Continue without login*) →
+domain **Fixed Deposit (FIS14:FD)**, your role, and the fields `npm run participant` printed
+(Subscriber URL, Subscriber ID, Unique key ID, Signing public key, Capability declaration). The FD
+session page then has:
+
+- **Run**: start a certification run. For an issuer the workbench plays the plan's scenarios and the
+  coverage journey; for an investor app it runs the pack and sends every webhook, then your app sends
+  its own requests to the workbench issuer (with the pretend participant: `npm run participant:drive`).
+  Finish to judge; open the full report.
+- **Plan**: required, when-seen and excluded items, each with its reason.
+- **Exchanges**: every message in the session, live, masked, with its findings.
+- **Certificate**: issue from finished runs, verify (signature, status, evidence intact), go-live.
+
+Workbench endpoints added for this: `POST /control/sweep {to}` (this playground's investor app sends
+the coverage journey to an issuer), `GET /control/runs/:id/report` (`{html}`: the judge's report on a
+finished run, from its masked evidence), and `counterpart` in the session view.
 
 ## Independent harness
 
