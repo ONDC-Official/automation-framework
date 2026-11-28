@@ -82,7 +82,7 @@ type Step = (name: string, fn: () => Promise<string>) => Promise<void>;
 type Scenario = (k: Kit, step: Step) => Promise<void>;
 
 /** What scenarios are written with: requests to the issuer, callbacks, and the journey's pieces. */
-class Kit {
+export class Kit {
   readonly t: RunTarget;
   readonly since: number;
   constructor(t: RunTarget, since: number) {

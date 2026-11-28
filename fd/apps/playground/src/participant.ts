@@ -81,7 +81,7 @@ export function registrationCards(np: Playground): RegistrationCard[] {
 }
 
 /** Starts the pretend participant next to a running workbench. */
-export async function startSampleParticipant(opts: { workbench: string; stateDir: string; port: number; host?: string; callbackDelayMs?: number; realisationDelayMs?: number }): Promise<{ np: Playground; registration: Registration }> {
+export async function startSampleParticipant(opts: { workbench: string; stateDir: string; port: number; host?: string; callbackDelayMs?: number; realisationDelayMs?: number; workbenchToken?: string }): Promise<{ np: Playground; registration: Registration }> {
   const workbench = opts.workbench.replace(/\/+$/, "");
   const info = await workbenchInfo(workbench);
   const wbIssuer = info.workbench.find((w) => w.role === "DEPOSIT_ISSUER");
@@ -108,6 +108,16 @@ export async function startSampleParticipant(opts: { workbench: string; stateDir
     throw new Error(`could not register the workbench issuer with the pretend participant: ${reg.body}`);
   }
   const registration: Registration = { origin: np.origin, workbench, workbenchIssuer: wbIssuer.subscriber_id, cards: registrationCards(np) };
+  // Its Registry entries at the workbench (a real participant's are made at ONDC onboarding), when the workbench's token is at hand.
+  if (opts.workbenchToken) {
+    for (const c of registration.cards) {
+      const r = await request({ method: "POST", url: `${workbench}/control/participants`, insecureTls: true, headers: { "content-type": "application/json", "x-fd-control-token": opts.workbenchToken }, body: JSON.stringify({ role: c.role, subscriber_id: c.subscriber_id, ukId: c.ukId, signing_public_key: c.signing_public_key, subscriber_url: c.subscriber_url, declaration: c.declaration }) });
+      if (r.status !== 200) {
+        await np.close();
+        throw new Error(`the workbench refused the Registry entry for ${c.subscriber_id}: ${r.body}`);
+      }
+    }
+  }
   writeFileSync(join(opts.stateDir, "registration.json"), JSON.stringify(registration, null, 2) + "\n");
   return { np, registration };
 }

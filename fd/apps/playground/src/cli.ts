@@ -15,7 +15,7 @@
  *   node apps/playground/src/cli.ts sign --key <b64> --subscriber <id> --ukid <k> [--body <file>]
  *                                                             an Authorization header for that body (stdin if no file; empty for a GET)
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -113,11 +113,16 @@ if (command === "start") {
     host: values.host ?? "127.0.0.1",
     ...(values.origin ? { publicOrigin: values.origin } : {}),
     insecureHttp: values.http ?? false,
+    // FD on the Beckn workbench: the website's shared Redis, and automation-db for payloads.
+    ...(process.env["FD_WORKBENCH_REDIS"]
+      ? { workbench: { redisUrl: process.env["FD_WORKBENCH_REDIS"], ...(process.env["FD_WORKBENCH_DB"] ? { dbUrl: process.env["FD_WORKBENCH_DB"] } : {}), ...(process.env["FD_WORKBENCH_DB_KEY"] ? { dbApiKey: process.env["FD_WORKBENCH_DB_KEY"] } : {}) } }
+      : {}),
   });
   console.log(`FD playground — ONDC:FIS14:FD ${pg.routes.spec.version}, ${pg.routes.routes.length} actions`);
   console.log(`  console   ${pg.origin}/`);
   for (const id of Object.values(pg.identities)) console.log(`  ${id.role.padEnd(15)} ${id.subscriberId}  ${id.uri}`);
   console.log(`  registry  ${pg.origin}/registry/v2.0/lookup`);
+  if (pg.workbench) console.log(`  workbench flows for the website at /control/workbench/*; Redis ${process.env["FD_WORKBENCH_REDIS"]}${process.env["FD_WORKBENCH_DB"] ? `, payloads to ${process.env["FD_WORKBENCH_DB"]}` : ""}`);
   if (pg.certPath) console.log(`  TLS       self-signed: ${pg.certPath}`);
   console.log(`  evidence  ${join(stateDir, "evidence.jsonl")}`);
   console.log(`  control   token ${process.env["FD_CONTROL_TOKEN"] !== undefined ? "from FD_CONTROL_TOKEN" : `in ${join(stateDir, "control-token")}`} (X-FD-Control-Token); the console on this machine has it already`);
@@ -133,9 +138,11 @@ if (command === "start") {
 } else if (command === "participant") {
   const stateDir = resolve(values.state ?? ".participant");
   try {
-    const { np, registration } = await startSampleParticipant({ workbench: values.workbench ?? "https://localhost:7443", stateDir, port: values.port ? Number(values.port) : 7444 });
+    const tokenFile = resolve(".playground", "control-token");
+    const workbenchToken = process.env["FD_CONTROL_TOKEN"] ?? (existsSync(tokenFile) ? readFileSync(tokenFile, "utf8").trim() : undefined);
+    const { np, registration } = await startSampleParticipant({ workbench: values.workbench ?? "https://localhost:7443", stateDir, port: values.port ? Number(values.port) : 7444, ...(workbenchToken ? { workbenchToken } : {}) });
     console.log(`Pretend FD participant at ${np.origin}, trusting the workbench at ${registration.workbench}`);
-    console.log("Register one of its roles with the workbench: the website's New session form (domain ONDC:FIS14:FD) takes these fields.\n");
+    console.log(workbenchToken ? "Both roles are in the workbench's Registry. In the website's Scenario Testing, give the Subscriber URL of the role to test.\n" : "Register one of its roles with the workbench (POST /control/participants): these are its Registry entries.\n");
     for (const c of registration.cards) {
       console.log(`  ── ${c.role === "DEPOSIT_ISSUER" ? "Deposit issuer (BPP)" : "Investor app (BAP)"} ──`);
       console.log(`  Subscriber URL      ${c.subscriber_url}`);

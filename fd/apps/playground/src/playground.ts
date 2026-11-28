@@ -20,6 +20,9 @@ import { Certification } from "@ondc-fd/fd-certification";
 import type { Declaration } from "@ondc-fd/fd-certification";
 import { certificationRoute } from "./certification.ts";
 import { SessionStore, sessionRoute } from "./sessions.ts";
+import { RedisClient } from "./workbench/redis.ts";
+import { WorkbenchEngine } from "./workbench/engine.ts";
+import { workbenchRoute, API_BASE, API_SEGMENT } from "./workbench/routes.ts";
 import { scenarioTarget } from "./scenarios.ts";
 import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
 import type { PackCheck, ScenarioOutcome } from "@ondc-fd/fd-judge";
@@ -59,6 +62,13 @@ export interface PlaygroundOptions {
    * Lets a second playground act as a participant that trusts the first one's Registry.
    */
   upstreamRegistry?: string;
+  /**
+   * FD on the Beckn workbench: the shared Redis the website's sessions live in, and automation-db
+   * for payloads. With it the workbench serves its issuer and investor app at the api-service
+   * paths the website shows (`<origin>/api-service/ONDC:FIS14:FD/<version>/seller` and `/buyer`)
+   * and answers the website's flow calls (workbench/engine.ts).
+   */
+  workbench?: { redisUrl: string; dbUrl?: string; dbApiKey?: string };
 }
 
 export interface Playground {
@@ -77,6 +87,8 @@ export interface Playground {
   /** Required on every /control/* call but GET /control/info. Kept in <state>/control-token. */
   controlToken: string;
   register(p: Participant): void;
+  /** Present with `workbench`: the flows and their state, as the website's flow-testing screen uses them. */
+  workbench?: WorkbenchEngine;
   close(): Promise<void>;
 }
 
@@ -133,7 +145,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     uniqueKeyId: WORKBENCH_IDS[role].uniqueKeyId,
     privateKey: keys[role].privateKey,
     publicKey: keys[role].publicKey,
-    uri: `${origin}${FD_BASE_PATH}/${SEGMENT_OF[role]}`,
+    uri: opts.workbench && API_SEGMENT[role] ? `${origin}${API_BASE}/${API_SEGMENT[role]}` : `${origin}${FD_BASE_PATH}/${SEGMENT_OF[role]}`,
   });
   const identities: Record<Role, Identity> = {
     DEPOSIT_ISSUER: identityOf("DEPOSIT_ISSUER"),
@@ -224,12 +236,25 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     return reply(200, { registered: p as unknown as JsonObject, ...(warning ? { warning } : {}) });
   };
 
+  const workbenchRedis = opts.workbench ? new RedisClient(opts.workbench.redisUrl) : undefined;
+  const workbench = opts.workbench
+    ? new WorkbenchEngine({ redis: workbenchRedis!, ...(opts.workbench.dbUrl ? { db: { url: opts.workbench.dbUrl, ...(opts.workbench.dbApiKey ? { apiKey: opts.workbench.dbApiKey } : {}) } } : {}), parts, evidence, routes: routes.routes })
+    : undefined;
   const sessions = new SessionStore(join(state.dir, "sessions"));
   const sessionCtx = { store: sessions, certification, evidence, participants: () => participants, register: registerFromBody, workbench: Object.values(identities).map((i) => ({ role: i.role, subscriber_id: i.subscriberId, subscriber_url: i.uri })) };
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", origin);
     const path = url.pathname;
+    if (opts.workbench && path.startsWith(`${API_BASE}/`)) {
+      // The api-service paths the website shows: seller is the workbench's issuer, buyer its investor app.
+      const [segment = "", ...rest] = path.slice(API_BASE.length + 1).split("/");
+      const role = (Object.keys(API_SEGMENT) as Role[]).find((r) => API_SEGMENT[r] === segment);
+      if (role) {
+        await edge!.handle(req, res, `/${SEGMENT_OF[role]}/${rest.join("/")}`, `${origin}${req.url ?? ""}`);
+        return;
+      }
+    }
     if (path.startsWith(`${FD_BASE_PATH}/`)) {
       await edge!.handle(req, res, path.slice(FD_BASE_PATH.length), `${origin}${req.url ?? ""}`);
       return;
@@ -277,6 +302,10 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     const bodyOf = async () => JSON.parse((await readBody(req, 16 << 20)).toString("utf8") || "{}") as JsonObject;
     if (await certificationRoute(certCtx, method, `/control${sub}`, url, true, bodyOf, (status, b) => json(res, status, b))) return;
     if (await sessionRoute(sessionCtx, method, sub, url, bodyOf, (status, b) => json(res, status, b))) return;
+    if (workbench && sub.startsWith("/workbench/")) {
+      await workbenchRoute(workbench, method, sub.slice("/workbench".length), url, bodyOf, (status, b) => json(res, status, b));
+      return;
+    }
     if (method === "GET" && sub === "/info") {
       json(res, 200, {
         spec: routes.spec,
@@ -465,9 +494,11 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     ...(tls ? { certPath: tls.certPath } : {}),
     controlToken,
     register,
+    ...(workbench ? { workbench } : {}),
     close: () =>
       new Promise<void>((resolve) => {
         edge!.close();
+        workbenchRedis?.close();
         server.closeAllConnections?.();
         server.close(() => resolve());
       }),

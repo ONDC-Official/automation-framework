@@ -88,7 +88,7 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 | 7 | fd-judge: evidence with personal data masked, verdicts, report | Done (#1562) |
 | 7a | Audit fixes: see below | Done (#1563). 29 of 60 playable |
 | **8** | **fd-certification: plan, runs, Network Admin signing, verify, lapse, waivers, appeals, `/golive`** | **Done, PR stacked on #1563. Gate met: VALID certificates for a full run of a participant issuer and investor app; go-live passes** |
-| **9** | **Website (frontend on `main-tech`) + session handoff (decision 3) + deploy** | **Website and handoff done (see "Phase 9"). Deploy: only the Dockerfile** |
+| **9** | **FD on the Beckn workbench (same website flow testing; FD workbench as the domain services) + deploy** | **In progress (see "Phase 9"): services and switch built; flow source and end-to-end run open. Deploy: only the Dockerfile** |
 | 10 | Gateway mode for preprod/prod (decision 4). Needs spec changes, see below | Not started |
 
 ## Phase 4 — where it stands
@@ -211,15 +211,19 @@ Known limits, by design for now: appeals and waivers are recorded by the Network
 
 Not done: the FD pages (phase 9) and a console view for runs and certificates; Mongo-backed stores; the HLD's `/control/sessions` (a run is per participant for now).
 
-## Phase 9 — website and session handoff
+## Phase 9 — FD on the Beckn workbench
 
-Started by rishabhjain-sudo (sessions API `/control/sessions`, Dockerfile); finished here.
+**Direction from the owner (28 Nov 2026):** FD is tested on the website exactly as Beckn domains are (same `/flow-testing` screen, flows, proceed, Protocol Playground); only the backend services differ. **Do not add anything of your own** (no FD-only screens, fields or features); where FD's protocol forces a difference, ask. **Keep changes local until the owner has tested and approves**; they then go to the phase 9 branches.
 
-- **Workbench (`fd/`)**: `apps/playground/src/participant.ts` — `npm run participant` (a pretend participant on :7444 with its own ids and keys, trusting the workbench's Registry; prints and writes `.participant/registration.json`) and `npm run participant:drive` (its investor app sends the coverage journey to the workbench issuer, via the new `POST /control/sweep`). `GET /control/runs/:id/report` returns `{html}` for a finished run. The session view has `counterpart`. Tests: `apps/playground/test/participant.test.ts`.
-- **Website backend** (automation-frontend `backend/`): `services/fdWorkbenchService.ts` (FD_WORKBENCH_URL, FD_CONTROL_TOKEN, FD_WORKBENCH_INSECURE_TLS); `createSessionService` opens FD sessions on the workbench and skips the config service (only when FD_WORKBENCH_URL is set); the domain list gains FD; `/fd/sessions/:id/…` (controllers/fdController.ts) relays session, exchanges, runs (start, play, finish, stop, report) and certificates (issue, read, verify), always for the session's own participant. Tests: `src/__tests__/fdWorkbench.test.ts`.
-- **Website frontend**: the New session form asks FD's fields when the domain is ONDC:FIS14:FD; FD sessions open `/fd/session?sessionId=…` (`src/pages/fd-session/`: Run, Plan, Exchanges, Certificate). Tests: `src/pages/fd-session/__tests__/`.
-- **Local run**: see README "Website". `github-import-modal.test.tsx` (protocol playground) fails on `main-tech` already; not ours.
-- **Not done**: a deployment (only `fd/Dockerfile`); FD sessions are reached by session id, like `/flow-testing` (no owner check yet); verdicts are polled, not pushed.
+Started by rishabhjain-sudo (sessions API, Dockerfile). Then, in this order:
+1. A custom FD session page, FD form fields and `/fd/*` routes were built and pushed (#1565, automation-frontend #877). **They were removed** at the owner's direction: they are not how the workbench works.
+2. **The FD workbench as the Beckn domain's services** (`apps/playground/src/workbench/`, see README "FD on the Beckn workbench"): `redis.ts` (a minimal RESP client for the shared Redis), `flows.ts`, `mapper.ts` (the mock's mapper and truth table), `engine.ts` (api-service and mock parts), `routes.ts`. Started with `FD_WORKBENCH_REDIS` (+ `FD_WORKBENCH_DB`, `FD_WORKBENCH_DB_KEY`). Tests: `apps/playground/test/workbench.test.ts`.
+3. **Website backend**: `services/fdWorkbenchService.ts`; `buildMockBaseURL` and `createSessionService` send an FD session's flow calls and flow fetch to the FD workbench; the axios interceptor gives it the control token (never the services' API key). Tests: `src/__tests__/fdWorkbench.test.ts`.
+
+**Open, for the owner:**
+- **Where FD's flows come from.** On the workbench a domain's flows are in its build (automation-specifications → automation-db `POST /protocol-specs/specs` → config service `/ui/flow`). The local automation-db already holds an FD 0.1.4 build with 13 flows (from another FD setup); the owner mentioned 8 flows per counterparty, from a source not yet given. Until decided, the FD workbench serves interim flows (the coverage journey by action group). Once decided, drop the `/ui/flow` switch and let the config service serve FD's build.
+- **Not yet run end to end in the browser**: both roles through `/flow-testing`. Not done: Generate/View Report for FD sessions (the report service), Protocol Playground for FD (it runs user JavaScript through ONDC's mock-runner; needs its own look).
+- `github-import-modal.test.tsx` (protocol playground) fails on `main-tech` already; not ours.
 
 ## Interpretation decisions (where the spec's prose left a choice)
 

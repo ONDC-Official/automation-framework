@@ -300,45 +300,47 @@ supersedes an older pass. An appeal (`POST /cert/<id>/appeals {reason, by}`, res
 {decision: UPHELD | DISMISSED, by, note}`) is recorded against a decision and changes nothing by
 itself: an upheld one is followed by a new decision, with a waiver where that is the remedy.
 
-## Website: test FD like a tester (phase 9)
+## FD on the Beckn workbench (phase 9)
 
-FD sessions open from the website's **Scenario Testing** page (automation-frontend, branch
-`main-tech`), which hands them to this workbench (decision 3). The website's backend holds the
-control token; the browser never sees it.
+FD is tested on the website exactly as a Beckn domain is: Scenario Testing → New session (domain
+**Fixed Deposit (FIS14:FD)**, your role, your subscriber URL) → the same `/flow-testing` screen,
+flows, Start / proceed, Request / Response tabs. Only the services behind it differ: the FD
+workbench stands in for the Beckn domain's services, over the same shared Redis and automation-db.
 
-**Run it locally** (four terminals; your Docker Beckn stack keeps running untouched):
+| A Beckn domain has | For FD, the FD workbench (`apps/playground/src/workbench/`) |
+|---|---|
+| config service `/ui/flow` | `GET /control/workbench/ui/flow` (flows.ts). **Interim:** the flows are the coverage journey split by action group (Booking, Application cancel, Servicing, Documents, Grievance); on the Beckn model they belong in an FD build in automation-specifications, served by the config service. Which build is the owner's to decide. |
+| mock service `flows/new`, `flows/proceed`, `flows/current-status` | `/control/workbench/mock/flows/*` (engine.ts, mapper.ts): the mock's mapper, pending-step truth table, dispatch rules and messages. As issuer the simulator answers by itself; as investor app each request is built by the coverage journey's builders (fd-scenarios `Kit`) with the flow's `transaction_id`. |
+| api-service: receives the participant's calls, records them | The issuer at `<origin>/api-service/ONDC:FIS14:FD/0.1.4/seller/<spec path>`, the investor app at `…/buyer/…` (what the website shows as "Send your calls to"). Every message in a flow goes to the transaction's apiList (Redis `<txId>::<subscriberUrl>`) and its payload to automation-db (`POST /payload`); the first request of a flow the participant starts binds the expectation (Redis `<subscriberUrl>`); the session's `flowMap` / `transactionIds` and `FLOW_STATUS_*` are kept. Webhooks join their flow through `fdEnvelope.correlation` (application or deposit id). |
+
+The website's backend has one switch (automation-frontend `backend/src/services/fdWorkbenchService.ts`):
+with `FD_WORKBENCH_URL` set, an FD session's flows and flow calls go to the FD workbench, with its
+control token. Without it FD takes the config and mock services like any domain.
+
+**Run it locally** (your Docker Beckn stack keeps running; this uses its Redis and automation-db):
 
 ```bash
-# 1. the workbench                      (fd/)
-npm run playground                      # https://localhost:7443
-# 2. a pretend participant to test      (fd/) — prints what to paste into the form
-npm run participant                     # https://localhost:7444
-# 3. the website's backend              (automation-frontend/backend, .env as below)
-npm run dev                             # http://localhost:5050
-# 4. the website                        (automation-frontend/frontend, VITE_BACKEND_URL=http://localhost:5050)
-npm run dev -- --port 5173              # http://localhost:5173
+# 1. the workbench, in workbench mode                                    (fd/)
+FD_WORKBENCH_REDIS=redis://localhost:6379/0 FD_WORKBENCH_DB=http://localhost:5001 \
+FD_WORKBENCH_DB_KEY=<automation-db API key> npm run playground          # https://localhost:7443
+# 2. a pretend participant; it puts both its roles in the workbench's Registry   (fd/)
+npm run participant                                                      # https://localhost:7444
+# 3. the website's backend (automation-frontend/backend), .env with:
+#    FD_WORKBENCH_URL=https://localhost:7443  FD_CONTROL_TOKEN=<fd/.playground/control-token>
+#    FD_WORKBENCH_INSECURE_TLS=true
+npm run dev
+# 4. the website (automation-frontend/frontend), .env with VITE_BACKEND_URL=<the backend> and
+#    VITE_BASE_URL=https://localhost:7443/api-service (what "Send your calls to" shows)
+npm run dev -- --port 5173
 ```
 
-The website's backend needs `FD_WORKBENCH_URL=https://localhost:7443`, `FD_CONTROL_TOKEN=<contents
-of fd/.playground/control-token>` and, for the self-signed local certificate,
-`FD_WORKBENCH_INSECURE_TLS=true`. Without `FD_WORKBENCH_URL`, FD sessions take the old Beckn path.
+A participant's signing key is looked up in the workbench's Registry (`/registry/v2.0/lookup`),
+where `npm run participant` puts the pretend one; a real one is registered there with `POST
+/control/participants`.
 
-**As a tester:** open http://localhost:5173/scenario → New session (or *Continue without login*) →
-domain **Fixed Deposit (FIS14:FD)**, your role, and the fields `npm run participant` printed
-(Subscriber URL, Subscriber ID, Unique key ID, Signing public key, Capability declaration). The FD
-session page then has:
-
-- **Run**: start a certification run. For an issuer the workbench plays the plan's scenarios and the
-  coverage journey; for an investor app it runs the pack and sends every webhook, then your app sends
-  its own requests to the workbench issuer (with the pretend participant: `npm run participant:drive`).
-  Finish to judge; open the full report.
-- **Plan**: required, when-seen and excluded items, each with its reason.
-- **Exchanges**: every message in the session, live, masked, with its findings.
-- **Certificate**: issue from finished runs, verify (signature, status, evidence intact), go-live.
-
-Workbench endpoints added for this: `POST /control/sweep {to}` (this playground's investor app sends
-the coverage journey to an issuer), `GET /control/runs/:id/report` (`{html}`: the judge's report on a
-finished run, from its masked evidence), and `counterpart` in the session view.
+Also added: `npm run participant:drive` (the pretend investor app sends the coverage journey to the
+workbench issuer, `POST /control/sweep`), `GET /control/runs/:id/report` (`{html}`), and
+`counterpart` in the session view.
 
 ## Independent harness
 
