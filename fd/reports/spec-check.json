@@ -23,8 +23,8 @@
     "requirementIds": 104,
     "useCases": 44,
     "errors": 0,
-    "warnings": 1,
-    "infos": 6
+    "warnings": 0,
+    "infos": 7
   },
   "findings": [
     {
@@ -43,10 +43,10 @@
     },
     {
       "rule": "CAT-04",
-      "severity": "warning",
+      "severity": "info",
       "category": "catalogue",
       "at": "/components/schemas/RejectionReason",
-      "message": "23 of 46 RejectionReasons have no catalogue code: KYC_FAILED, KYC_REJECTED, AML_DECLINE, ENTITY_CLASS_NOT_SUPPORTED, AGE_INELIGIBLE, AMOUNT_OUT_OF_BOUNDS, TENURE_NOT_AVAILABLE, SCHEME_WITHDRAWN, ACCOUNT_VERIFICATION_FAILED, PAYMENT_FAILED, VKYC_SLA_BREACH, DUPLICATE_APPLICATION, INVESTOR_ABANDONED, CONSENT_ABSENT_OR_EXPIRED, CUSTOMER_CATEGORY_NOT_ELIGIBLE, DECLARATION_INELIGIBLE, DOCUMENT_UNREADABLE, DOCUMENT_PASSWORD_REQUIRED, DOCUMENT_PASSWORD_INCORRECT, RELATIONSHIP_FROZEN, RELATIONSHIP_DORMANT, CHANNEL_NOT_PERMITTED, FIELD_CONSTRAINT_VIOLATED"
+      "message": "23 of 46 RejectionReasons have no code in the spec and are covered by provisional workbench codes (spec/supplements/error-codes.yaml): KYC_FAILED → FD-IDENTITY-9001, KYC_REJECTED → FD-IDENTITY-9002, AML_DECLINE → FD-IDENTITY-9003, ENTITY_CLASS_NOT_SUPPORTED → FD-ELIGIBILITY-9001, AGE_INELIGIBLE → FD-ELIGIBILITY-9002, AMOUNT_OUT_OF_BOUNDS → FD-PRODUCT-9001, TENURE_NOT_AVAILABLE → FD-PRODUCT-9002, SCHEME_WITHDRAWN → FD-PRODUCT-9003, ACCOUNT_VERIFICATION_FAILED → FD-PAYMENT-9001, PAYMENT_FAILED → FD-PAYMENT-9002, VKYC_SLA_BREACH → FD-IDENTITY-9004, DUPLICATE_APPLICATION → FD-PROTOCOL-9001, INVESTOR_ABANDONED → FD-PRODUCT-9004, CONSENT_ABSENT_OR_EXPIRED → FD-CONSENT-9001, CUSTOMER_CATEGORY_NOT_ELIGIBLE → FD-ELIGIBILITY-9003, DECLARATION_INELIGIBLE → FD-ELIGIBILITY-9004, DOCUMENT_UNREADABLE → FD-IDENTITY-9005, DOCUMENT_PASSWORD_REQUIRED → FD-IDENTITY-9006, DOCUMENT_PASSWORD_INCORRECT → FD-IDENTITY-9007, RELATIONSHIP_FROZEN → FD-ELIGIBILITY-9005, RELATIONSHIP_DORMANT → FD-ELIGIBILITY-9006, CHANNEL_NOT_PERMITTED → FD-ELIGIBILITY-9007, FIELD_CONSTRAINT_VIOLATED → FD-PROTOCOL-9002. Raise with the FD working group."
     },
     {
       "rule": "GW-01",
@@ -1635,6 +1635,26 @@
       "rule": "CAT-05",
       "category": "catalogue",
       "checks": "A reason is not catalogued under two codes in a way that makes the code ambiguous for one class."
+    },
+    {
+      "rule": "SUP-01",
+      "category": "catalogue",
+      "checks": "The workbench error-code supplement names the pinned spec's SHA-256, so it is re-reviewed whenever the spec changes."
+    },
+    {
+      "rule": "SUP-02",
+      "category": "catalogue",
+      "checks": "Each supplement entry meets CAT-01 and CAT-02, and carries a `meaning`."
+    },
+    {
+      "rule": "SUP-03",
+      "category": "catalogue",
+      "checks": "A supplement code is in its class's 9xxx range, does not clash with a spec code, and is for a reason the spec leaves uncatalogued."
+    },
+    {
+      "rule": "SUP-04",
+      "category": "catalogue",
+      "checks": "The supplement codes each reason at most once."
     },
     {
       "rule": "ENM-01",

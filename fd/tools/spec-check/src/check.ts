@@ -1,6 +1,7 @@
 import type { Json, JsonObject, LoadedSpec } from "@ondc-fd/fd-spec";
 import { getAt, listActions, listRefs } from "@ondc-fd/fd-spec";
 import { CATALOGUE_RULES, checkCatalogue } from "./rules/catalogue.ts";
+import type { ErrorCodeSupplement } from "./rules/catalogue.ts";
 import { checkExamples, EXAMPLE_RULES } from "./rules/examples.ts";
 import { checkGateway, GATEWAY_RULES } from "./rules/gateway.ts";
 import { checkStructure, STRUCTURE_RULES } from "./rules/structure.ts";
@@ -37,9 +38,10 @@ const strings = (v: Json | undefined): string[] => (Array.isArray(v) ? v.map(Str
 const REQ_RE = /\b(?:FD-[A-Z]{3}-[0-9]{2}|DP-[0-9]+)\b/g;
 const UC_RE = /\bUC-[0-9]{2}\b/g;
 
-export function runChecks(spec: LoadedSpec): CheckResult {
+export function runChecks(spec: LoadedSpec, supplement?: { doc: JsonObject; path: string }): CheckResult {
   const doc: JsonObject = spec.doc;
-  const findings = [...checkStructure(doc), ...checkExamples(doc), ...checkCatalogue(doc), ...checkGateway(doc)];
+  const sup: ErrorCodeSupplement | undefined = supplement ? { ...supplement, specSha256: spec.sha256 } : undefined;
+  const findings = [...checkStructure(doc), ...checkExamples(doc), ...checkCatalogue(doc, sup), ...checkGateway(doc)];
   const actions = listActions(doc);
   const rows: ActionRow[] = actions.map((a) => ({
     action: a.action ?? "(none)",
