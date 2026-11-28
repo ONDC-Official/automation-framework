@@ -1,0 +1,1264 @@
+{
+  "principles": {
+    "DP-1": {
+      "text": "Envelope and product contract are separate and version separately."
+    },
+    "DP-10": {
+      "text": "Participation is composable."
+    },
+    "DP-11": {
+      "text": "Release-quality specification."
+    },
+    "DP-12": {
+      "text": "Agent-safe."
+    },
+    "DP-13": {
+      "text": "Idempotent by construction."
+    },
+    "DP-14": {
+      "text": "Observability is an obligation, part of certification, not an optional nicety"
+    },
+    "DP-2": {
+      "text": "One named action per operation."
+    },
+    "DP-3": {
+      "text": "Asynchronous by default, with a declared synchronous subset."
+    },
+    "DP-4": {
+      "text": "Journeys are normative."
+    },
+    "DP-5": {
+      "text": "Capabilities are declared, never discovered at runtime."
+    },
+    "DP-6": {
+      "text": "Typed objects only."
+    },
+    "DP-7": {
+      "text": "Every state has an obliged party and a clock."
+    },
+    "DP-8": {
+      "text": "Errors are coded, classified by responsible party, and carry retryability."
+    },
+    "DP-9": {
+      "text": "Data flows late and minimally."
+    }
+  },
+  "requirements": {
+    "FD-ADM-01": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "N-04 API surface (UC-77)."
+    },
+    "FD-CAP-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every behavioural variation between issuers is declared, not discovered:"
+    },
+    "FD-CAP-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "An issuer receiving an action outside its declaration returns a `PARTICIPANT` class error, and the network records a conformance defect against the caller."
+    },
+    "FD-CAP-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Declarations are versioned and dated; changes take effect at a declared time, never retroactively."
+    },
+    "FD-CAP-04": {
+      "phase": "P0",
+      "phaseText": "P0 for partial withdrawal; P1 generally",
+      "text": "Machine-verified capability declarations at certification: an issuer declaring `partialWithdrawal.allowed = true` must have passed the corresponding conformance scenario, and the schema already requires that declaration to agree with `PARTIAL_WITHDRAWAL` in `servicingActionsSupported`."
+    },
+    "FD-CLM-01": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "A claim journey: claimant identification → relationship evidence → nominee-versus-legal-heir determination → issuer verification → settlement → terminal state `CLAIM_SETTLED`."
+    },
+    "FD-CLM-02": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Initiated as a `CLAIM_INITIATE` servicing request, reserved in Phase 0."
+    },
+    "FD-CLM-03": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "A `CLAIM_SETTLEMENT_STATEMENT` document is issued, using the type reserved in Phase 0."
+    },
+    "FD-CLM-04": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Nominee notification: a registered nominee is informed of the nomination and of the claim path."
+    },
+    "FD-CON-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`Consent` is a first-class object:"
+    },
+    "FD-CON-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Purposes are a closed enum: `ELIGIBILITY_CHECK`, `KYC`, `ACCOUNT_VERIFICATION`, `DEPOSIT_BOOKING`, `SERVICING`, `TAX_REPORTING`."
+    },
+    "FD-CON-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The ETB check is gated."
+    },
+    "FD-CON-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Purpose limitation and minimisation: a participant may request only what its declared purpose requires."
+    },
+    "FD-CON-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Retention is declared per data category."
+    },
+    "FD-CON-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Data-fiduciary responsibility is allocated explicitly between N-01 and N-02, per data category, and published."
+    },
+    "FD-CON-07": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Consent withdrawal is supported with defined consequences per purpose — including the cases where withdrawal cannot unwind a completed regulated action, stated at capture time rather than discovered later."
+    },
+    "FD-CON-08": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every consent carries verifiable evidence: timestamp, mode, capturing participant, and the exact text version presented."
+    },
+    "FD-CON-09": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Consent-manager and account-aggregator mediated consent, enabling data flows the investor controls from outside the buyer app."
+    },
+    "FD-CON-10": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Selective disclosure via verifiable credentials (UC-16) — an issuer receives an attested claim (\"this investor is 60+\", \"KYC is valid\") rather than the underlying documents."
+    },
+    "FD-DOC-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The FD receipt is issued as a `Document` — retrievable, verifiable, downloadable — in addition to the structured deposit fields."
+    },
+    "FD-DOC-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Types active in Phase 0: `FD_RECEIPT`, `INTEREST_CERTIFICATE`, `TDS_CERTIFICATE`, `CLOSURE_STATEMENT`, `TAX_DECLARATION`."
+    },
+    "FD-DOC-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`TaxProfile` is a typed object — applicable TDS rate, threshold, FYTD deduction, active declaration — not a free-text string."
+    },
+    "FD-DOC-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Form 121 is modelled as an investor → issuer declaration (its actual direction), with submission timing relative to the first interest credit, validity period, per-financial-year scope, acceptance or coded rejection, and the effect on TDS."
+    },
+    "FD-DOC-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "A `TDS_DEDUCTED` lifecycle event is emitted on each deduction, so the investor learns of it when it happens rather than at year end."
+    },
+    "FD-DOC-06": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Cross-deposit TDS threshold visibility at one issuer (UC-64) — the aggregation that determines whether TDS applies at all."
+    },
+    "FD-DOC-07": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Excess-TDS refund handling (UC-65)."
+    },
+    "FD-ERR-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every error is typed: `{code, class, message, obligedParty, retryable, retryAfter, reference}`."
+    },
+    "FD-ERR-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Errors are classified by responsible party, not by HTTP semantics:"
+    },
+    "FD-ERR-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every code declares `retryable` and, where retryable, `retryAfter`."
+    },
+    "FD-ERR-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Rejection reasons are a governed, extensible enum."
+    },
+    "FD-ERR-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`ActionRequired` — `{actionType, description, obligedParty, deadline, reference}`."
+    },
+    "FD-ERR-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The error catalogue is generated from the specification and published; never a separate hand-maintained page that can drift."
+    },
+    "FD-GOV-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Onboarding is defined end to end: application, eligibility verification, registry registration, credential issue, conformance certification, go-live."
+    },
+    "FD-GOV-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Registry operations are API-first from day one, even if operated through a portal initially."
+    },
+    "FD-GOV-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Participation is licence-gated for N-02 and criteria-gated for N-01 — but within a tier, admission is non-discretionary."
+    },
+    "FD-GOV-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Exit and continuity."
+    },
+    "FD-GOV-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Conformance failures have consequences: a defined remediation path and a suspension mechanism."
+    },
+    "FD-GOV-06": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Verifiable-credential-based participant and product claims, so a counterparty can verify standing without a registry round trip."
+    },
+    "FD-GRV-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every grievance references its subject — `applicationId`, `depositId` or `servicingRequestId` — and the journey stage at which it arose."
+    },
+    "FD-GRV-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Categories with a defined default owner each: discovery / mis-selling, quote deviation, booking failure, payment or refund, KYC, servicing, payout, tax and documents, data protection."
+    },
+    "FD-GRV-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Severity tiers with distinct SLAs."
+    },
+    "FD-GRV-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Routing to ONDC IGM, with N-01 and N-02 each naming a nodal officer in the registry."
+    },
+    "FD-GRV-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "A grievance carries the full state history of its subject, so the resolving party is not reconstructing the journey from screenshots."
+    },
+    "FD-GRV-06": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "ODR escalation (UC-72)."
+    },
+    "FD-GRV-07": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Network-level grievance analytics by participant, category and stage, feeding certification standing."
+    },
+    "FD-IDN-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every FD message is carried in two layers, governed and versioned separately."
+    },
+    "FD-IDN-01a": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Naming follows ONDC where an ONDC concept exists."
+    },
+    "FD-IDN-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`message_id` is the idempotency key."
+    },
+    "FD-IDN-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The identifier chain, each issued once and never reused:"
+    },
+    "FD-IDN-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Signing is the ONDC scheme, unchanged."
+    },
+    "FD-IDN-04a": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "An asynchronous callback echoes the `message_id` of the request it answers, in the FD envelope's `inReplyTo`."
+    },
+    "FD-IDN-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Typed value objects throughout — Money `{amount, currency, minorUnits}`; Tenure `{duration, unit}`; Rate `{value, basis, compounding}`; Timestamp ISO 8601 with timezone."
+    },
+    "FD-IDN-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Cross-call consistency within one `applicationId` is a protocol obligation with its own error code."
+    },
+    "FD-IDN-07": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`ttl` is carried and honoured."
+    },
+    "FD-IDN-08": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Transport security follows ONDC, and adds nothing bilateral."
+    },
+    "FD-JRN-00": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Journey sequence for A-01 / A-02:"
+    },
+    "FD-JRN-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every step has a defined failure path with a coded error, an obliged party and an SLA."
+    },
+    "FD-JRN-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The investor may abandon at any step; the application moves to a stalled state with a resume path, never to silent loss (UC-38)."
+    },
+    "FD-JRN-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "ETB abbreviated flow."
+    },
+    "FD-JRN-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Cancellation window (UC-39)."
+    },
+    "FD-JRN-11": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Each `HOLDER` party completes KYC independently, through a channel that does not assume they are a user of the initiating investor app."
+    },
+    "FD-JRN-12": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Authorisation requirements derive from `holdingPattern`:"
+    },
+    "FD-JRN-13": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "An application awaiting a second party's action is in a stalled state with that party named as obliged and its own SLA — not a `FAILED` state, and not indefinite limbo."
+    },
+    "FD-JRN-14": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Corporate authorisation supports quorum and sequence using the `sequence` field reserved in Phase 0, with transaction limits carried from the board resolution."
+    },
+    "FD-JRN-15": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "NRI journeys enforce account-type matching: an NRE deposit must be funded from and paid to a matching NRE account; a resident savings account cannot fund an NRI deposit."
+    },
+    "FD-JRN-16": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Conversion on majority (UC-28): when A-05 attains 18, the deposit must be re-KYC'd and re-registered in the now-major investor's own name before self-operation."
+    },
+    "FD-KYC-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`KycAssertion` — `{assertionId, partyId, method, performedBy, performedAt, referenceNumber, status, validUntil, acceptedByIssuer, evidenceRefs[]}`."
+    },
+    "FD-KYC-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "KYC method is an enum declared per issuer."
+    },
+    "FD-KYC-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "N-02 remains solely responsible for KYC and AML compliance and for accepting or rejecting any assertion, whoever produced it."
+    },
+    "FD-KYC-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`CKYC_LOOKUP` has a defined contract: what a hit returns, which subsequent steps it removes, and what the investor is shown."
+    },
+    "FD-KYC-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The ETB/NTB check returns `ETB_CHECK_PENDING | ETB_CONFIRMED | NTB_CONFIRMED`, subject to FD-CON-03."
+    },
+    "FD-KYC-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Dual-callback contract."
+    },
+    "FD-KYC-07": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Submission and processing are separate steps."
+    },
+    "FD-KYC-08": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "VKYC sequencing is declared per scheme with a published SLA window."
+    },
+    "FD-KYC-09": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "FATCA-CRS is a typed declaration object with a version reference, not an ambiguous document attribute."
+    },
+    "FD-KYC-10": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`FORM_60` is a first-class identifier type."
+    },
+    "FD-KYC-11": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "`NETWORK_KYC_PROVIDER` and `AA_MEDIATED` KYC methods activated."
+    },
+    "FD-KYC-12": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Portable KYC assertion — a verified assertion produced once and presented to a second issuer (UC-14)."
+    },
+    "FD-KYC-13": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Periodic KYC updation over a multi-year deposit (UC-15), as a re-KYC-due lifecycle event plus a `RE_KYC` servicing request."
+    },
+    "FD-LIF-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`bookingDate` and `valueDate` are distinct fields with distinct meanings."
+    },
+    "FD-LIF-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`BOOKED → ACTIVE` has a normative rule: a deposit becomes `ACTIVE` on its `valueDate` with all verification complete."
+    },
+    "FD-LIF-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "For non-cumulative deposits N-02 emits `INTEREST_PAID` per payout with gross, TDS and net."
+    },
+    "FD-LIF-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Accrued interest is readable on demand for any `ACTIVE` deposit."
+    },
+    "FD-LIF-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The interest computation is normatively specified, once, in the protocol's `Compounding` schema: periods anchored on `valueDate`, interest per period on the opening balance by the day-count convention, rounded once per period, compounding only for cumulative deposits, and `effectiveYield` = (1 + r/n"
+    },
+    "FD-LIF-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`INTEREST_PAYOUT_FAILED` is a defined event with an owner and a resolution path."
+    },
+    "FD-LIF-07": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`MATURITY_DUE` is emitted at a configurable lead time, so the investor can change the maturity instruction while it still matters (UC-48)."
+    },
+    "FD-LIF-08": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Auto-renewal is a specified operation, not a label (UC-50)."
+    },
+    "FD-LIF-09": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Closure — on maturity or premature withdrawal — returns a uniform closure statement: type, closure date, penalty applied, final interest paid, TDS deducted, net amount credited, destination account masked (UC-51)."
+    },
+    "FD-LIF-10": {
+      "phase": "P0",
+      "phaseText": "P0 for the sole resident holder; P1 for the other entity classes",
+      "text": "`PARTIALLY_WITHDRAWN` is a lifecycle event, not a state: the deposit stays `ACTIVE` with a reduced outstanding principal, its `originalPrincipal` and a `partialWithdrawals[]` record."
+    },
+    "FD-LIF-11": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "`LIEN_MARKED` / `LIEN_RELEASED`, with the `lien` block reserved in Phase 0 (UC-58)."
+    },
+    "FD-LIF-12": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Loan or overdraft against the deposit (UC-57) — the most common alternative to breaking a deposit, and the reason lien marking exists."
+    },
+    "FD-MOD-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": ""
+    },
+    "FD-MOD-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "An application carries `parties[]`."
+    },
+    "FD-MOD-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Nominee-or-declaration is mandatory: a `Nomination` of one to four nominees — simultaneous or successive, individuals with a date of birth, minors allowed with an optional appointee — carrying the evidence of its capture and authentication, or an explicit `noNomineeDeclaration` with a timestamp and "
+    },
+    "FD-MOD-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The issuer must explicitly acknowledge nominee registration in the booking confirmation, and the registration must be independently retrievable thereafter."
+    },
+    "FD-MOD-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The issuer-owned blueprint."
+    },
+    "FD-MOD-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`Scheme.capabilities` declares at minimum: `entityClassesAccepted[]` (of holders), `kycMethodsAccepted[]`, `paymentModesAccepted[]`, `servicingActionsSupported[]`, `vkycSequencing ∈ BEFORE_FUNDING | AFTER_FUNDING | EITHER`, `etbCheckSupported`, `nomination` — `{maxNominees, modesSupported[], appoint"
+    },
+    "FD-MOD-07": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Created by N-01 at product selection; the spine of the booking journey."
+    },
+    "FD-MOD-08": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "An application is resumable and self-describing."
+    },
+    "FD-MOD-09": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": ""
+    },
+    "FD-MOD-10": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "A `Deposit` is addressable and readable by any investor app the investor authorises, not only the app that booked it."
+    },
+    "FD-MOD-11": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`LifecycleEvent` — `{eventId, depositId, eventType, eventDate, valueDate, amounts, documents[], state}`."
+    },
+    "FD-MOD-12": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`ServicingRequest` — `{servicingRequestId, depositId, requestType, requestedBy, payload, state, obligedParty, slaDeadline, documents[]}`."
+    },
+    "FD-MOD-13": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`Document` — `{documentId, type, format, source, isDataInline, data | url, issuedAt, validUntil, hash}`."
+    },
+    "FD-MOD-14": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`Grievance` — `{grievanceId, subjectRef, journeyStage, category, severity, raisedBy, raisedAgainst, state, slaDeadline, resolution}`."
+    },
+    "FD-NET-01": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Consolidated cross-issuer portfolio (UC-45) — all of an investor's deposits across all participating issuers, in one view."
+    },
+    "FD-NET-02": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Aggregate deposit-insurance exposure per depositor per bank (UC-74)."
+    },
+    "FD-NFR-01": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Availability: 99.5% monthly for issuer booking and quote endpoints; 99.9% for the discovery index"
+    },
+    "FD-NFR-02": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Latency: quote P95 ≤ 3s; index query P95 ≤ 1s; status read P95 ≤ 2s"
+    },
+    "FD-NFR-03": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Security: the ONDC signing scheme per FD-IDN-04 — BLAKE-512 digest, Ed25519 `Authorization`, Registry-published keys with `unique_key_id` rotation, `X-Gateway-Authorization` for relayed hops."
+    },
+    "FD-NFR-04": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Data encrypted in transit and at rest; identity data masked in all logs; full account numbers never logged"
+    },
+    "FD-NFR-05": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Every state-changing action auditable and reconstructable from telemetry for the full retention period"
+    },
+    "FD-NFR-06": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Rate-card publication supports at least weekly revision per issuer without degrading the index"
+    },
+    "FD-NFR-07": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Versioned with an LTS line, dated changelog and explicit end-of-support."
+    },
+    "FD-NFR-08": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Backward compatibility: an additive payload change must not break an existing implementation."
+    },
+    "FD-NFR-09": {
+      "phase": null,
+      "phaseText": null,
+      "text": "All investor-facing strings the protocol carries are localisable; the specification states which fields are display text and which are codes"
+    },
+    "FD-NFR-10": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Accessibility obligations for N-01 stated as a participation criterion"
+    },
+    "FD-OBS-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every participant emits a structured event for every protocol action: action, participants, correlation ids, outcome, latency."
+    },
+    "FD-OBS-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "N-02 emits business metrics: deposits booked, value, average tenure, rejection reasons by code."
+    },
+    "FD-OBS-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Telemetry emission is a certification obligation."
+    },
+    "FD-OBS-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Certification is evidence-based: a participant submits request/response payload pairs for a prescribed scenario list, reviewed and recorded publicly."
+    },
+    "FD-OBS-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The Phase 0 certification scenario list covers at minimum: discovery and comparison; quote issue and expiry; ETB and NTB booking; KYC failure and resubmission; VKYC before and after funding; payment failure; refund on VKYC SLA breach; reconciliation of a realised payment with no deposit; each Phase "
+    },
+    "FD-OBS-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "A conformance test environment exists before any participant is asked to build."
+    },
+    "FD-OBS-07": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Specification hygiene, binding."
+    },
+    "FD-OBS-08": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Automated conformance suite replacing manual log review."
+    },
+    "FD-PAR-01": {
+      "phase": null,
+      "phaseText": null,
+      "text": "The network defines a participant role enum, complete in Phase 0 even where roles are inactive."
+    },
+    "FD-PAR-02": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Identity is the ONDC `subscriber_id`."
+    },
+    "FD-PAR-03": {
+      "phase": null,
+      "phaseText": null,
+      "text": "A participant's registry profile declares the action groups it supports — `DISCOVERY`, `BOOKING`, `SERVICING`, `DOCUMENTS`, `GRIEVANCE`."
+    },
+    "FD-PAR-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "N-02 eligibility is licence-gated: RBI-regulated deposit-accepting entities only."
+    },
+    "FD-PAR-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "N-01 eligibility criteria are defined and published: grievance-handling capability, a named nodal officer, a data-protection attestation, conformance certification, and a declaration of the regulatory basis on which the app distributes deposits and earns distribution income."
+    },
+    "FD-PAR-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every participant publishes a versioned capability profile in the registry (§10)."
+    },
+    "FD-PAR-07": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Registry expressibility is a live constraint, not an assumption."
+    },
+    "FD-PAY-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "All investor funds move directly to the issuer's designated account."
+    },
+    "FD-PAY-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The funding/payout account is verified before funding by a declared method: penny-drop, penny-less verification, or an issuer-internal check for ETB investors."
+    },
+    "FD-PAY-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Account number, IFSC and VPA are typed alternatives in one `Account` object with an explicit sufficiency rule, not three independently conditional attributes."
+    },
+    "FD-PAY-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "After booking the account is returned masked in every response; the full value is never re-exposed."
+    },
+    "FD-PAY-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`PaymentInstruction` — `{paymentInstructionId, applicationId, mode, amount, initiatedAt, providerReference, state, realisedAt, failureCode}`."
+    },
+    "FD-PAY-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Modes: `UPI`, `IMPS`, `NET_BANKING` — consistent everywhere in the specification."
+    },
+    "FD-PAY-07": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`amount` must equal the quoted principal exactly."
+    },
+    "FD-PAY-08": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "State: `INITIATED → PENDING → REALISED | FAILED | REVERSED`."
+    },
+    "FD-PAY-09": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "N-02 declares, per payment mode, its realisation cut-off and the resulting value-date rule."
+    },
+    "FD-PAY-10": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Consent-mediated bank account verification as an alternative to penny-drop (UC-81)."
+    },
+    "FD-PER-01": {
+      "phase": null,
+      "phaseText": null,
+      "text": "The protocol models all persons and legal entities through a single Party object (§8.2), not through per-entity-type field sets."
+    },
+    "FD-PER-02": {
+      "phase": null,
+      "phaseText": null,
+      "text": "Every Party carries a `verificationBasis` recording how each material attribute was established."
+    },
+    "FD-PER-03": {
+      "phase": null,
+      "phaseText": null,
+      "text": "The protocol distinguishes three things BRD v1.0 conflated:"
+    },
+    "FD-PHS-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "No Phase 1 or Phase 2 persona or use case may require a breaking change to the Phase 0 envelope, identifier model, state machines, error taxonomy or object shapes."
+    },
+    "FD-PHS-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "At the Phase 0 specification freeze, this rule is tested item by item: each of the 10 Phase 1 and 2 Phase 2 actor personas, the 3 Phase 1 network personas, and the 31 Phase 1 and 6 Phase 2 use cases in §5 is walked against the Phase 0 schema to confirm it is additive."
+    },
+    "FD-PHS-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "The gate is re-run before each Phase 1 wave (§38), not only at the Phase 0 freeze."
+    },
+    "FD-PRD-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "A published, signed, versioned price matrix:"
+    },
+    "FD-PRD-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`interestRate` is always absolute."
+    },
+    "FD-PRD-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`effectiveYield` is mandatory on every bucket, computed by a normatively specified formula."
+    },
+    "FD-PRD-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Explicit validity window."
+    },
+    "FD-PRD-05": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Publish-and-index, not broadcast-and-answer."
+    },
+    "FD-PRD-06": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Incremental publication with change-since queries."
+    },
+    "FD-PRD-07": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Indexed rates are explicitly indicative and must be labelled as such."
+    },
+    "FD-PRD-08": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Discovery requires no investor data whatsoever."
+    },
+    "FD-PRD-09": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Before an application may proceed, N-01 requests a `Quote`:"
+    },
+    "FD-PRD-10": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Quote binding."
+    },
+    "FD-PRD-11": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`bindingConditions[]` is a closed list, not an escape hatch."
+    },
+    "FD-PRD-12": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`quoteId` is carried on every subsequent action and recorded on the booked deposit."
+    },
+    "FD-PRD-13": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "On expiry the application enters `QUOTE_EXPIRED` and may be re-quoted, retaining `applicationId`, parties, consents and KYC assertions."
+    },
+    "FD-PRD-14": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`projectedMaturityAmount` is computed by a normatively specified formula with a stated rounding rule and day-count convention."
+    },
+    "FD-PRD-15": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "`TAX_SAVER` — lock-in enforced via the `lockInPeriod` field reserved in Phase 0; premature withdrawal blocked by product class rather than by flag; 80C certificate issued as `TAX_SAVER_CERTIFICATE`."
+    },
+    "FD-PRD-16": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "`NON_CALLABLE` — premature withdrawal unavailable by product class."
+    },
+    "FD-PRD-17": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "`BULK` — a negotiated-rate path outside the published rate card, with the negotiated quote still bound by FD-PRD-10."
+    },
+    "FD-PRD-18": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "`NRI` customer category activated in the rate card."
+    },
+    "FD-REF-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`Refund` is a first-class object with its own state machine, SLA and reason code."
+    },
+    "FD-REF-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Triggers, all defined in Phase 0:"
+    },
+    "FD-REF-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "A refund returns to the source account, with its state visible to N-01 throughout."
+    },
+    "FD-REF-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Reconciliation (UC-41)."
+    },
+    "FD-REG-01": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "N-08 read-only aggregate surface (UC-78)."
+    },
+    "FD-SLA-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Every SLA is published, machine-readable and measured at network level."
+    },
+    "FD-SRV-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "All servicing runs through `ServicingRequest` with a typed `requestType`, its own state machine and its own SLA."
+    },
+    "FD-SRV-02": {
+      "phase": "P1",
+      "phaseText": "P1",
+      "text": "Servicing request types activated: `CLAIM_INITIATE`, `LIEN_MARK`, `LIEN_RELEASE`, `LOAN_AGAINST_DEPOSIT`, `RE_KYC`, and `PARTIAL_WITHDRAWAL` for the remaining entity classes."
+    },
+    "FD-STA-01": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "`ACTION_REQUIRED` is a first-class state, not a failure."
+    },
+    "FD-STA-02": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "No application may occupy a non-terminal state beyond its SLA without an escalation event being emitted."
+    },
+    "FD-STA-03": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Canonical and complete: `PENDING`, `INITIATED`, `IN_PROGRESS`, `SUCCESSFUL`, `FAILED`, `ACTION_REQUIRED`, `SKIPPED`."
+    },
+    "FD-STA-04": {
+      "phase": "P0",
+      "phaseText": "P0",
+      "text": "Stages carry a typed `mode`, and stage status is tracked per party — trivially one entry for A-01, and the mechanism A-03 joint holders need in Phase 1."
+    }
+  },
+  "useCases": {
+    "UC-01": {
+      "actor": "Investor",
+      "title": "Discover deposits across all participating issuers"
+    },
+    "UC-02": {
+      "actor": "Investor",
+      "title": "Filter and shortlist by tenure, rate, amount and customer category"
+    },
+    "UC-03": {
+      "actor": "Investor",
+      "title": "Obtain a binding, time-bound quote from a chosen issuer"
+    },
+    "UC-04": {
+      "actor": "Investor",
+      "title": "Re-quote after a quote expires, without restarting the application"
+    },
+    "UC-05": {
+      "actor": "Issuer",
+      "title": "Publish and revise a rate card"
+    },
+    "UC-06": {
+      "actor": "Issuer",
+      "title": "Publish and revise a capability declaration"
+    },
+    "UC-07": {
+      "actor": "Investor",
+      "title": "Grant purpose-scoped, revocable consent"
+    },
+    "UC-08": {
+      "actor": "Issuer",
+      "title": "Determine existing-to-bank versus new-to-bank status"
+    },
+    "UC-09": {
+      "actor": "Investor",
+      "title": "Complete KYC on the issuer's own interface"
+    },
+    "UC-10": {
+      "actor": "Investor",
+      "title": "Complete KYC through a CKYC registry lookup"
+    },
+    "UC-11": {
+      "actor": "Investor",
+      "title": "Complete VKYC before funding"
+    },
+    "UC-12": {
+      "actor": "Investor",
+      "title": "Complete VKYC after funding, within a published window"
+    },
+    "UC-13": {
+      "actor": "Investor · KYC provider",
+      "title": "Complete KYC through a network KYC provider"
+    },
+    "UC-14": {
+      "actor": "Investor · KYC provider",
+      "title": "Reuse a verified KYC assertion at a second issuer"
+    },
+    "UC-15": {
+      "actor": "Investor . Issuer",
+      "title": "Complete periodic re-KYC over a long-tenure deposit"
+    },
+    "UC-16": {
+      "actor": "Investor",
+      "title": "Present a selective-disclosure credential instead of underlying documents"
+    },
+    "UC-17": {
+      "actor": "Investor",
+      "title": "Book as a resident individual, sole holder"
+    },
+    "UC-18": {
+      "actor": "Senior citizen investor",
+      "title": "Book as a senior citizen, with verified age driving the priced category"
+    },
+    "UC-19": {
+      "actor": "Investor · Joint holder",
+      "title": "Book as joint holders — Either or Survivor"
+    },
+    "UC-20": {
+      "actor": "Investor · Joint holder",
+      "title": "Book as joint holders — Jointly"
+    },
+    "UC-21": {
+      "actor": "Investor · Joint holder",
+      "title": "Book as joint holders — Former or Survivor"
+    },
+    "UC-22": {
+      "actor": "Joint holder",
+      "title": "Complete KYC as a second or subsequent holder, independently"
+    },
+    "UC-23": {
+      "actor": "NRI investor",
+      "title": "Book as an NRI into an NRE deposit (repatriable)"
+    },
+    "UC-24": {
+      "actor": "NRI investor",
+      "title": "Book as an NRI into an NRO deposit (non-repatriable)"
+    },
+    "UC-25": {
+      "actor": "POA holder",
+      "title": "Book through a Power-of-Attorney holder in India"
+    },
+    "UC-26": {
+      "actor": "NRI investor",
+      "title": "Claim a DTAA benefit with a tax residency certificate"
+    },
+    "UC-27": {
+      "actor": "Minor · Guardian",
+      "title": "Book for a minor, operated by a guardian"
+    },
+    "UC-28": {
+      "actor": "Minor",
+      "title": "Convert a minor's deposit on attaining majority"
+    },
+    "UC-29": {
+      "actor": "Karta",
+      "title": "Book for an HUF, operated by the Karta"
+    },
+    "UC-30": {
+      "actor": "Authorised signatory · Beneficial owner",
+      "title": "Book for a corporate, with multi-signatory authorisation and beneficial ownership"
+    },
+    "UC-31": {
+      "actor": "Authorised signatory",
+      "title": "Book for a trust, society, partnership firm, LLP or sole proprietorship"
+    },
+    "UC-32": {
+      "actor": "Investor",
+      "title": "Configure the deposit — amount, tenure, payout mode, maturity instruction"
+    },
+    "UC-33": {
+      "actor": "Investor",
+      "title": "Link and verify the funding and payout account"
+    },
+    "UC-34": {
+      "actor": "Investor · Nominee",
+      "title": "Register nominees, or record an explicit no-nominee declaration"
+    },
+    "UC-35": {
+      "actor": "Investor",
+      "title": "Review and confirm final terms against the binding quote"
+    },
+    "UC-36": {
+      "actor": "Investor · Payment provider",
+      "title": "Fund the deposit directly to the issuer"
+    },
+    "UC-37": {
+      "actor": "Investor",
+      "title": "Receive booking confirmation and a verifiable FD receipt"
+    },
+    "UC-38": {
+      "actor": "Investor",
+      "title": "Resume an abandoned application on any device"
+    },
+    "UC-39": {
+      "actor": "Investor",
+      "title": "Cancel an application or deposit within the permitted window"
+    },
+    "UC-40": {
+      "actor": "Investor · Issuer",
+      "title": "Receive a refund under any of the defined triggers"
+    },
+    "UC-41": {
+      "actor": "Issuer (obliged)",
+      "title": "Reconcile a realised payment that has no corresponding deposit"
+    },
+    "UC-44": {
+      "actor": "Investor",
+      "title": "View portfolio and deposit detail from any authorised investor app"
+    },
+    "UC-45": {
+      "actor": "Investor",
+      "title": "View a consolidated portfolio across all issuers"
+    },
+    "UC-46": {
+      "actor": "Investor",
+      "title": "Receive interest accrual and payout events"
+    },
+    "UC-47": {
+      "actor": "Issuer (obliged)",
+      "title": "Resolve a failed interest payout"
+    },
+    "UC-48": {
+      "actor": "Investor",
+      "title": "Receive a maturity-approaching notice in time to act"
+    },
+    "UC-49": {
+      "actor": "Investor",
+      "title": "Reach maturity and have the maturity instruction executed"
+    },
+    "UC-50": {
+      "actor": "Investor",
+      "title": "Auto-renew a deposit under stated terms"
+    },
+    "UC-51": {
+      "actor": "Investor",
+      "title": "Receive closure confirmation and funds credit"
+    },
+    "UC-52": {
+      "actor": "Investor",
+      "title": "Update the maturity instruction before maturity"
+    },
+    "UC-53": {
+      "actor": "Investor · Nominee",
+      "title": "Add or update a nominee post-issuance"
+    },
+    "UC-54": {
+      "actor": "Investor",
+      "title": "Change the linked payout account"
+    },
+    "UC-55": {
+      "actor": "Investor",
+      "title": "Withdraw prematurely — full closure"
+    },
+    "UC-56": {
+      "actor": "Investor",
+      "title": "Withdraw partially, keeping the remainder active"
+    },
+    "UC-57": {
+      "actor": "Investor",
+      "title": "Take a loan or overdraft against the deposit"
+    },
+    "UC-58": {
+      "actor": "Investor · Issuer",
+      "title": "Mark and release a lien on the deposit"
+    },
+    "UC-59": {
+      "actor": "Nominee · Claimant / legal heir",
+      "title": "Settle a claim on the death of the depositor"
+    },
+    "UC-60": {
+      "actor": "Issuer",
+      "title": "Handle an unclaimed or matured-but-unpaid deposit"
+    },
+    "UC-61": {
+      "actor": "Investor",
+      "title": "Obtain the FD receipt, interest certificate and closure statement"
+    },
+    "UC-62": {
+      "actor": "Investor",
+      "title": "Submit a Form 121 tax declaration and have it accepted or rejected"
+    },
+    "UC-63": {
+      "actor": "Investor",
+      "title": "Receive TDS deduction events and TDS certificates"
+    },
+    "UC-64": {
+      "actor": "Investor",
+      "title": "View the cross-deposit TDS position at one issuer"
+    },
+    "UC-65": {
+      "actor": "Investor",
+      "title": "Receive a refund of excess TDS"
+    },
+    "UC-66": {
+      "actor": "Investor",
+      "title": "Book a tax-saver deposit with a statutory lock-in"
+    },
+    "UC-67": {
+      "actor": "Investor",
+      "title": "Book a non-callable deposit"
+    },
+    "UC-68": {
+      "actor": "Investor · Authorised signatory",
+      "title": "Book a bulk deposit at a negotiated rate"
+    },
+    "UC-69": {
+      "actor": "Investor",
+      "title": "Book and service a recurring deposit"
+    },
+    "UC-70": {
+      "actor": "Investor",
+      "title": "Book and service a flexi or sweep-linked deposit"
+    },
+    "UC-71": {
+      "actor": "Investor",
+      "title": "Raise and track a grievance linked to the application, deposit and journey stage"
+    },
+    "UC-72": {
+      "actor": "Investor",
+      "title": "Escalate an unresolved grievance to ODR"
+    },
+    "UC-73": {
+      "actor": "Investor",
+      "title": "See deposit-insurance coverage for a single deposit"
+    },
+    "UC-74": {
+      "actor": "Investor",
+      "title": "See aggregate deposit-insurance exposure per depositor per bank"
+    },
+    "UC-75": {
+      "actor": "Network Admin",
+      "title": "Onboard a participant to the network"
+    },
+    "UC-76": {
+      "actor": "Network Admin",
+      "title": "Certify a participant against the conformance scenario list"
+    },
+    "UC-77": {
+      "actor": "Network Admin",
+      "title": "Administer the network through an API surface"
+    },
+    "UC-78": {
+      "actor": "Regulator",
+      "title": "Supervise the network through a read-only aggregate surface"
+    },
+    "UC-79": {
+      "actor": "Issuer",
+      "title": "Exit the network as an issuer, preserving live deposits"
+    },
+    "UC-80": {
+      "actor": "Investor App",
+      "title": "Exit the network as an investor app, preserving investor access"
+    },
+    "UC-81": {
+      "actor": "Investor · Data provider",
+      "title": "Verify a bank account through consent-mediated data"
+    },
+    "UC-82": {
+      "actor": "Assisting operator",
+      "title": "Complete an assisted or phygital journey operated on the investor's behalf"
+    },
+    "UC-83": {
+      "actor": "Autonomous agent",
+      "title": "Complete a journey initiated by an autonomous agent under a recorded mandate"
+    }
+  }
+}

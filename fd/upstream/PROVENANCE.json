@@ -1,0 +1,23 @@
+{
+  "appliesToSpecSha256": "7b5b8efbe9d73a0996254862f16e6b19afc351797d95c111e00d18c59dc49f9c",
+  "counts": {
+    "figures": 134,
+    "inventoryRows": 60,
+    "negatives": 69,
+    "prdPrinciples": 14,
+    "prdRequirements": 178,
+    "prdUseCases": 81,
+    "scenarios": 60
+  },
+  "exporter": "fd/tools/upstream-import/export_corpus.py",
+  "note": "Data exported from the FD protocol repository for cross-checking only. Not normative: the pinned spec is.",
+  "sources": {
+    "CHANGELOG-v0.1.4.md": "5532b915b4543b6cf7d19515f428a7b2ba8e98c8e9237978f4850460ff9eb736",
+    "docs-site/docs/getting-started/testing.md": "0c1734a0a45910c8674f174f738c7f45271199b7cf89146b2d819c289b175faa",
+    "fd-prd-v3.md": "324f9191a2786e354fae2fa53158b3eb17f02953c6d4e070d3b441c283f5e8a7",
+    "spec/example_figures.py": "43802212eeb338201c6590811b210d00591b5e7c35638d440b42c02038a8baa9",
+    "spec/generated/fd-action-inventory.csv": "d686196ee0c7844543622ef41c27e7a4690adf7d61a05a9430fc285d112fa19c",
+    "spec/ondc-fd-protocol.yaml": "7b5b8efbe9d73a0996254862f16e6b19afc351797d95c111e00d18c59dc49f9c",
+    "spec/validate_examples.py": "0aa975ddb0b352c74ca93fdbf53e83094fa4b24e5a250c64a36c11b69b0e4df5"
+  }
+}
