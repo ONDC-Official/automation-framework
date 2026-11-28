@@ -98,12 +98,15 @@ export async function certificationRoute(ctx: CertificationContext, method: stri
   if (!path.startsWith("/control/runs") && path !== "/control/certification/plan") return false;
   // Everything under /control is already token-checked by the caller.
   if (method === "GET" && path === "/control/certification/plan") return void (await handle(() => c.plan(url.searchParams.get("participant") ?? ""))), true;
-  if (method === "GET" && path === "/control/runs") return void (await handle(() => c.runs.list(url.searchParams.get("participant") ?? undefined))), true;
+  if (method === "GET" && path === "/control/runs") {
+    const session = url.searchParams.get("sessionId");
+    return void (await handle(() => c.runs.list(url.searchParams.get("participant") ?? undefined).filter((r) => !session || r.sessionId === session))), true;
+  }
   if (method === "POST" && path === "/control/runs") {
     return void (await handle(async () => {
       const b = await body();
       const participant = String(b["participant"] ?? "");
-      const run = c.startRun(participant, ctx.evidence.since(0).at(-1)?.seq ?? 0);
+      const run = c.startRun(participant, ctx.evidence.since(0).at(-1)?.seq ?? 0, typeof b["sessionId"] === "string" ? b["sessionId"] : undefined);
       if (isPlay(b["play"])) await play(ctx, run.runId, participant, { ...(b["play"] as Play), ...(typeof b["knownPan"] === "string" ? { knownPan: b["knownPan"] } : {}) });
       return b["finish"] === true ? finish(ctx, run.runId) : c.runs.get(run.runId);
     })), true;

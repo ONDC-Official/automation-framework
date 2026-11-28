@@ -113,7 +113,7 @@ if (command === "start") {
   console.log(`  registry  ${pg.origin}/registry/v2.0/lookup`);
   if (pg.certPath) console.log(`  TLS       self-signed: ${pg.certPath}`);
   console.log(`  evidence  ${join(stateDir, "evidence.jsonl")}`);
-  console.log(`  control   token in ${join(stateDir, "control-token")} (X-FD-Control-Token); the console on this machine has it already`);
+  console.log(`  control   token ${process.env["FD_CONTROL_TOKEN"] !== undefined ? "from FD_CONTROL_TOKEN" : `in ${join(stateDir, "control-token")}`} (X-FD-Control-Token); the console on this machine has it already`);
   if (!["127.0.0.1", "::1", "localhost"].includes(values.host ?? "127.0.0.1")) {
     console.log(`  WARNING   bound to ${values.host}: the FD paths and the Registry lookup are reachable from the network; /control/* still needs the token`);
   }

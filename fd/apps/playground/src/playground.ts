@@ -19,6 +19,7 @@ import { coverageCounts, loadCatalogue, playable, runInvestorAppChecks, runScena
 import { Certification } from "@ondc-fd/fd-certification";
 import type { Declaration } from "@ondc-fd/fd-certification";
 import { certificationRoute } from "./certification.ts";
+import { SessionStore, sessionRoute } from "./sessions.ts";
 import { scenarioTarget } from "./scenarios.ts";
 import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
 import type { PackCheck, ScenarioOutcome } from "@ondc-fd/fd-judge";
@@ -180,6 +181,52 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     registry.put(p);
   };
 
+  /** Registers a participant from a control-API body (also used by /control/sessions). */
+  const registerFromBody = (b: JsonObject): { status: number; body: JsonObject } => {
+    const reply = (status: number, body: JsonObject) => ({ status, body });
+    const role = b["role"];
+    if (role !== "INVESTOR_APP" && role !== "DEPOSIT_ISSUER") return reply(400, { error: "role must be INVESTOR_APP or DEPOSIT_ISSUER" });
+    for (const k of ["subscriber_id", "ukId", "signing_public_key", "subscriber_url"]) {
+      if (typeof b[k] !== "string" || (b[k] as string).trim() === "") return reply(400, { error: `${k} is required` });
+    }
+    const groups = b["actionGroups"];
+    const known = new Set(routes.routes.map((r) => r.actionGroup));
+    if (groups !== undefined && (!Array.isArray(groups) || groups.some((g) => typeof g !== "string" || !known.has(g)))) {
+      return reply(400, { error: `actionGroups must be a list of ${[...known].sort().join(", ")}` });
+    }
+    const declaration = b["declaration"];
+    if (declaration !== undefined) {
+      const problems = certification.declarationProblems(declaration, String(b["subscriber_id"]), role);
+      if (problems.length > 0) return reply(400, { error: `declaration: ${problems.join("; ")}` });
+      const declared = [...new Set((declaration as Declaration).actionGroups)].sort();
+      if (Array.isArray(groups) && JSON.stringify([...new Set(groups as string[])].sort()) !== JSON.stringify(declared)) return reply(400, { error: "actionGroups differs from the declaration's: give one or the other" });
+    }
+    const groupList = declaration !== undefined ? (declaration as Declaration).actionGroups : Array.isArray(groups) ? (groups as string[]) : [];
+    const p: Participant = {
+      ...(groupList.length > 0 ? { actionGroups: [...new Set(groupList)].sort() } : {}),
+      ...(declaration !== undefined ? { declaration: declaration as Declaration } : {}),
+      subscriber_id: String(b["subscriber_id"]),
+      ukId: String(b["ukId"]),
+      signing_public_key: String(b["signing_public_key"]),
+      subscriber_url: String(b["subscriber_url"]).replace(/\/+$/, ""),
+      role,
+      type: role === "INVESTOR_APP" ? "BAP" : "BPP",
+      domain: "ONDC:FIS14:FD",
+      status: "SUBSCRIBED",
+    };
+    try {
+      register(p);
+    } catch (e) {
+      if (e instanceof ReservedIdError) return reply(400, { error: e.message });
+      return reply(400, { error: `signing_public_key: ${(e as Error).message}` });
+    }
+    const warning = p.subscriber_url!.startsWith("https://") ? undefined : "subscriber_url is not https://: every bap_uri / bpp_uri must be HTTPS, so messages naming it will fail the schema";
+    return reply(200, { registered: p as unknown as JsonObject, ...(warning ? { warning } : {}) });
+  };
+
+  const sessions = new SessionStore(join(state.dir, "sessions"));
+  const sessionCtx = { store: sessions, certification, evidence, participants: () => participants, register: registerFromBody };
+
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", origin);
     const path = url.pathname;
@@ -229,6 +276,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     }
     const bodyOf = async () => JSON.parse((await readBody(req, 16 << 20)).toString("utf8") || "{}") as JsonObject;
     if (await certificationRoute(certCtx, method, `/control${sub}`, url, true, bodyOf, (status, b) => json(res, status, b))) return;
+    if (await sessionRoute(sessionCtx, method, sub, url, bodyOf, (status, b) => json(res, status, b))) return;
     if (method === "GET" && sub === "/info") {
       json(res, 200, {
         spec: routes.spec,
@@ -243,45 +291,8 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     if (sub === "/participants") {
       if (method === "GET") return json(res, 200, participants);
       if (method === "POST") {
-        const b = await bodyOf();
-        const role = b["role"];
-        if (role !== "INVESTOR_APP" && role !== "DEPOSIT_ISSUER") return json(res, 400, { error: "role must be INVESTOR_APP or DEPOSIT_ISSUER" });
-        for (const k of ["subscriber_id", "ukId", "signing_public_key", "subscriber_url"]) {
-          if (typeof b[k] !== "string" || (b[k] as string).trim() === "") return json(res, 400, { error: `${k} is required` });
-        }
-        const groups = b["actionGroups"];
-        const known = new Set(routes.routes.map((r) => r.actionGroup));
-        if (groups !== undefined && (!Array.isArray(groups) || groups.some((g) => typeof g !== "string" || !known.has(g)))) {
-          return json(res, 400, { error: `actionGroups must be a list of ${[...known].sort().join(", ")}` });
-        }
-        const declaration = b["declaration"];
-        if (declaration !== undefined) {
-          const problems = certification.declarationProblems(declaration, String(b["subscriber_id"]), role);
-          if (problems.length > 0) return json(res, 400, { error: `declaration: ${problems.join("; ")}` });
-          const declared = [...new Set((declaration as Declaration).actionGroups)].sort();
-          if (Array.isArray(groups) && JSON.stringify([...new Set(groups as string[])].sort()) !== JSON.stringify(declared)) return json(res, 400, { error: "actionGroups differs from the declaration's: give one or the other" });
-        }
-        const groupList = declaration !== undefined ? (declaration as Declaration).actionGroups : Array.isArray(groups) ? (groups as string[]) : [];
-        const p: Participant = {
-          ...(groupList.length > 0 ? { actionGroups: [...new Set(groupList)].sort() } : {}),
-          ...(declaration !== undefined ? { declaration: declaration as Declaration } : {}),
-          subscriber_id: String(b["subscriber_id"]),
-          ukId: String(b["ukId"]),
-          signing_public_key: String(b["signing_public_key"]),
-          subscriber_url: String(b["subscriber_url"]).replace(/\/+$/, ""),
-          role,
-          type: role === "INVESTOR_APP" ? "BAP" : "BPP",
-          domain: "ONDC:FIS14:FD",
-          status: "SUBSCRIBED",
-        };
-        try {
-          register(p);
-        } catch (e) {
-          if (e instanceof ReservedIdError) return json(res, 400, { error: e.message });
-          return json(res, 400, { error: `signing_public_key: ${(e as Error).message}` });
-        }
-        const warning = p.subscriber_url!.startsWith("https://") ? undefined : "subscriber_url is not https://: every bap_uri / bpp_uri must be HTTPS, so messages naming it will fail the schema";
-        return json(res, 200, { registered: p, ...(warning ? { warning } : {}) });
+        const r = registerFromBody(await bodyOf());
+        return json(res, r.status, r.body);
       }
     }
     const del = /^\/participants\/([^/]+)$/.exec(sub);

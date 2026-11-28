@@ -87,11 +87,11 @@ export class Certification {
     return buildPlan(declaration, role, this.o.routes.routes, this.o.catalogue, this.o.needs);
   }
 
-  startRun(subscriberId: string, fromSeq: number): Run {
+  startRun(subscriberId: string, fromSeq: number, sessionId?: string): Run {
     const { role, declaration } = this.certifiable(subscriberId);
     const open = this.runs.list(subscriberId).find((r) => r.status === "RUNNING");
     if (open) throw new CertificationError(`${subscriberId} already has a run in progress: ${open.runId}`, 409);
-    const run: Run = { runId: newId("RUN", this.now()), participant: subscriberId, role, status: "RUNNING", startedAt: this.now().toISOString(), fromSeq, specSha256: this.current.specSha256, tableHash: this.current.tableHash, declarationVersion: declaration.declarationVersion };
+    const run: Run = { runId: newId("RUN", this.now()), ...(sessionId ? { sessionId } : {}), participant: subscriberId, role, status: "RUNNING", startedAt: this.now().toISOString(), fromSeq, specSha256: this.current.specSha256, tableHash: this.current.tableHash, declarationVersion: declaration.declarationVersion };
     this.runs.put(run);
     return run;
   }

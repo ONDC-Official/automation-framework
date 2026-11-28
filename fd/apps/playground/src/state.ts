@@ -27,8 +27,17 @@ export function loadKeys(state: StateDir): Record<Role, KeyPair> {
   return keys;
 }
 
-/** The control API's bearer token, created once (0600) and kept, so a restart does not change it. */
+/**
+ * The control API's bearer token, created once (0600) and kept, so a restart does not change it.
+ * A deployment gives it as FD_CONTROL_TOKEN instead (a secret shared with the website's backend);
+ * it must then be at least 32 characters, and no file is written.
+ */
 export function loadControlToken(state: StateDir): string {
+  const given = process.env["FD_CONTROL_TOKEN"];
+  if (given !== undefined) {
+    if (given.length < 32) throw new Error("FD_CONTROL_TOKEN must be at least 32 characters");
+    return given;
+  }
   const file = join(state.dir, "control-token");
   if (existsSync(file)) return readFileSync(file, "utf8").trim();
   const token = randomBytes(32).toString("hex");

@@ -13,6 +13,8 @@ export type RunStatus = "RUNNING" | "FINISHED" | "STOPPED";
 /** One certification run: a window of the evidence, what was played in it, and its verdict. */
 export interface Run {
   runId: string;
+  /** The website session the run was started from, when there is one. */
+  sessionId?: string;
   participant: string;
   role: CertifiedRole;
   status: RunStatus;
