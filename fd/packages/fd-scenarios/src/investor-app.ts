@@ -1,6 +1,6 @@
 /**
- * The investor-app conformance pack: the workbench plays the issuer and sends webhooks to the
- * investor app under test, then checks what the app answers. A conforming app receipts a good
+ * The investor-app conformance pack: the workbench plays the issuer and sends a webhook (one
+ * the app declares it receives; on_lifecycle_event by default) to the investor app under test, then checks what the app answers. A conforming app receipts a good
  * message and refuses, with a NACK, one whose signature, signer, schema, ttl, action or
  * message_id is wrong.
  *
@@ -32,6 +32,8 @@ export interface InvestorAppTarget {
   app: Endpoint;
   /** Accept a self-signed certificate on the app (local runs only). */
   insecureTls?: boolean;
+  /** The webhook to send: one the app declared it receives. Default on_lifecycle_event. */
+  webhook?: string;
 }
 
 export interface InvestorAppCheck {
@@ -41,8 +43,8 @@ export interface InvestorAppCheck {
   steps: StepResult[];
 }
 
-/** The webhook the pack sends: the spec's own on_lifecycle_event example. */
-const WEBHOOK = "on_lifecycle_event";
+/** The webhooks the pack can send, in order of preference: each from the spec's own example. */
+export const PACK_WEBHOOKS = ["on_lifecycle_event", "on_deposit_booked", "on_payment_status", "on_application_state_change", "on_kyc_status", "on_action_required", "on_refund_status", "on_grievance_status", "on_sla_escalation"];
 
 const isObj = (v: unknown): v is JsonObject => v !== null && typeof v === "object" && !Array.isArray(v);
 const obj = (v: unknown): JsonObject => (isObj(v) ? v : {});
@@ -62,10 +64,12 @@ const expect = (cond: unknown, msg: string) => {
 };
 
 export async function runInvestorAppChecks(t: InvestorAppTarget): Promise<InvestorAppCheck[]> {
-  const send = (opts: { fault?: Parameters<FdEdge["send"]>[1]["fault"]; change?: (b: JsonObject) => void } = {}) => {
+  const WEBHOOK = t.webhook ?? "on_lifecycle_event";
+  if (!PACK_WEBHOOKS.includes(WEBHOOK)) throw new Error(`the pack cannot send ${WEBHOOK}; it sends one of ${PACK_WEBHOOKS.join(", ")}`);
+  const other = WEBHOOK === "on_deposit_booked" ? "on_payment_status" : "on_deposit_booked";
+  const send = (opts: { fault?: Parameters<FdEdge["send"]>[1]["fault"]; edit?: Parameters<FdEdge["send"]>[1]["edit"] } = {}) => {
     const body = t.simulator.compose(WEBHOOK);
-    opts.change?.(body);
-    return t.edge.send("DEPOSIT_ISSUER", { action: WEBHOOK, toUri: t.app.uri, toSubscriberId: t.app.subscriberId, body, ...(opts.fault ? { fault: opts.fault } : {}) });
+    return t.edge.send("DEPOSIT_ISSUER", { action: WEBHOOK, toUri: t.app.uri, toSubscriberId: t.app.subscriberId, body, ...(opts.fault ? { fault: opts.fault } : {}), ...(opts.edit ? { edit: opts.edit } : {}) });
   };
   const describeCode = (e: Exchange) => {
     const code = String(errorOf(e)["code"] ?? "(no code)");
@@ -103,7 +107,7 @@ export async function runInvestorAppChecks(t: InvestorAppTarget): Promise<Invest
       id: "IA-2",
       name: "a body changed after signing is refused",
       run: async (step) =>
-        step("the signature no longer covers the body → NACK", async () => refused(await send({ fault: faults.tamperAfterSigning('"9972.60"', '"9972.61"') }), "a tampered body")),
+        step("the signature no longer covers the body → NACK", async () => refused(await send({ fault: { label: "context.ttl changed after signing", afterSigning: (raw: string) => raw.replace(/"ttl":"PT(\d+)S"/, (_m, n: string) => `"ttl":"PT${Number(n) + 1}S"`) } }), "a tampered body")),
     },
     {
       id: "IA-3",
@@ -131,8 +135,8 @@ export async function runInvestorAppChecks(t: InvestorAppTarget): Promise<Invest
       id: "IA-4",
       name: "a schema-invalid webhook is refused",
       run: async (step) =>
-        step("the event left out of the message → NACK", async () =>
-          refused(await send({ fault: faults.edit("message.event left out", (b) => void delete obj(b["message"])["event"]) }), "a message without its event")),
+        step("the message left out of the body → NACK", async () =>
+          refused(await send({ fault: faults.edit("message left out", (b) => void delete b["message"]) }), "a body without its message")),
     },
     {
       id: "IA-5",
@@ -142,7 +146,7 @@ export async function runInvestorAppChecks(t: InvestorAppTarget): Promise<Invest
     {
       id: "IA-6",
       name: "context.action must be the path's action",
-      run: async (step) => step(`context.action on_deposit_booked on /${WEBHOOK} → NACK`, async () => refused(await send({ fault: faults.actionNot("on_deposit_booked") }), "a mismatched action")),
+      run: async (step) => step(`context.action ${other} on /${WEBHOOK} → NACK`, async () => refused(await send({ fault: faults.actionNot(other) }), "a mismatched action")),
     },
     {
       id: "IA-7",
@@ -152,7 +156,7 @@ export async function runInvestorAppChecks(t: InvestorAppTarget): Promise<Invest
         const pin = (b: JsonObject) => void (obj(b["context"])["message_id"] = messageId);
         let first: Exchange | undefined;
         await step("first delivery → ACK", async () => {
-          first = await send({ fault: faults.edit(`message_id pinned to ${messageId}`, pin) });
+          first = await send({ edit: { label: `message_id pinned to ${messageId}`, apply: pin } });
           expect(first.status === 200 && ackOf(first) === "ACK", `HTTP ${first.status} ${ackOf(first)}${ackOf(first) === "NACK" ? `: ${describeCode(first)}` : ""}`);
           return "ACK";
         });
@@ -165,9 +169,9 @@ export async function runInvestorAppChecks(t: InvestorAppTarget): Promise<Invest
         await step("the same message_id with a different body → NACK", async () =>
           refused(
             await send({
-              fault: faults.edit(`message_id ${messageId} reused, another event`, (b) => {
+              fault: faults.edit(`message_id ${messageId} reused, another body`, (b) => {
                 pin(b);
-                obj(obj(b["message"])["event"])["eventId"] = `EVT-WB-${randomUUID().slice(0, 8)}`;
+                obj(b["context"])["ttl"] = "PT29S";
               }),
             }),
             "a reused message_id",
@@ -196,4 +200,21 @@ export async function runInvestorAppChecks(t: InvestorAppTarget): Promise<Invest
     }
   }
   return results;
+}
+
+/**
+ * The webhook sweep: each webhook in `webhooks` sent once, from its spec example, to the investor
+ * app. An ACK says only that context, signature and shape are good (the spec's Ack: validation is
+ * decoupled from processing), so a conforming app receipts each one whether or not it knows the
+ * object it names.
+ */
+export async function runWebhookSweep(t: InvestorAppTarget, webhooks: string[]): Promise<StepResult[]> {
+  const steps: StepResult[] = [];
+  for (const action of webhooks) {
+    const e = await t.edge.send("DEPOSIT_ISSUER", { action, toUri: t.app.uri, toSubscriberId: t.app.subscriberId, body: t.simulator.compose(action) });
+    const ack = ackOf(e);
+    const ok = e.status === 200 && ack === "ACK";
+    steps.push({ name: `${action} → receipted`, ok, detail: ok ? "ACK" : e.status === null ? `not delivered: ${e.error ?? "no answer"}` : `HTTP ${e.status} ${ack || e.responseBody.slice(0, 120)}${ack === "NACK" ? ` ${String(errorOf(e)["code"] ?? "")}` : ""}` });
+  }
+  return steps;
 }

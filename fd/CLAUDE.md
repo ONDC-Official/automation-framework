@@ -1,6 +1,6 @@
 # FD workbench — handoff notes
 
-_Last updated 28 Nov 2026, after phase 7a (audit fixes). Read this before you change anything in `fd/`._
+_Last updated 28 Nov 2026, after phase 8 (certification). Read this before you change anything in `fd/`._
 
 ## What we are building
 
@@ -30,9 +30,10 @@ A **standalone FD workbench** for the ONDC fixed-deposit protocol (`ONDC:FIS14:F
 | 5: independent harness | `feat/fd-phase5-harness` | #1560 → phase 4 branch | Open, CI green |
 | 6: scenarios, test clock, faults | `feat/fd-phase6-scenarios` | #1561 → phase 5 branch | Open |
 | 7: judge and report | `feat/fd-phase7-judge` | #1562 → phase 6 branch | Open |
-| **7a: audit fixes (hardening)** | `feat/fd-phase7a-hardening` | stacked on #1562 | See "Phase 7a" below |
+| 7a: audit fixes (hardening) | `feat/fd-phase7a-hardening` | #1563 → phase 7 branch | Open |
+| **8: certification** | `feat/fd-phase8-certification` | stacked on #1563 | See "Phase 8" below |
 
-Merge in order: #1556, #1557, #1558, #1559, #1560, #1561, #1562, then 7a. After each merge, retarget the next PR to `main`.
+Merge in order: #1556, #1557, #1558, #1559, #1560, #1561, #1562, #1563, then phase 8. After each merge, retarget the next PR to `main`.
 
 - #1556 has no FD CI of its own (the workflow arrives in #1557). Review and merge #1556 and #1557 together.
 - #1534 (`feat/fd-workbench`, another author) is an earlier FD tracking PR, still open. It is not part of this chain and was left alone; its owner should decide whether to close it.
@@ -84,8 +85,8 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 | 5 | Independent harness (a counterparty built only from the spec, sharing no code with the apps) | Done (#1560) |
 | 6 | Scenario runner, test clock, faults. The 60 certification scenarios (`upstream/scenarios.json`) are the catalogue | Done (#1561), 26 of 60 playable |
 | 7 | fd-judge: evidence with personal data masked, verdicts, report | Done (#1562) |
-| 7a | Audit fixes: see below | Done, PR stacked on #1562. 29 of 60 playable |
-| 8 | fd-certification: plan, Network Admin signing, `/golive`. **Blocked on ADR 0001** (`docs/adr/0001-single-process-state.md`): a certification run needs stored runs | Not started |
+| 7a | Audit fixes: see below | Done (#1563). 29 of 60 playable |
+| **8** | **fd-certification: plan, runs, Network Admin signing, verify, lapse, waivers, appeals, `/golive`** | **Done, PR stacked on #1563. Gate met: VALID certificates for a full run of a participant issuer and investor app; go-live passes** |
 | 9 | Website (frontend on `main-tech`) + session handoff (decision 3) + deploy | Not started |
 | 10 | Gateway mode for preprod/prod (decision 4). Needs spec changes, see below | Not started |
 
@@ -166,7 +167,7 @@ An audit of phases 0–7 found the gaps below; 7a fixes them. 698 tests pass, th
 | 5 | Masking missed place of birth, address city/district, income, inline document data, non-JSON bodies | Masked. |
 | 6 | No check of an investor app; the scenario `to` path (participant issuer) never ran | Investor-app conformance pack (IA-1..IA-7, `packages/fd-scenarios/src/investor-app.ts`, `POST /control/investor-app/run`). `apps/playground/test/participants.test.ts` runs a second playground as the participant: scenarios against its issuer, the pack against its app, and a permissive app that the pack fails. |
 | 7 | The control API was unauthenticated | Token (`.playground/control-token`, header `x-fd-control-token`). |
-| 8 | Traceability: 0/60 actions, 0/61 errors, nothing enforced | Actions and errors measured from the test run's exchanges (`FD_TRACE_DIR`), tags refused for those kinds, a committed floor enforced in CI: now action 25/60, error 16/61, scenario 29/60. |
+| 8 | Traceability: 0/60 actions, 0/61 errors, nothing enforced | Actions and errors measured from the test run's exchanges (`FD_TRACE_DIR`), tags refused for those kinds, a committed floor enforced in CI: now action 25/60, error 16/61, scenario 29/60 (after phase 8: action 56/60, error 17/61). |
 | 9 | One process, in memory, no run model, unlike the HLD | Replay records are pruned after ttl + skew. The rest is **ADR 0001, for the owner to decide**. |
 | 10 | (Audit thought the harness read the playground's TLS key) | It did not: it makes its own certificate. The playground's TLS key is now 0600. |
 | 11 | Sender URI check was a bare prefix match (`https://a.in` admitted `https://a.in.evil`) | `uriWithin`: equal, or under it after a `/`. |
@@ -181,6 +182,25 @@ Also found and fixed on the way:
 Not changed, and why:
 - 91xx codes are not required of participants in the pack: the spec gives those cases no code. A refusal must still be HTTP 200 NACK, class PROTOCOL or PARTICIPANT, context echoed (the spec's `Ack`).
 - 31 scenarios still need features (executed servicing, nominations, KYC/VKYC, refunds, lifecycle events, grievance resolution). See the catalogue notes.
+
+## Phase 8 — certification
+
+`packages/fd-certification` (plan, decision, signing, stores, service) and `apps/playground/src/certification.ts` (the HTTP endpoints, playing runs). README "Certification" has the API. Tests: `packages/fd-certification/test/certification.test.ts` (each plan rule, each way the decision refuses, waivers, signatures, lapse, go-live, the stores across a restart) and `apps/playground/test/certification.test.ts` (the gate, over HTTP, with a second playground as the participant).
+
+Decisions made in this phase (all in the code's comments, and the README):
+- **The declaration is the spec's `Participant`**, given at registration. The HLD leaves its source open ("form or Registry"); a form is what the website will offer.
+- **Event-driven issuer webhooks are when-seen, not required.** Requiring `on_kyc_status`, `on_refund_status` and the like would make a VALID certificate impossible: the protocol has no way to trigger them. `on_payment_status` and `on_deposit_booked` follow every payment and are required.
+- **Clock and worked-deposit scenarios (6, 15, 28, 34, 45, 54) are excluded for participants**: they depend on the playground's own issuer.
+- **Both decisions are signed**, REFUSED too. Findings (failed checks) are not waivable; unmet required items are.
+- **Go-live follows the latest certificate.** A newer refusal supersedes an older pass.
+- **Stores are interfaces with file-backed implementations** (ADR 0001 option A's shape). Redis/Mongo for the hosted workbench is still the owner's decision.
+
+Found and fixed on the way:
+- **Judge:** a correct NACK to a deliberately broken webhook counted as a missing receipt. Faulted exchanges are now skipped in the receipts check, as they already were in the callbacks check.
+- **The pack's** pinned `message_id` delivery was recorded as a fault. A new `OutboundPlan.edit` (a conforming edit, still schema-checked, recorded as `edit`) carries it. The pack now sends any webhook the app declares, with faults that don't depend on the body.
+- The coverage sweep reports a refusal by its code, and previews mid-life (the issuer rightly refused a "premature" withdrawal on the maturity date).
+
+Not done: the FD pages (phase 9) and a console view for runs and certificates; Mongo-backed stores; the HLD's `/control/sessions` (a run is per participant for now).
 
 ## Interpretation decisions (where the spec's prose left a choice)
 

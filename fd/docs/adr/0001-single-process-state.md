@@ -1,6 +1,8 @@
 # ADR 0001: The FD workbench keeps its state in one process, for now
 
-**Status:** Proposed. Needs the owner's decision before phase 9 (website and deploy).
+**Status:** Proposed. Needs the owner's decision before phase 9 (website and deploy). Phase 8 built
+runs and certificates behind store interfaces with file-backed implementations (option A's
+shape), so the choice of Redis/Mongo is still open and does not block certification.
 **Date:** 28 Nov 2026
 
 ## Context
@@ -59,6 +61,7 @@ Options:
 
 ## Consequences of leaving it as is
 
-Nothing in phases 0 to 7 depends on the choice. Phase 8 (certification) does: its run, signing
-and `/golive` need option A's run model. So the decision is needed before phase 8 is built, not
-only before phase 9.
+Nothing in phases 0 to 7 depends on the choice. Phase 8 needed a run model and durable
+certificates: it has them as `RunStore` and `CertificateStore` (one JSON file per record,
+written atomically, kept across restarts). What still depends on the choice is the hosted
+workbench of phase 9: several instances, the replay store, and the issuer's records.

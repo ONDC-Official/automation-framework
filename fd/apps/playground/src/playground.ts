@@ -15,7 +15,10 @@ import { FdValidator, loadSchemaBundle } from "@ondc-fd/fd-schemas";
 import { IssuerModel, Simulator, TestClock } from "@ondc-fd/fd-simulator";
 import { loadTemplates } from "@ondc-fd/fd-templates";
 import { istTimestamp, publicKeyObject } from "@ondc-fd/fd-wire";
-import { coverageCounts, loadCatalogue, playable, runInvestorAppChecks, runScenarios } from "@ondc-fd/fd-scenarios";
+import { coverageCounts, loadCatalogue, playable, runInvestorAppChecks, runScenarios, SCENARIO_NEEDS } from "@ondc-fd/fd-scenarios";
+import { Certification } from "@ondc-fd/fd-certification";
+import type { Declaration } from "@ondc-fd/fd-certification";
+import { certificationRoute } from "./certification.ts";
 import { scenarioTarget } from "./scenarios.ts";
 import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
 import type { PackCheck, ScenarioOutcome } from "@ondc-fd/fd-judge";
@@ -154,6 +157,20 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     : registry;
   edge = new FdEdge({ routes, validator, codes, registry: lookups, identities, handler: simulator, evidence, insecureOutboundTls: opts.insecureOutboundTls ?? true });
 
+  const certification = new Certification({
+    dir: join(state.dir, "certification"),
+    routes,
+    validator,
+    catalogue: loadCatalogue(),
+    needs: SCENARIO_NEEDS,
+    participant: (id) => {
+      const p = participants.find((x) => x.subscriber_id === id);
+      return p ? { role: p.role, ...(p.declaration ? { declaration: p.declaration } : {}) } : undefined;
+    },
+  });
+  const parts = () => ({ edge: edge!, evidence, simulator, codes, registry, clock, identities, participants: () => participants, ...(issuer.workedPan ? { knownPan: issuer.workedPan } : {}) });
+  const certCtx = { certification, parts, edge: () => edge!, evidence, simulator, routes: routes.routes, insecureTls: opts.insecureOutboundTls ?? true, dir: join(state.dir, "certification") };
+
   const register = (p: Participant) => {
     if (reserved.has(p.subscriber_id)) throw new ReservedIdError(`${p.subscriber_id} is the workbench's own subscriber id`);
     publicKeyObject(p.signing_public_key); // throws on a malformed key
@@ -183,6 +200,12 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
       json(res, 200, found);
       return;
     }
+    if (path.startsWith("/cert/") || path.startsWith("/golive/")) {
+      // Verification and go-live are public; issuing and appeals need the control token.
+      const given = typeof req.headers["x-fd-control-token"] === "string" ? req.headers["x-fd-control-token"] : "";
+      const body = async () => JSON.parse((await readBody(req, 1 << 20)).toString("utf8") || "{}") as JsonObject;
+      if (await certificationRoute(certCtx, req.method ?? "GET", path, url, tokenMatches(given, controlToken), body, (status, b) => json(res, status, b))) return;
+    }
     if (path.startsWith("/control/")) {
       await control(req, res, path.slice("/control".length), url);
       return;
@@ -205,6 +228,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
       if (!tokenMatches(given, controlToken)) return json(res, 401, { error: "the control API needs the playground's control token (X-FD-Control-Token header, or ?token=)" });
     }
     const bodyOf = async () => JSON.parse((await readBody(req, 16 << 20)).toString("utf8") || "{}") as JsonObject;
+    if (await certificationRoute(certCtx, method, `/control${sub}`, url, true, bodyOf, (status, b) => json(res, status, b))) return;
     if (method === "GET" && sub === "/info") {
       json(res, 200, {
         spec: routes.spec,
@@ -230,8 +254,17 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
         if (groups !== undefined && (!Array.isArray(groups) || groups.some((g) => typeof g !== "string" || !known.has(g)))) {
           return json(res, 400, { error: `actionGroups must be a list of ${[...known].sort().join(", ")}` });
         }
+        const declaration = b["declaration"];
+        if (declaration !== undefined) {
+          const problems = certification.declarationProblems(declaration, String(b["subscriber_id"]), role);
+          if (problems.length > 0) return json(res, 400, { error: `declaration: ${problems.join("; ")}` });
+          const declared = [...new Set((declaration as Declaration).actionGroups)].sort();
+          if (Array.isArray(groups) && JSON.stringify([...new Set(groups as string[])].sort()) !== JSON.stringify(declared)) return json(res, 400, { error: "actionGroups differs from the declaration's: give one or the other" });
+        }
+        const groupList = declaration !== undefined ? (declaration as Declaration).actionGroups : Array.isArray(groups) ? (groups as string[]) : [];
         const p: Participant = {
-          ...(Array.isArray(groups) && groups.length > 0 ? { actionGroups: [...new Set(groups as string[])].sort() } : {}),
+          ...(groupList.length > 0 ? { actionGroups: [...new Set(groupList)].sort() } : {}),
+          ...(declaration !== undefined ? { declaration: declaration as Declaration } : {}),
           subscriber_id: String(b["subscriber_id"]),
           ukId: String(b["ukId"]),
           signing_public_key: String(b["signing_public_key"]),

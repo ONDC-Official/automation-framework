@@ -93,6 +93,54 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
   60: { coverage: "partial", note: "A body over 8 MiB is refused with FD-PROTOCOL-9110. Sending a document by url with urlExpiresAt, and the gateway's 413, are not exercised." },
 };
 
+/**
+ * What a playable scenario needs of the issuer under test, for the certification plan:
+ *   groups      the action groups it exercises (all must be declared)
+ *   servicing   servicing request types it sends (all must be in servicingActionsSupported)
+ *   etb         it needs etbCheckSupported (eligibility_check is sent only where declared)
+ *   ownIssuer   why it runs only against the playground's own issuer: it moves the business
+ *               clock, or it uses the spec's worked deposit and the scheme's figures
+ * Derived from the actions each scenario sends (see runner.ts). A catalogue test checks every
+ * playable scenario has an entry.
+ */
+export interface ScenarioNeeds {
+  groups: string[];
+  servicing?: string[];
+  etb?: boolean;
+  ownIssuer?: "clock" | "worked deposit";
+}
+export const SCENARIO_NEEDS: Record<number, ScenarioNeeds> = {
+  1: { groups: ["BOOKING"] },
+  2: { groups: ["BOOKING"], etb: true },
+  3: { groups: ["BOOKING"] },
+  6: { groups: ["BOOKING"], ownIssuer: "clock" },
+  7: { groups: ["BOOKING"] },
+  15: { groups: ["SERVICING"], ownIssuer: "worked deposit" },
+  17: { groups: ["BOOKING"] },
+  18: { groups: ["BOOKING"] },
+  19: { groups: ["BOOKING"], etb: true },
+  23: { groups: ["BOOKING"] },
+  28: { groups: ["SERVICING"], servicing: ["PARTIAL_WITHDRAWAL"], ownIssuer: "worked deposit" },
+  34: { groups: ["BOOKING"], ownIssuer: "clock" },
+  35: { groups: ["BOOKING"] },
+  36: { groups: ["BOOKING"] },
+  37: { groups: ["BOOKING"] },
+  39: { groups: ["BOOKING"] },
+  45: { groups: ["SERVICING"], servicing: ["NOMINEE_UPDATE", "DOCUMENT_REQUEST"], ownIssuer: "worked deposit" },
+  46: { groups: [] },
+  47: { groups: ["BOOKING"] },
+  48: { groups: ["BOOKING"] },
+  49: { groups: ["BOOKING"] },
+  50: { groups: ["BOOKING"] },
+  51: { groups: ["BOOKING"] },
+  52: { groups: ["BOOKING", "SERVICING"] },
+  53: { groups: ["BOOKING"] },
+  54: { groups: ["SERVICING"], servicing: ["PARTIAL_WITHDRAWAL"], ownIssuer: "worked deposit" },
+  56: { groups: ["BOOKING", "GRIEVANCE"] },
+  58: { groups: ["GRIEVANCE"] },
+  60: { groups: ["BOOKING"] },
+};
+
 const SOURCE = new URL("../../../upstream/scenarios.json", import.meta.url);
 
 export function loadCatalogue(): ScenarioInfo[] {

@@ -1,0 +1,18 @@
+{
+  "name": "@ondc-fd/fd-certification",
+  "version": "0.0.0",
+  "private": true,
+  "description": "fd-certification: the certification plan from a participant's capability declaration, runs, the VALID or REFUSED decision signed with the Network Admin key, verification, lapse, waivers, appeals and the go-live answer.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ondc-fd/fd-engine": "0.0.0",
+    "@ondc-fd/fd-judge": "0.0.0",
+    "@ondc-fd/fd-routes": "0.0.0",
+    "@ondc-fd/fd-scenarios": "0.0.0",
+    "@ondc-fd/fd-schemas": "0.0.0",
+    "@ondc-fd/fd-wire": "0.0.0"
+  }
+}

@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { join } from "node:path";
 import type { Role } from "@ondc-fd/fd-routes";
 import type { RegistryRecord } from "@ondc-fd/fd-edge";
+import type { Declaration } from "@ondc-fd/fd-certification";
 import { generateKeyPair } from "@ondc-fd/fd-wire";
 import type { KeyPair } from "@ondc-fd/fd-wire";
 
@@ -40,6 +41,8 @@ export interface Participant extends RegistryRecord {
   role: "INVESTOR_APP" | "DEPOSIT_ISSUER";
   /** The action groups it declares (x-fd-action-groups). The judge requires only these; absent means all. */
   actionGroups?: string[];
+  /** Its capability declaration (the spec's Participant object): what certification plans from. */
+  declaration?: Declaration;
 }
 
 export function loadParticipants(state: StateDir): Participant[] {

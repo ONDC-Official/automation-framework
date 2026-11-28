@@ -22,6 +22,7 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `apps/playground` | The FD playground: see below. |
 | `packages/fd-scenarios` | The 60 certification scenarios: a catalogue saying honestly which run today, deliberate faults, and the runner. See below. |
 | `packages/fd-judge` | The judge: a verdict on a participant from the evidence, the HTML/JSON report, and personal-data masking. See below. |
+| `packages/fd-certification` | Certification: the plan from a participant's capability declaration, runs, the VALID or REFUSED decision signed with the Network Admin key, verification, lapse, waivers, appeals, go-live. See below. |
 | `apps/harness` | **The independent harness**: an FD counterparty built only from the pinned spec, sharing no code with the packages above. See below. |
 | `traceability/matrix.json` | Generated: every action, error code, PRD requirement, design principle, use case and certification scenario. |
 | `tools/spec-check` | Checks the spec for internal consistency. |
@@ -238,6 +239,61 @@ signatures, which are checked on arrival. Evidence written before phase 7 was no
 
 A report covers everything the participant exchanged in the window, its own negative tests included:
 use `since=` to judge a clean window.
+
+## Certification
+
+`packages/fd-certification` decides whether a participant may go live, from runs judged by
+fd-judge. The Network Admin key that signs the decision lives only in its own directory
+(`.playground/certification/key/`, 0600), apart from the workbench's message-signing keys.
+
+**1. Declare.** Register the participant with its capability declaration, the spec's own
+`Participant` object (as `discovery_capability_read` publishes it): `POST /control/participants
+{…, "declaration": {...}}`. It must validate against the spec, name this subscriber and role, be in
+effect, and carry what its role requires (`regulatoryLicence` for an issuer, `distributionBasis`
+for an investor app). Its `actionGroups` become the participant's.
+
+**2. Plan.** `GET /control/certification/plan?participant=<id>` lists every item as
+**required**, **when-seen** or **excluded**, each with its reason:
+
+| Item | Issuer | Investor app |
+|---|---|---|
+| Requests, and their callbacks | required (the workbench sends them) | required (the app's tester drives them) |
+| Webhooks | `on_payment_status`, `on_deposit_booked` required (they follow every payment); the rest are event-driven and **when-seen**: the protocol gives the workbench no way to cause them | required (the workbench sends them), limited to `capabilities.webhooksSupported` when declared |
+| Scenarios | the playable ones its declared groups, servicing types and `etbCheckSupported` admit; clock and worked-deposit scenarios are excluded (they run only against the playground's issuer) | — |
+| The pack (IA-1..IA-7) | — | required, on the first webhook the app must receive |
+
+Undeclared groups are excluded.
+
+**3. Run.** A run is a window of the evidence. `POST /control/runs {"participant": "<id>", "play":
+{"scenarios": true, "sweep": true}, "knownPan": "<PAN>", "finish": true}` starts one and plays in it:
+for an issuer, the plan's scenarios and the **coverage sweep** (a journey sending every request it
+must answer); for an investor app, `{"pack": true, "sweep": true}` (the pack, and every webhook it
+must receive), while the app's tester drives its own requests at the workbench. Then `POST
+/control/runs/<runId>/finish` judges the window (the declared groups) and keeps its masked
+evidence. `POST /control/runs/<runId>/play` adds more; `DELETE` stops it. Runs are kept as files
+(`.playground/certification/runs/`) and survive a restart.
+
+**4. Decide.** `POST /cert/issue {"participant": "<id>", "runs": ["RUN-…"], "waivers": [{"item":
+"action:…", "reason": "…", "grantedBy": "…"}]}` (control token). The certificate is **VALID** only
+when every named run is the participant's, finished, under the current spec, route table and
+declaration version; no check failed in any of them (findings are not waivable); and every
+required item is met in some run or waived. Otherwise **REFUSED**, with every reason. Both are
+signed: Ed25519 over the RFC 8785 JCS of the certificate without its signature.
+
+**5. Verify and go live** (public, no token):
+
+```bash
+curl -k https://localhost:7443/cert/key                    # the Network Admin public key and keyId
+curl -k https://localhost:7443/cert/<certificateId>        # the certificate and its appeals
+curl -k https://localhost:7443/cert/<certificateId>/verify # signatureValid, status VALID | REFUSED | LAPSED
+curl -k https://localhost:7443/golive/<subscriberId>       # {allowed, status, certificateId, reason}
+```
+
+A VALID certificate **lapses** when the spec, the route table or the participant's declaration
+version changes. Go-live follows the participant's **latest** certificate: a newer refusal
+supersedes an older pass. An appeal (`POST /cert/<id>/appeals {reason, by}`, resolved with `…/appeals/<appealId>/resolve
+{decision: UPHELD | DISMISSED, by, note}`) is recorded against a decision and changes nothing by
+itself: an upheld one is followed by a new decision, with a waiver where that is the remedy.
 
 ## Independent harness
 

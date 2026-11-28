@@ -24,3 +24,17 @@ describe("the scenario catalogue", () => {
     assert.equal(Object.values(c).reduce((a, b) => a + b, 0), 60);
   });
 });
+
+describe("what each playable scenario needs (the certification plan's input)", () => {
+  it("every playable scenario has an entry, and nothing else does", async () => {
+    const { playable } = await import("../src/runner.ts");
+    const { SCENARIO_NEEDS } = await import("../src/catalogue.ts");
+    assert.deepEqual(Object.keys(SCENARIO_NEEDS).map(Number).sort((a, b) => a - b), playable());
+  });
+  it("names only real action groups, and clock scenarios say so", async () => {
+    const { SCENARIO_NEEDS, loadCatalogue } = await import("../src/catalogue.ts");
+    const groups = new Set(["DISCOVERY", "BOOKING", "SERVICING", "DOCUMENTS", "GRIEVANCE"]);
+    for (const [n, x] of Object.entries(SCENARIO_NEEDS)) for (const g of x.groups) assert.ok(groups.has(g), `${n}: ${g}`);
+    for (const s of loadCatalogue().filter((c) => c.needsClock)) assert.equal(SCENARIO_NEEDS[s.number]?.ownIssuer, "clock", String(s.number));
+  });
+});
