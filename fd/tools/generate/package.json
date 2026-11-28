@@ -1,0 +1,14 @@
+{
+  "name": "@ondc-fd/generate",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generates the route table, schema bundle, error catalogue and traceability matrix from the pinned spec.",
+  "type": "module",
+  "dependencies": {
+    "@ondc-fd/fd-errors": "0.0.0",
+    "@ondc-fd/fd-routes": "0.0.0",
+    "@ondc-fd/fd-schemas": "0.0.0",
+    "@ondc-fd/fd-spec": "0.0.0",
+    "@ondc-fd/spec-check": "0.0.0"
+  }
+}

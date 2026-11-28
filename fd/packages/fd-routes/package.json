@@ -1,0 +1,11 @@
+{
+  "name": "@ondc-fd/fd-routes",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The FD route table (generated from the pinned spec), its integrity check and a path matcher.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./routes.json": "./generated/routes.json"
+  }
+}

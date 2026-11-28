@@ -1,0 +1,385 @@
+{
+  "codes": [
+    {
+      "class": "CONSENT",
+      "code": "FD-CONSENT-9001",
+      "meaning": "The action needs a GRANTED consent with the right purpose naming this issuer, and none was cited, or the one cited is expired, withdrawn or of another purpose.",
+      "reason": "CONSENT_ABSENT_OR_EXPIRED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "ELIGIBILITY",
+      "code": "FD-ELIGIBILITY-9001",
+      "meaning": "The party's entity class is not accepted for its role — not in the scheme's `entityClassesAccepted`, or reserved in Phase 0 (for example a minor holder).",
+      "reason": "ENTITY_CLASS_NOT_SUPPORTED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "ELIGIBILITY",
+      "code": "FD-ELIGIBILITY-9002",
+      "meaning": "The party's verified date of birth makes them ineligible for the scheme or the role.",
+      "reason": "AGE_INELIGIBLE",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "ELIGIBILITY",
+      "code": "FD-ELIGIBILITY-9003",
+      "meaning": "The investor does not qualify for the customer category the quote was priced against; the CUSTOMER_CATEGORY_ELIGIBILITY_CONFIRMED binding condition does not hold. Re-quote under the category that applies.",
+      "reason": "CUSTOMER_CATEGORY_NOT_ELIGIBLE",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "ELIGIBILITY",
+      "code": "FD-ELIGIBILITY-9004",
+      "meaning": "The investor is not eligible to make the tax declaration submitted (for example a Form 121 whose conditions are not met). The declaration is rejected and TDS is unchanged.",
+      "reason": "DECLARATION_INELIGIBLE",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "ELIGIBILITY",
+      "code": "FD-ELIGIBILITY-9005",
+      "meaning": "The investor's relationship with the issuer is frozen, so the issuer will not proceed (EligibilityOutcome BLOCKED). The remedy is with the issuer, outside the protocol.",
+      "reason": "RELATIONSHIP_FROZEN",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "ELIGIBILITY",
+      "code": "FD-ELIGIBILITY-9006",
+      "meaning": "The investor's relationship with the issuer is dormant and must be reactivated before a new deposit (EligibilityOutcome BLOCKED).",
+      "reason": "RELATIONSHIP_DORMANT",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "ELIGIBILITY",
+      "code": "FD-ELIGIBILITY-9007",
+      "meaning": "The issuer will not onboard this investor through this investor app — a different fact from not at all (EligibilityOutcome BLOCKED).",
+      "reason": "CHANNEL_NOT_PERMITTED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "IDENTITY",
+      "code": "FD-IDENTITY-0011",
+      "meaning": "A submitted value contradicts the issuer's own record (KYC or customer master). `fieldPath` names the submitted value.",
+      "reason": "DATA_MISMATCH_WITHIN_APPLICATION",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "IDENTITY",
+      "code": "FD-IDENTITY-9001",
+      "meaning": "The KYC attempt did not complete successfully — the hosted flow failed or no verifiable record was produced. The investor may start a new KYC attempt.",
+      "reason": "KYC_FAILED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "IDENTITY",
+      "code": "FD-IDENTITY-9002",
+      "meaning": "The issuer examined the KYC assertion and declined to accept it (`acceptedByIssuer` false).",
+      "reason": "KYC_REJECTED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "IDENTITY",
+      "code": "FD-IDENTITY-9003",
+      "meaning": "The issuer's AML screening declined the investor. The issuer need not disclose why.",
+      "reason": "AML_DECLINE",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "IDENTITY",
+      "code": "FD-IDENTITY-9004",
+      "meaning": "Video KYC was not completed within the scheme's published `vkycWindow`. Where funds were realised the application moves to REFUND_PENDING.",
+      "reason": "VKYC_SLA_BREACH",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "IDENTITY",
+      "code": "FD-IDENTITY-9005",
+      "meaning": "A submitted document could not be read — illegible, corrupt or in an unsupported format. `fieldPath` names the document. Resubmit a readable copy.",
+      "reason": "DOCUMENT_UNREADABLE",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "IDENTITY",
+      "code": "FD-IDENTITY-9006",
+      "meaning": "A submitted document is password-protected and the recipient cannot open it. `fieldPath` names the document. Submit it unprotected.",
+      "reason": "DOCUMENT_PASSWORD_REQUIRED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "IDENTITY",
+      "code": "FD-IDENTITY-9007",
+      "meaning": "A protected document did not open with the password its declared convention produces. `fieldPath` names the document.",
+      "reason": "DOCUMENT_PASSWORD_INCORRECT",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PARTICIPANT",
+      "code": "FD-PARTICIPANT-0003",
+      "meaning": "The action is outside the callee's declared capability.",
+      "reason": "SERVICING_ACTION_NOT_DECLARED",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PAYMENT",
+      "code": "FD-PAYMENT-9001",
+      "meaning": "The account could not be verified by the method used (penny drop, penny-less or issuer-internal), or the name did not match. `fieldPath` names the account.",
+      "reason": "ACCOUNT_VERIFICATION_FAILED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PAYMENT",
+      "code": "FD-PAYMENT-9002",
+      "meaning": "The funding instruction failed on the rails and no money was realised. A new payment instruction may be made within the quote's validity.",
+      "reason": "PAYMENT_FAILED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PRODUCT",
+      "code": "FD-PRODUCT-0007",
+      "meaning": "The quote is past `validTill`. Re-quote with `previousQuoteId`; the application is retained.",
+      "reason": "QUOTE_EXPIRED",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PRODUCT",
+      "code": "FD-PRODUCT-0011",
+      "meaning": "The echoed `quoteDigest` is not the digest of the application's current quote.",
+      "reason": "QUOTE_DIGEST_MISMATCH",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PRODUCT",
+      "code": "FD-PRODUCT-9001",
+      "meaning": "The principal is below the scheme's `amountBounds.min`, above its `max`, or not a multiple of `multiples`. `fieldPath` names the amount where it is in the payload.",
+      "reason": "AMOUNT_OUT_OF_BOUNDS",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PRODUCT",
+      "code": "FD-PRODUCT-9002",
+      "meaning": "The tenure requested is not one of the scheme's `tenureOptions`, or no rate bucket prices it.",
+      "reason": "TENURE_NOT_AVAILABLE",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PRODUCT",
+      "code": "FD-PRODUCT-9003",
+      "meaning": "The scheme is no longer offered — past its `effectiveTo`, or withdrawn by the issuer.",
+      "reason": "SCHEME_WITHDRAWN",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PRODUCT",
+      "code": "FD-PRODUCT-9004",
+      "meaning": "The application's resume window lapsed without the investor returning; the application is ABANDONED. Like an expired quote, it is a lapse of the offer, and a new journey is needed.",
+      "reason": "INVESTOR_ABANDONED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0011",
+      "meaning": "The request's `applicationVersion` is absent or not the current one. Re-read with `application_read`, decide again, send a new `message_id`. `reference` carries the current version.",
+      "reason": "STALE_APPLICATION_STATE",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0012",
+      "meaning": "A supplied value contradicts a value already established earlier in the same application (see `Application`). `fieldPath` names it.",
+      "reason": "DATA_MISMATCH_WITHIN_APPLICATION",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0013",
+      "meaning": "More nominees than four, or than the scheme's `capabilities.nomination.maxNominees`. Never truncated; `fieldPath` names the first nominee over the limit.",
+      "reason": "NOMINEE_LIMIT_EXCEEDED",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0014",
+      "meaning": "`SIMULTANEOUS` shares that do not total exactly 100 or carry more than two decimals, or `SUCCESSIVE` numbering with a gap or a repeat. `fieldPath` names the nominee.",
+      "reason": "NOMINEE_ALLOCATION_INVALID",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0015",
+      "meaning": "A nominee who is not an individual, is the holder, or whose `dateOfBirth` contradicts `INDIVIDUAL_MINOR`. `fieldPath` names the nominee.",
+      "reason": "NOMINEE_INVALID",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0016",
+      "meaning": "A nomination mode outside the scheme's `capabilities.nomination.modesSupported`. `fieldPath` names the mode.",
+      "reason": "NOMINATION_MODE_NOT_SUPPORTED",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0017",
+      "meaning": "A minor nominee with no appointee, where the scheme declares `appointeeForMinorNominee` as `REQUIRED`. `fieldPath` names the minor nominee.",
+      "reason": "APPOINTEE_REQUIRED",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0018",
+      "meaning": "An appointee who names no minor nominee of the same nomination, is a minor, is the holder, or is the second for one minor. `fieldPath` names the appointee.",
+      "reason": "APPOINTEE_INVALID",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-0019",
+      "meaning": "An authentication method outside the scheme's `capabilities.nomination.authenticationMethodsAccepted`. `fieldPath` names the method.",
+      "reason": "NOMINATION_AUTHENTICATION_INSUFFICIENT",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-9001",
+      "meaning": "An application with this `applicationId` already exists with different content. A replayed `message_id` receives its original response instead; this code is for a new message reusing an existing identifier.",
+      "reason": "DUPLICATE_APPLICATION",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-9002",
+      "meaning": "A value breaks a FieldConstraint the recipient declared on its capability profile. `fieldPath` names the field. Reject once, never retry (Error schema).",
+      "reason": "FIELD_CONSTRAINT_VIOLATED",
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0001",
+      "meaning": "The withdrawal cites no preview, an unknown one, or one past its `validUntil`. Preview again and cite the new `previewId`.",
+      "reason": "PREVIEW_EXPIRED",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0002",
+      "meaning": "The withdrawal does not match the preview it cites — another amount, date or basis. `fieldPath` names the field that differs.",
+      "reason": "PREVIEW_MISMATCH",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0003",
+      "meaning": "The deposit's own terms, or its payout frequency, do not allow a partial withdrawal.",
+      "reason": "PARTIAL_WITHDRAWAL_NOT_PERMITTED",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0004",
+      "meaning": "Another withdrawal request on the deposit is still in flight. `reference` names it. Once it resolves, preview again before sending a new request.",
+      "reason": "REQUEST_IN_PROGRESS",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0005",
+      "meaning": "Inside the scheme's `lockInPeriod` or the terms' `minimumHoldingPeriod`, outside the emergency route.",
+      "reason": "WITHIN_LOCK_IN",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0006",
+      "meaning": "Beyond the withdrawals the deposit's terms allow per deposit or per financial year.",
+      "reason": "WITHDRAWAL_LIMIT_REACHED",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0007",
+      "meaning": "Less principal than `minimumWithdrawal`. `fieldPath` names the amount.",
+      "reason": "WITHDRAWAL_BELOW_MINIMUM",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0008",
+      "meaning": "More principal than `maximumWithdrawal`, or than the emergency route allows. `fieldPath` names the amount.",
+      "reason": "WITHDRAWAL_ABOVE_MAXIMUM",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0009",
+      "meaning": "Principal that is not a whole multiple of `multiples`. `fieldPath` names the amount.",
+      "reason": "WITHDRAWAL_NOT_IN_MULTIPLES",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0010",
+      "meaning": "The withdrawal would leave less than `minimumRemainingBalance`, or the scheme's minimum amount where that is absent. `fieldPath` names the amount.",
+      "reason": "REMAINDER_BELOW_MINIMUM",
+      "retryable": false,
+      "source": "spec"
+    },
+    {
+      "class": "SERVICING",
+      "code": "FD-SERVICING-0011",
+      "meaning": "The request is not permitted in the deposit's current state — a withdrawal on a `MATURED` deposit, or an instruction after the window to change it has closed.",
+      "reason": "SERVICING_NOT_PERMITTED_IN_STATE",
+      "retryable": false,
+      "source": "spec"
+    }
+  ],
+  "format": "fd-error-catalogue/1",
+  "spec": {
+    "sha256": "7b5b8efbe9d73a0996254862f16e6b19afc351797d95c111e00d18c59dc49f9c",
+    "version": "0.1.4-draft"
+  }
+}

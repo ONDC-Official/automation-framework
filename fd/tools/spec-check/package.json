@@ -8,5 +8,8 @@
     "@ondc-fd/fd-spec": "0.0.0",
     "ajv": "8.17.1",
     "ajv-formats": "3.0.1"
+  },
+  "exports": {
+    ".": "./src/check.ts"
   }
 }
