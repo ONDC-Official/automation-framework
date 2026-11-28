@@ -11,9 +11,11 @@ import { ErrorCodes, loadErrorCatalogue } from "@ondc-fd/fd-errors";
 import type { Role, RouteTable } from "@ondc-fd/fd-routes";
 import { loadRouteTable } from "@ondc-fd/fd-routes";
 import { FdValidator, loadSchemaBundle } from "@ondc-fd/fd-schemas";
-import { IssuerModel, Simulator } from "@ondc-fd/fd-simulator";
+import { IssuerModel, Simulator, TestClock } from "@ondc-fd/fd-simulator";
 import { loadTemplates } from "@ondc-fd/fd-templates";
-import { publicKeyObject } from "@ondc-fd/fd-wire";
+import { istTimestamp, publicKeyObject } from "@ondc-fd/fd-wire";
+import { coverageCounts, loadCatalogue, playable, runScenarios } from "@ondc-fd/fd-scenarios";
+import { scenarioTarget } from "./scenarios.ts";
 import type { Participant, StateDir } from "./state.ts";
 import { ensureDir, ensureTls, loadKeys, loadParticipants, saveParticipants } from "./state.ts";
 
@@ -50,6 +52,8 @@ export interface Playground {
   evidence: Evidence;
   simulator: Simulator;
   issuer: IssuerModel;
+  /** The issuer's business clock, which scenarios move forward. */
+  clock: TestClock;
   identities: Record<Role, Identity>;
   routes: RouteTable;
   certPath?: string;
@@ -99,7 +103,8 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     INDEX: identityOf("INDEX"),
     INVESTOR_APP: identityOf("INVESTOR_APP"),
   };
-  const issuer = new IssuerModel({ templates, codes, identity: identities.DEPOSIT_ISSUER, callbackDelayMs: opts.callbackDelayMs ?? 300, realisationDelayMs: opts.realisationDelayMs ?? 1000 });
+  const clock = new TestClock();
+  const issuer = new IssuerModel({ templates, codes, identity: identities.DEPOSIT_ISSUER, now: () => clock.now(), callbackDelayMs: opts.callbackDelayMs ?? 300, realisationDelayMs: opts.realisationDelayMs ?? 1000 });
   const simulator = new Simulator({ templates, routes, issuer, callbackDelayMs: opts.callbackDelayMs ?? 300 });
   for (const id of Object.values(identities)) {
     registry.put({ subscriber_id: id.subscriberId, ukId: id.uniqueKeyId, signing_public_key: id.publicKey, subscriber_url: id.uri, type: WORKBENCH_IDS[id.role].type, domain: "ONDC:FIS14:FD", status: "SUBSCRIBED" });
@@ -246,6 +251,35 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
       const exchange: Exchange = await edge!.send(r.sender, { action, toUri: to.subscriber_url!, toSubscriberId: to.subscriber_id, body, params });
       return json(res, 200, exchange);
     }
+    if (method === "GET" && sub === "/scenarios") {
+      return json(res, 200, { coverage: coverageCounts(), playable: playable(), scenarios: loadCatalogue() });
+    }
+    if (method === "POST" && sub === "/scenarios/run") {
+      // {"numbers": [17, 34], "to": "<issuer subscriber_id>"}; both optional (default: every playable scenario, the playground's own issuer).
+      const b = await bodyOf();
+      const numbers = Array.isArray(b["numbers"]) ? (b["numbers"] as unknown[]).map(Number) : undefined;
+      try {
+        const target = scenarioTarget({ edge: edge!, evidence, simulator, codes, registry, clock, identities, participants: () => participants }, typeof b["to"] === "string" ? (b["to"] as string) : undefined);
+        return json(res, 200, { issuer: target.issuer, results: await runScenarios(target, numbers) });
+      } catch (e) {
+        return json(res, 400, { error: (e as Error).message });
+      }
+    }
+    if (sub === "/clock") {
+      // The issuer's business clock. POST {"advance": "PT46M"} or {"advanceMs": n} moves it on; {"reset": true} returns to real time.
+      if (method === "POST") {
+        const b = await bodyOf();
+        try {
+          if (b["reset"] === true) clock.reset();
+          else if (typeof b["advance"] === "string") clock.advance(TestClock.durationMs(b["advance"] as string));
+          else if (typeof b["advanceMs"] === "number") clock.advance(b["advanceMs"] as number);
+          else return json(res, 400, { error: 'send {"advance": "PT46M"}, {"advanceMs": 2760000} or {"reset": true}' });
+        } catch (e) {
+          return json(res, 400, { error: (e as Error).message });
+        }
+      }
+      if (method === "GET" || method === "POST") return json(res, 200, { now: istTimestamp(clock.now()), offsetMs: clock.offset });
+    }
     if (method === "GET" && sub === "/exchanges") {
       return json(res, 200, evidence.since(Number(url.searchParams.get("since") ?? 0)));
     }
@@ -267,6 +301,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     evidence,
     simulator,
     issuer,
+    clock,
     identities,
     routes,
     ...(tls ? { certPath: tls.certPath } : {}),

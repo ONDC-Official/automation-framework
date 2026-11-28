@@ -218,6 +218,11 @@ transportCodes:
     name: SUBSCRIBER_NOT_REGISTERED
     retryable: false
     meaning: The Registry has no subscriber and key for the signature's keyId.
+  FD-PARTICIPANT-9102:
+    class: PARTICIPANT
+    name: OBJECT_NOT_HELD_BY_CALLER
+    retryable: false
+    meaning: The path names an application or deposit the authenticated caller does not hold. The signature does not cover the path, so the callee checks the caller against the object it names and refuses rather than disclose it (securitySchemes.ondcSignature; certification scenario 52).
   FD-TECHNICAL-9101:
     class: TECHNICAL
     name: INTERNAL_ERROR

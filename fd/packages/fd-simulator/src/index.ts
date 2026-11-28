@@ -6,6 +6,7 @@ import { personalize } from "./personalize.ts";
 export { personalize } from "./personalize.ts";
 export type { PersonalizeInput } from "./personalize.ts";
 export { IssuerModel, loadRateCard, withdrawalTermsOf } from "./issuer.ts";
+export { TestClock } from "./clock.ts";
 import type { IssuerModel } from "./issuer.ts";
 
 const isObj = (v: unknown): v is JsonObject => v !== null && typeof v === "object" && !Array.isArray(v);

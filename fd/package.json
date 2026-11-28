@@ -23,7 +23,8 @@
     "playground:demo": "node apps/playground/src/cli.ts demo",
     "playground:keygen": "node apps/playground/src/cli.ts keygen",
     "playground:sign": "node apps/playground/src/cli.ts sign",
-    "harness": "node apps/harness/src/cli.ts"
+    "harness": "node apps/harness/src/cli.ts",
+    "scenarios": "node apps/playground/src/cli.ts scenarios"
   },
   "devDependencies": {
     "@types/node": "24.3.0",

@@ -4,6 +4,7 @@
  *
  *   node apps/playground/src/cli.ts [start] [--port 7443] [--host 127.0.0.1] [--origin https://…] [--state .playground] [--http]
  *   node apps/playground/src/cli.ts demo [--state …]          run the built-in demo participant against a fresh playground
+ *   node apps/playground/src/cli.ts scenarios [--only 17,34]  run the certification scenarios against a fresh playground's own issuer
  *   node apps/playground/src/cli.ts keygen                    a signing key pair for your app (libsodium Base64, as the Registry takes it)
  *   node apps/playground/src/cli.ts sign --key <b64> --subscriber <id> --ukid <k> [--body <file>]
  *                                                             an Authorization header for that body (stdin if no file; empty for a GET)
@@ -15,6 +16,9 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { authorizationHeader, generateKeyPair } from "@ondc-fd/fd-wire";
 import { runDemo } from "./demo.ts";
+import { coverageCounts, runScenarios } from "@ondc-fd/fd-scenarios";
+import { scenarioTarget } from "./scenarios.ts";
+import { ErrorCodes, loadErrorCatalogue } from "@ondc-fd/fd-errors";
 import { startPlayground } from "./playground.ts";
 
 const { values, positionals } = parseArgs({
@@ -29,6 +33,7 @@ const { values, positionals } = parseArgs({
     subscriber: { type: "string" },
     ukid: { type: "string" },
     body: { type: "string" },
+    only: { type: "string" },
   },
 });
 const command = positionals[0] ?? "start";
@@ -59,6 +64,28 @@ if (command === "demo") {
   process.exit(failed === 0 ? 0 : 1);
 }
 
+if (command === "scenarios") {
+  const stateDir = values.state ? resolve(values.state) : mkdtempSync(join(tmpdir(), "fd-playground-scenarios-"));
+  const pg = await startPlayground({ stateDir, port: 0, callbackDelayMs: 100, realisationDelayMs: 300 });
+  const codes = new ErrorCodes(loadErrorCatalogue(undefined, pg.routes.spec.sha256));
+  const only = values.only ? values.only.split(",").map((n) => Number(n.trim())) : undefined;
+  const results = await runScenarios(scenarioTarget({ edge: pg.edge, evidence: pg.evidence, simulator: pg.simulator, codes, registry: pg.registry, clock: pg.clock, identities: pg.identities, participants: () => [] }), only);
+  const mark = { pass: "PASS", fail: "FAIL", skipped: "skip" } as const;
+  for (const r of results) {
+    if (r.outcome === "skipped" && !only) continue;
+    console.log(`${mark[r.outcome]}  #${String(r.number).padStart(2)} [${r.coverage}] ${r.text.replace(/\*\*/g, "").slice(0, 100)}`);
+    for (const s of r.steps) console.log(`        ${s.ok ? "✓" : "✗"} ${s.name}  — ${s.detail}`);
+    if (r.outcome === "skipped") console.log(`        (${r.reason})`);
+  }
+  const ran = results.filter((r) => r.outcome !== "skipped");
+  const failed = ran.filter((r) => r.outcome === "fail").length;
+  const c = coverageCounts();
+  console.log(`\n${ran.length - failed} of ${ran.length} scenarios passed.`);
+  console.log(`Catalogue of 60: ${c.automated} automated, ${c.partial} partial, ${c["needs-feature"]} need a feature, ${c["investor-app"]} need a person (investor-app behaviour), ${c["out-of-scope"]} need the gateway.`);
+  await pg.close();
+  process.exit(failed === 0 ? 0 : 1);
+}
+
 if (command === "start") {
   const stateDir = resolve(values.state ?? ".playground");
   const pg = await startPlayground({
@@ -80,7 +107,7 @@ if (command === "start") {
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
-} else if (!["keygen", "sign", "demo"].includes(command)) {
+} else if (!["keygen", "sign", "demo", "scenarios"].includes(command)) {
   console.error(`unknown command ${command}`);
   process.exit(2);
 }

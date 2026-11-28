@@ -42,6 +42,10 @@ import { personalize } from "./personalize.ts";
  *   P-6 An application the playground does not know (made before a restart) is answered from the
  *       templates, as in phase 3, rather than refused.
  *   P-7 A preview is valid for 30 minutes.
+ *   P-8 An application and its deposit are held by the investor app that signed the
+ *       application_create; a read or action on them signed by anyone else is refused with
+ *       FD-PARTICIPANT-9102. The worked journey's pre-loaded deposit has no holder, so any
+ *       investor app may read and preview it.
  */
 
 const isObj = (v: unknown): v is JsonObject => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -80,6 +84,8 @@ export function loadRateCard(): JsonObject {
 
 interface AppRecord {
   application: JsonObject;
+  /** The investor app that signed application_create (P-8). */
+  holder: string;
   quote: JsonObject;
   investor: { subscriberId: string; uri: string };
   transactionId: string;
@@ -91,6 +97,8 @@ interface AppRecord {
 
 interface DepositRecord {
   deposit: JsonObject;
+  /** The investor app that holds it; absent for the pre-loaded worked deposit (P-8). */
+  holder?: string;
   category: string;
   partialWithdrawals: number;
 }
@@ -152,6 +160,12 @@ export class IssuerModel {
       ...(e.reference ? { reference: e.reference } : {}),
       ...(e.fieldPath ? { fieldPath: e.fieldPath } : {}),
     };
+  }
+
+  /** P-8: refuses a caller that does not hold the object the path names. */
+  private notHolder(msg: InboundMessage, holder: string | undefined, what: string): InboundOutcome | undefined {
+    if (holder === undefined || msg.signer.subscriberId === holder) return undefined;
+    return { kind: "nack", code: "FD-PARTICIPANT-9102", message: `${what} is not held through ${msg.signer.subscriberId}` };
   }
 
   // ── pricing ────────────────────────────────────────────────────────────────────────────
@@ -282,6 +296,8 @@ export class IssuerModel {
     const existing = this.apps.get(id);
     const reject = (e: Err) => ({ kind: "async" as const, followUps: [this.callback(msg, "on_application_create", { ...clone<JsonObject>(submitted), state: "REJECTED", version: existing ? (existing.application["version"] as number) : 1 }, this.error(e))] });
     if (existing) {
+      const foreign = this.notHolder(msg, existing.holder, `application ${id}`);
+      if (foreign) return foreign;
       if (existing.application["quoteId"] === quoteId && sameJson(existing.application["depositTerms"], submitted["depositTerms"])) {
         return { kind: "async", followUps: [this.callback(msg, "on_application_create", existing.application)] };
       }
@@ -306,7 +322,7 @@ export class IssuerModel {
     };
     delete application["nomination"];
     delete application["noNomineeDeclaration"];
-    const rec: AppRecord = { application, quote: q.quote, investor: { subscriberId: String(ctx["bap_id"]), uri: String(ctx["bap_uri"]) }, transactionId: String(ctx["transaction_id"]), parties: new Map() };
+    const rec: AppRecord = { application, holder: msg.signer.subscriberId, quote: q.quote, investor: { subscriberId: String(ctx["bap_id"]), uri: String(ctx["bap_uri"]) }, transactionId: String(ctx["transaction_id"]), parties: new Map() };
     for (const p of (submitted["parties"] as JsonObject[]) ?? []) rec.parties.set(String(p["partyId"]), clone(p));
     this.apps.set(id, rec);
     return { kind: "async", followUps: [this.callback(msg, "on_application_create", application)] };
@@ -335,6 +351,8 @@ export class IssuerModel {
     const id = msg.params["applicationId"] ?? String(corr["applicationId"] ?? "");
     const rec = this.apps.get(id);
     if (!rec) return undefined; // P-6
+    const foreign = this.notHolder(msg, rec.holder, `application ${id}`);
+    if (foreign) return foreign;
     const app = rec.application;
     const m = msg.body!["message"] as JsonObject;
     const fail = (e: Err) => ({ kind: "async" as const, followUps: [this.callback(msg, cb, app, this.error(e))] });
@@ -566,7 +584,7 @@ export class IssuerModel {
         ? { covered: true, scheme: insurance["scheme"] as string, coverageLimit: clone(insurance["coverageLimit"]), coveredAmount: money(covered), uncoveredAmount: money(basis.principal.sub(covered)) }
         : { covered: false },
     };
-    this.deposits.set(depositId, { deposit, category: String(q["customerCategory"]), partialWithdrawals: 0 });
+    this.deposits.set(depositId, { deposit, holder: rec.holder, category: String(q["customerCategory"]), partialWithdrawals: 0 });
     return deposit;
   }
 
@@ -574,6 +592,8 @@ export class IssuerModel {
   read(msg: InboundMessage): InboundOutcome | undefined {
     const rec = this.apps.get(msg.params["applicationId"] ?? "");
     if (!rec) return undefined; // P-6
+    const foreign = this.notHolder(msg, rec.holder, `application ${String(rec.application["applicationId"])}`);
+    if (foreign) return foreign;
     const body = personalize(this.opts.templates.templates["application_read"]!.response!.body, { ids: {}, advanceVersion: false });
     (body["message"] as JsonObject)["application"] = clone(rec.application);
     (body["fdEnvelope"] as JsonObject)["correlation"] = { applicationId: rec.application["applicationId"] as string, quoteId: rec.application["quoteId"] as string, applicationVersion: rec.application["version"] as number };
@@ -598,6 +618,8 @@ export class IssuerModel {
   depositRead(msg: InboundMessage): InboundOutcome | undefined {
     const rec = this.deposits.get(msg.params["depositId"] ?? "");
     if (!rec) return undefined;
+    const foreign = this.notHolder(msg, rec.holder, `deposit ${String(rec.deposit["depositId"])}`);
+    if (foreign) return foreign;
     const body = personalize(this.opts.templates.templates["deposit_read"]!.response!.body, { ids: {}, advanceVersion: false });
     (body["message"] as JsonObject)["deposit"] = clone(rec.deposit);
     (body["fdEnvelope"] as JsonObject)["correlation"] = { depositId: rec.deposit["depositId"] as string };
@@ -608,6 +630,8 @@ export class IssuerModel {
   accrual(msg: InboundMessage): InboundOutcome | undefined {
     const rec = this.deposits.get(msg.params["depositId"] ?? "");
     if (!rec) return undefined;
+    const foreign = this.notHolder(msg, rec.holder, `deposit ${String(rec.deposit["depositId"])}`);
+    if (foreign) return foreign;
     let asOf: CivilDate;
     try {
       asOf = msg.query["asOf"] ? parseDate(msg.query["asOf"]) : this.today();
@@ -635,6 +659,8 @@ export class IssuerModel {
   preview(msg: InboundMessage): InboundOutcome | undefined {
     const rec = this.deposits.get(msg.params["depositId"] ?? "");
     if (!rec) return undefined;
+    const foreign = this.notHolder(msg, rec.holder, `deposit ${String(rec.deposit["depositId"])}`);
+    if (foreign) return foreign;
     const m = msg.body!["message"] as JsonObject;
     const type = String(m["requestType"]);
     const body = personalize(this.opts.templates.templates["servicing_request_preview"]!.response!.body, { ids: {}, advanceVersion: false });
