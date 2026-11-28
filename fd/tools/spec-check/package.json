@@ -1,0 +1,12 @@
+{
+  "name": "@ondc-fd/spec-check",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Checks the FD spec for internal consistency before anything is generated from it.",
+  "type": "module",
+  "dependencies": {
+    "@ondc-fd/fd-spec": "0.0.0",
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1"
+  }
+}

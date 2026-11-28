@@ -1,0 +1,1670 @@
+{
+  "spec": {
+    "path": "spec/ondc-fd-protocol.yaml",
+    "sha256": "7b5b8efbe9d73a0996254862f16e6b19afc351797d95c111e00d18c59dc49f9c",
+    "title": "ONDC Fixed Deposit Protocol",
+    "version": "0.1.4-draft"
+  },
+  "counts": {
+    "actions": 60,
+    "operations": 35,
+    "callbacks": 15,
+    "webhooks": 10,
+    "sync": 20,
+    "async": 15,
+    "get": 13,
+    "versionGuarded": 10,
+    "paths": 34,
+    "schemas": 130,
+    "examples": 67,
+    "errorCodes": 24,
+    "rejectionReasons": 46,
+    "refs": 982,
+    "requirementIds": 104,
+    "useCases": 44,
+    "errors": 0,
+    "warnings": 1,
+    "infos": 6
+  },
+  "findings": [
+    {
+      "rule": "DIR-04",
+      "severity": "info",
+      "category": "direction",
+      "at": "/paths/~1deposits~1{depositId}~1servicing-requests/post/callbacks/on_servicing_request/{$request.body#~1context~1bap_uri}~1on_servicing_request/post",
+      "message": "servicing_request_create is answered by on_servicing_request, not on_servicing_request_create"
+    },
+    {
+      "rule": "CAT-05",
+      "severity": "info",
+      "category": "catalogue",
+      "at": "/components/schemas/Error/x-fd-error-codes",
+      "message": "reason DATA_MISMATCH_WITHIN_APPLICATION is catalogued under several classes: FD-IDENTITY-0011, FD-PROTOCOL-0012 (allowed, but the sender must pick by meaning)"
+    },
+    {
+      "rule": "CAT-04",
+      "severity": "warning",
+      "category": "catalogue",
+      "at": "/components/schemas/RejectionReason",
+      "message": "23 of 46 RejectionReasons have no catalogue code: KYC_FAILED, KYC_REJECTED, AML_DECLINE, ENTITY_CLASS_NOT_SUPPORTED, AGE_INELIGIBLE, AMOUNT_OUT_OF_BOUNDS, TENURE_NOT_AVAILABLE, SCHEME_WITHDRAWN, ACCOUNT_VERIFICATION_FAILED, PAYMENT_FAILED, VKYC_SLA_BREACH, DUPLICATE_APPLICATION, INVESTOR_ABANDONED, CONSENT_ABSENT_OR_EXPIRED, CUSTOMER_CATEGORY_NOT_ELIGIBLE, DECLARATION_INELIGIBLE, DOCUMENT_UNREADABLE, DOCUMENT_PASSWORD_REQUIRED, DOCUMENT_PASSWORD_INCORRECT, RELATIONSHIP_FROZEN, RELATIONSHIP_DORMANT, CHANNEL_NOT_PERMITTED, FIELD_CONSTRAINT_VIOLATED"
+    },
+    {
+      "rule": "GW-01",
+      "severity": "info",
+      "category": "gateway",
+      "at": "/paths",
+      "message": "35 of 35 operations cannot be routed by last URL segment: POST /discovery/schemes/query → discovery_schemes_query; GET /discovery/schemes/{schemeId} → discovery_scheme_read; GET /discovery/rate-cards/{rateCardId} → discovery_ratecard_read; GET /discovery/capability-profiles/{subscriberId} → discovery_capability_read; POST /quotes → quote_request; GET /quotes/{quoteId} → quote_read; POST /consents → consent_grant; POST /consents/{consentId}/withdraw → consent_withdraw; POST /applications → application_create; GET /applications/{applicationId} → application_read; POST /applications/{applicationId}/resume → application_resume; POST /applications/{applicationId}/eligibility-check → eligibility_check; POST /applications/{applicationId}/parties → party_submit; POST /applications/{applicationId}/kyc/initiate → kyc_initiate; POST /applications/{applicationId}/kyc/assertions → kyc_assertion_submit; POST /applications/{applicationId}/funding-account → account_link; POST /applications/{applicationId}/nominees → nominee_register; POST /applications/{applicationId}/confirm → application_confirm; POST /applications/{applicationId}/cancel → application_cancel; POST /issuers/{issuerSubscriberId}/kyc-status → kyc_status_read; GET /applications/{applicationId}/payment-instruction → payment_read; POST /applications/{applicationId}/payment-instruction → payment_instruct; POST /applications/{applicationId}/payment-instruction/report → payment_report; POST /deposits/query → portfolio_query; GET /deposits/{depositId} → deposit_read; GET /deposits/{depositId}/accrued-interest → deposit_accrual_read; GET /deposits/{depositId}/events → deposit_events_read; POST /deposits/{depositId}/servicing-requests → servicing_request_create; GET /servicing-requests/{servicingRequestId} → servicing_request_read; POST /deposits/{depositId}/servicing-requests/preview → servicing_request_preview; GET /deposits/{depositId}/documents → document_list; GET /documents/{documentId} → document_read; POST /grievances → grievance_raise; GET /grievances/{grievanceId} → grievance_read; POST /grievances/{grievanceId}/update → grievance_update"
+    },
+    {
+      "rule": "GW-02",
+      "severity": "info",
+      "category": "gateway",
+      "at": "/paths",
+      "message": "13 GET operations carry no context: discovery_scheme_read, discovery_ratecard_read, discovery_capability_read, quote_read, application_read, payment_read, deposit_read, deposit_accrual_read, deposit_events_read, servicing_request_read, document_list, document_read, grievance_read"
+    },
+    {
+      "rule": "GW-03",
+      "severity": "info",
+      "category": "gateway",
+      "at": "/paths/~1discovery~1schemes~1query/post",
+      "message": "discovery_schemes_query may be broadcast (Context allows it without bpp_id/bpp_uri) but is SYNC; no asynchronous answer (callback) is defined for a broadcast"
+    },
+    {
+      "rule": "GW-04",
+      "severity": "info",
+      "category": "gateway",
+      "at": "/paths",
+      "message": "4 operations are served by another server: discovery_schemes_query (INDEX), discovery_scheme_read (INDEX), discovery_ratecard_read (INDEX), discovery_capability_read (INDEX)"
+    }
+  ],
+  "actions": [
+    {
+      "action": "discovery_schemes_query",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/discovery/schemes/query",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "INDEX",
+      "actionGroup": "DISCOVERY",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-PRD-05",
+        "FD-PRD-07",
+        "FD-PRD-08",
+        "DP-9",
+        "FD-NFR-02"
+      ],
+      "useCases": [
+        "UC-01",
+        "UC-02"
+      ]
+    },
+    {
+      "action": "discovery_scheme_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/discovery/schemes/{schemeId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "INDEX",
+      "actionGroup": "DISCOVERY",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-05",
+        "FD-MOD-06",
+        "FD-CAP-01",
+        "FD-CAP-04"
+      ],
+      "useCases": [
+        "UC-01",
+        "UC-02",
+        "UC-06",
+        "UC-56"
+      ]
+    },
+    {
+      "action": "discovery_ratecard_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/discovery/rate-cards/{rateCardId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "INDEX",
+      "actionGroup": "DISCOVERY",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-PRD-04"
+      ],
+      "useCases": [
+        "UC-01",
+        "UC-02",
+        "UC-05"
+      ]
+    },
+    {
+      "action": "discovery_capability_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/discovery/capability-profiles/{subscriberId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "INDEX",
+      "actionGroup": "DISCOVERY",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-PAR-03",
+        "FD-PAR-06",
+        "FD-CAP-01",
+        "FD-CAP-02"
+      ],
+      "useCases": [
+        "UC-06"
+      ]
+    },
+    {
+      "action": "quote_request",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/quotes",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-PRD-09",
+        "FD-PRD-10",
+        "FD-PRD-11",
+        "FD-PRD-12",
+        "FD-PRD-13",
+        "FD-PRD-14",
+        "DP-9"
+      ],
+      "useCases": [
+        "UC-03",
+        "UC-04"
+      ]
+    },
+    {
+      "action": "quote_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/quotes/{quoteId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-PRD-12"
+      ],
+      "useCases": [
+        "UC-03",
+        "UC-35"
+      ]
+    },
+    {
+      "action": "consent_grant",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/consents",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-CON-01",
+        "FD-CON-02",
+        "FD-CON-03",
+        "FD-CON-04",
+        "FD-CON-06",
+        "FD-CON-08"
+      ],
+      "useCases": [
+        "UC-07"
+      ]
+    },
+    {
+      "action": "consent_withdraw",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/consents/{consentId}/withdraw",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-CON-07",
+        "FD-CON-05"
+      ],
+      "useCases": [
+        "UC-07"
+      ]
+    },
+    {
+      "action": "on_consent_withdraw",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_consent_withdraw",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "application_create",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-07",
+        "FD-MOD-08",
+        "FD-IDN-03",
+        "FD-PRD-12",
+        "DP-13"
+      ],
+      "useCases": [
+        "UC-17",
+        "UC-18",
+        "UC-32"
+      ]
+    },
+    {
+      "action": "on_application_create",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_application_create",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "application_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/applications/{applicationId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-08",
+        "FD-JRN-02",
+        "DP-7"
+      ],
+      "useCases": [
+        "UC-35",
+        "UC-38"
+      ]
+    },
+    {
+      "action": "application_resume",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/resume",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-07",
+        "FD-MOD-08",
+        "FD-JRN-02",
+        "FD-PRD-13"
+      ],
+      "useCases": [
+        "UC-38",
+        "UC-04"
+      ]
+    },
+    {
+      "action": "eligibility_check",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/eligibility-check",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-KYC-05",
+        "FD-CON-03",
+        "FD-JRN-03",
+        "FD-CAP-02",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-08"
+      ]
+    },
+    {
+      "action": "on_eligibility_check",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_eligibility_check",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "party_submit",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/parties",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-01",
+        "FD-MOD-02",
+        "FD-PER-01",
+        "FD-PER-02",
+        "FD-KYC-07",
+        "FD-KYC-09",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-17",
+        "UC-18"
+      ]
+    },
+    {
+      "action": "on_party_submit",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_party_submit",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "kyc_initiate",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/kyc/initiate",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-KYC-01",
+        "FD-KYC-02",
+        "FD-KYC-03",
+        "FD-KYC-04",
+        "FD-KYC-06",
+        "FD-KYC-08",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-09",
+        "UC-10",
+        "UC-11",
+        "UC-12"
+      ]
+    },
+    {
+      "action": "on_kyc_initiate",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_kyc_initiate",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "kyc_assertion_submit",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/kyc/assertions",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-KYC-01",
+        "FD-KYC-03",
+        "FD-KYC-04",
+        "FD-KYC-07",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-10"
+      ]
+    },
+    {
+      "action": "on_kyc_assertion_submit",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_kyc_assertion_submit",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "account_link",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/funding-account",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-PAY-02",
+        "FD-PAY-03",
+        "FD-PAY-04",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-33"
+      ]
+    },
+    {
+      "action": "on_account_link",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_account_link",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "nominee_register",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/nominees",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-03",
+        "FD-MOD-04",
+        "FD-JRN-00",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-34"
+      ]
+    },
+    {
+      "action": "on_nominee_register",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_nominee_register",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "application_confirm",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/confirm",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-PRD-10",
+        "FD-PRD-11",
+        "FD-PRD-12",
+        "FD-IDN-02",
+        "FD-IDN-06",
+        "DP-13"
+      ],
+      "useCases": [
+        "UC-35"
+      ]
+    },
+    {
+      "action": "on_application_confirm",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_application_confirm",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "application_cancel",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/cancel",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-JRN-04",
+        "FD-REF-02",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-39",
+        "UC-40"
+      ]
+    },
+    {
+      "action": "on_application_cancel",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_application_cancel",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "kyc_status_read",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/issuers/{issuerSubscriberId}/kyc-status",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-KYC-01",
+        "FD-KYC-05",
+        "FD-KYC-06",
+        "FD-CON-03",
+        "FD-JRN-03",
+        "FD-CAP-02"
+      ],
+      "useCases": [
+        "UC-08",
+        "UC-09",
+        "UC-11"
+      ]
+    },
+    {
+      "action": "payment_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/applications/{applicationId}/payment-instruction",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-PAY-08",
+        "FD-REF-04"
+      ],
+      "useCases": [
+        "UC-36",
+        "UC-41"
+      ]
+    },
+    {
+      "action": "payment_instruct",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/payment-instruction",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-PAY-01",
+        "FD-PAY-05",
+        "FD-PAY-06",
+        "FD-PAY-07",
+        "FD-PAY-08",
+        "FD-PAY-09",
+        "DP-13",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-36"
+      ]
+    },
+    {
+      "action": "on_payment_instruct",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_payment_instruct",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "payment_report",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/applications/{applicationId}/payment-instruction/report",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "BOOKING",
+      "versionGuard": true,
+      "phase": "P0",
+      "requirements": [
+        "FD-PAY-05",
+        "FD-PAY-08",
+        "FD-REF-04",
+        "FD-IDN-06"
+      ],
+      "useCases": [
+        "UC-36",
+        "UC-41"
+      ]
+    },
+    {
+      "action": "on_payment_report",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_payment_report",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "portfolio_query",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/deposits/query",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "SERVICING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-10",
+        "FD-GOV-04"
+      ],
+      "useCases": [
+        "UC-44"
+      ]
+    },
+    {
+      "action": "deposit_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/deposits/{depositId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "SERVICING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-09",
+        "FD-MOD-10",
+        "FD-LIF-01",
+        "FD-LIF-02",
+        "FD-PAY-04"
+      ],
+      "useCases": [
+        "UC-44",
+        "UC-73"
+      ]
+    },
+    {
+      "action": "deposit_accrual_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/deposits/{depositId}/accrued-interest",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "SERVICING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-LIF-04",
+        "FD-LIF-05"
+      ],
+      "useCases": [
+        "UC-46"
+      ]
+    },
+    {
+      "action": "deposit_events_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/deposits/{depositId}/events",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "SERVICING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-11",
+        "FD-LIF-03",
+        "FD-LIF-06",
+        "FD-LIF-07",
+        "FD-SLA-01"
+      ],
+      "useCases": [
+        "UC-46",
+        "UC-47",
+        "UC-48",
+        "UC-49",
+        "UC-50",
+        "UC-51",
+        "UC-63"
+      ]
+    },
+    {
+      "action": "servicing_request_create",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/deposits/{depositId}/servicing-requests",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "SERVICING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-12",
+        "FD-SRV-01",
+        "FD-SRV-02",
+        "FD-LIF-10",
+        "FD-CAP-02",
+        "FD-CAP-04",
+        "DP-7"
+      ],
+      "useCases": [
+        "UC-52",
+        "UC-53",
+        "UC-54",
+        "UC-55",
+        "UC-56",
+        "UC-61",
+        "UC-62"
+      ]
+    },
+    {
+      "action": "on_servicing_request",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_servicing_request",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "servicing_request_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/servicing-requests/{servicingRequestId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "SERVICING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-12",
+        "FD-SRV-02",
+        "FD-LIF-10",
+        "FD-CAP-04",
+        "DP-7"
+      ],
+      "useCases": [
+        "UC-52",
+        "UC-53",
+        "UC-54",
+        "UC-55",
+        "UC-56"
+      ]
+    },
+    {
+      "action": "servicing_request_preview",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/deposits/{depositId}/servicing-requests/preview",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "SERVICING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-SRV-01",
+        "FD-SRV-02",
+        "FD-MOD-05",
+        "FD-LIF-09",
+        "FD-LIF-10",
+        "FD-CAP-04"
+      ],
+      "useCases": [
+        "UC-55",
+        "UC-56"
+      ]
+    },
+    {
+      "action": "document_list",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/deposits/{depositId}/documents",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "DOCUMENTS",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-DOC-01",
+        "FD-DOC-02",
+        "FD-MOD-13"
+      ],
+      "useCases": [
+        "UC-37",
+        "UC-61"
+      ]
+    },
+    {
+      "action": "document_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/documents/{documentId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "DOCUMENTS",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-13",
+        "FD-DOC-01"
+      ],
+      "useCases": [
+        "UC-37",
+        "UC-61",
+        "UC-63"
+      ]
+    },
+    {
+      "action": "grievance_raise",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/grievances",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "GRIEVANCE",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-14",
+        "FD-GRV-01",
+        "FD-GRV-02",
+        "FD-GRV-03",
+        "FD-GRV-04",
+        "FD-GRV-05"
+      ],
+      "useCases": [
+        "UC-71"
+      ]
+    },
+    {
+      "action": "on_grievance_raise",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_grievance_raise",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "grievance_read",
+      "kind": "operation",
+      "method": "GET",
+      "address": "/grievances/{grievanceId}",
+      "mode": "SYNC",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "GRIEVANCE",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-14",
+        "FD-GRV-05"
+      ],
+      "useCases": [
+        "UC-71"
+      ]
+    },
+    {
+      "action": "grievance_update",
+      "kind": "operation",
+      "method": "POST",
+      "address": "/grievances/{grievanceId}/update",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "GRIEVANCE",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-14",
+        "FD-GRV-03",
+        "FD-GRV-06"
+      ],
+      "useCases": [
+        "UC-71",
+        "UC-72"
+      ]
+    },
+    {
+      "action": "on_grievance_update",
+      "kind": "callback",
+      "method": "POST",
+      "address": "{$request.body#/context/bap_uri}/on_grievance_update",
+      "mode": "ASYNC_ACK_CALLBACK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "",
+      "versionGuard": false,
+      "phase": "",
+      "requirements": [],
+      "useCases": []
+    },
+    {
+      "action": "on_kyc_status",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_kyc_status",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-KYC-06",
+        "FD-KYC-07",
+        "FD-KYC-08"
+      ],
+      "useCases": [
+        "UC-09",
+        "UC-10",
+        "UC-11",
+        "UC-12"
+      ]
+    },
+    {
+      "action": "on_action_required",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_action_required",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-STA-01",
+        "FD-ERR-05",
+        "DP-7"
+      ],
+      "useCases": [
+        "UC-09",
+        "UC-32",
+        "UC-38"
+      ]
+    },
+    {
+      "action": "on_application_state_change",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_application_state_change",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-ERR-01",
+        "FD-ERR-04",
+        "FD-STA-01",
+        "FD-STA-02"
+      ],
+      "useCases": [
+        "UC-38",
+        "UC-39",
+        "UC-40"
+      ]
+    },
+    {
+      "action": "on_sla_escalation",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_sla_escalation",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "GRIEVANCE",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-STA-02",
+        "FD-SLA-01",
+        "FD-OBS-01",
+        "DP-7",
+        "DP-14"
+      ],
+      "useCases": [
+        "UC-71",
+        "UC-76"
+      ]
+    },
+    {
+      "action": "sla_escalation",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "sla_escalation",
+      "mode": "WEBHOOK",
+      "caller": "N-01 INVESTOR_APP",
+      "callee": "N-02 DEPOSIT_ISSUER",
+      "actionGroup": "GRIEVANCE",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-STA-02",
+        "FD-SLA-01",
+        "FD-OBS-01",
+        "DP-7",
+        "DP-14"
+      ],
+      "useCases": [
+        "UC-71",
+        "UC-76"
+      ]
+    },
+    {
+      "action": "on_payment_status",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_payment_status",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-PAY-05",
+        "FD-PAY-08",
+        "FD-PAY-09",
+        "FD-REF-04"
+      ],
+      "useCases": [
+        "UC-36",
+        "UC-41"
+      ]
+    },
+    {
+      "action": "on_refund_status",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_refund_status",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-REF-01",
+        "FD-REF-02",
+        "FD-REF-03",
+        "FD-REF-04"
+      ],
+      "useCases": [
+        "UC-40"
+      ]
+    },
+    {
+      "action": "on_deposit_booked",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_deposit_booked",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "BOOKING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-04",
+        "FD-MOD-09",
+        "FD-DOC-01",
+        "FD-LIF-01",
+        "FD-LIF-02",
+        "FD-SLA-01"
+      ],
+      "useCases": [
+        "UC-37"
+      ]
+    },
+    {
+      "action": "on_lifecycle_event",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_lifecycle_event",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "SERVICING",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-11",
+        "FD-LIF-03",
+        "FD-LIF-06",
+        "FD-LIF-07",
+        "FD-LIF-08",
+        "FD-LIF-09",
+        "FD-LIF-10",
+        "FD-SRV-02",
+        "FD-CAP-04",
+        "FD-DOC-05"
+      ],
+      "useCases": [
+        "UC-46",
+        "UC-47",
+        "UC-48",
+        "UC-49",
+        "UC-50",
+        "UC-51",
+        "UC-56",
+        "UC-63"
+      ]
+    },
+    {
+      "action": "on_grievance_status",
+      "kind": "webhook",
+      "method": "POST",
+      "address": "on_grievance_status",
+      "mode": "WEBHOOK",
+      "caller": "N-02 DEPOSIT_ISSUER",
+      "callee": "N-01 INVESTOR_APP",
+      "actionGroup": "GRIEVANCE",
+      "versionGuard": false,
+      "phase": "P0",
+      "requirements": [
+        "FD-MOD-14",
+        "FD-GRV-03",
+        "FD-GRV-05"
+      ],
+      "useCases": [
+        "UC-71"
+      ]
+    }
+  ],
+  "traceability": {
+    "requirements": [
+      "DP-13",
+      "DP-14",
+      "DP-7",
+      "DP-9",
+      "FD-CAP-01",
+      "FD-CAP-02",
+      "FD-CAP-04",
+      "FD-CON-01",
+      "FD-CON-02",
+      "FD-CON-03",
+      "FD-CON-04",
+      "FD-CON-05",
+      "FD-CON-06",
+      "FD-CON-07",
+      "FD-CON-08",
+      "FD-DOC-01",
+      "FD-DOC-02",
+      "FD-DOC-05",
+      "FD-ERR-01",
+      "FD-ERR-04",
+      "FD-ERR-05",
+      "FD-GOV-04",
+      "FD-GRV-01",
+      "FD-GRV-02",
+      "FD-GRV-03",
+      "FD-GRV-04",
+      "FD-GRV-05",
+      "FD-GRV-06",
+      "FD-IDN-02",
+      "FD-IDN-03",
+      "FD-IDN-06",
+      "FD-JRN-00",
+      "FD-JRN-02",
+      "FD-JRN-03",
+      "FD-JRN-04",
+      "FD-KYC-01",
+      "FD-KYC-02",
+      "FD-KYC-03",
+      "FD-KYC-04",
+      "FD-KYC-05",
+      "FD-KYC-06",
+      "FD-KYC-07",
+      "FD-KYC-08",
+      "FD-KYC-09",
+      "FD-LIF-01",
+      "FD-LIF-02",
+      "FD-LIF-03",
+      "FD-LIF-04",
+      "FD-LIF-05",
+      "FD-LIF-06",
+      "FD-LIF-07",
+      "FD-LIF-08",
+      "FD-LIF-09",
+      "FD-LIF-10",
+      "FD-MOD-01",
+      "FD-MOD-02",
+      "FD-MOD-03",
+      "FD-MOD-04",
+      "FD-MOD-05",
+      "FD-MOD-06",
+      "FD-MOD-07",
+      "FD-MOD-08",
+      "FD-MOD-09",
+      "FD-MOD-10",
+      "FD-MOD-11",
+      "FD-MOD-12",
+      "FD-MOD-13",
+      "FD-MOD-14",
+      "FD-NFR-02",
+      "FD-OBS-01",
+      "FD-PAR-03",
+      "FD-PAR-06",
+      "FD-PAY-01",
+      "FD-PAY-02",
+      "FD-PAY-03",
+      "FD-PAY-04",
+      "FD-PAY-05",
+      "FD-PAY-06",
+      "FD-PAY-07",
+      "FD-PAY-08",
+      "FD-PAY-09",
+      "FD-PER-01",
+      "FD-PER-02",
+      "FD-PRD-04",
+      "FD-PRD-05",
+      "FD-PRD-07",
+      "FD-PRD-08",
+      "FD-PRD-09",
+      "FD-PRD-10",
+      "FD-PRD-11",
+      "FD-PRD-12",
+      "FD-PRD-13",
+      "FD-PRD-14",
+      "FD-REF-01",
+      "FD-REF-02",
+      "FD-REF-03",
+      "FD-REF-04",
+      "FD-SLA-01",
+      "FD-SRV-01",
+      "FD-SRV-02",
+      "FD-STA-01",
+      "FD-STA-02"
+    ],
+    "useCases": [
+      "UC-01",
+      "UC-02",
+      "UC-03",
+      "UC-04",
+      "UC-05",
+      "UC-06",
+      "UC-07",
+      "UC-08",
+      "UC-09",
+      "UC-10",
+      "UC-11",
+      "UC-12",
+      "UC-17",
+      "UC-18",
+      "UC-32",
+      "UC-33",
+      "UC-34",
+      "UC-35",
+      "UC-36",
+      "UC-37",
+      "UC-38",
+      "UC-39",
+      "UC-40",
+      "UC-41",
+      "UC-44",
+      "UC-46",
+      "UC-47",
+      "UC-48",
+      "UC-49",
+      "UC-50",
+      "UC-51",
+      "UC-52",
+      "UC-53",
+      "UC-54",
+      "UC-55",
+      "UC-56",
+      "UC-61",
+      "UC-62",
+      "UC-63",
+      "UC-71",
+      "UC-72",
+      "UC-73",
+      "UC-76"
+    ],
+    "proseOnlyRequirements": [
+      "DP-5",
+      "FD-NFR-09"
+    ],
+    "proseOnlyUseCases": [
+      "UC-64"
+    ]
+  },
+  "rules": [
+    {
+      "rule": "STR-01",
+      "category": "structure",
+      "checks": "`openapi` is 3.1.0 and `info.version` is set."
+    },
+    {
+      "rule": "REF-01",
+      "category": "references",
+      "checks": "Every `$ref` is local and resolves."
+    },
+    {
+      "rule": "ACT-01",
+      "category": "actions",
+      "checks": "Every operation, callback and webhook declares `x-fd-action`."
+    },
+    {
+      "rule": "ACT-02",
+      "category": "actions",
+      "checks": "Action names match `^[a-z][a-z0-9_]*$` (Context.action: lower case, underscores, never a dot)."
+    },
+    {
+      "rule": "ACT-03",
+      "category": "actions",
+      "checks": "Action names are unique across operations, callbacks and webhooks."
+    },
+    {
+      "rule": "ACT-04",
+      "category": "actions",
+      "checks": "Every operation, callback and webhook has a unique `operationId`."
+    },
+    {
+      "rule": "ACT-05",
+      "category": "actions",
+      "checks": "Every entry declares `x-fd-mode`, `x-fd-caller`, `x-fd-callee`; operations and webhooks also `x-fd-action-group` and `x-fd-phase`."
+    },
+    {
+      "rule": "ACT-06",
+      "category": "actions",
+      "checks": "`x-fd-action-group` is one of the declared `x-fd-action-groups`."
+    },
+    {
+      "rule": "MOD-01",
+      "category": "modes",
+      "checks": "Mode fits the kind: operation SYNC or ASYNC_ACK_CALLBACK, callback ASYNC_ACK_CALLBACK, webhook WEBHOOK (TransactionMode)."
+    },
+    {
+      "rule": "MOD-02",
+      "category": "modes",
+      "checks": "ASYNC operation: declares a callback, answers `202` with Ack202 and `200` with Nack. SYNC operation: declares no callback and answers `200`."
+    },
+    {
+      "rule": "MOD-03",
+      "category": "modes",
+      "checks": "Callback and webhook answer `200` with AckOnly."
+    },
+    {
+      "rule": "MOD-04",
+      "category": "modes",
+      "checks": "`x-fd-version-guard` is `application` and appears only on ASYNC operations."
+    },
+    {
+      "rule": "DIR-01",
+      "category": "direction",
+      "checks": "One direction per action: `on_*` is sent by the issuer to the investor app; any other action is sent by the investor app (FromIssuer / FromInvestorApp)."
+    },
+    {
+      "rule": "DIR-02",
+      "category": "direction",
+      "checks": "A request body is composed with FromIssuer for an `on_*` action and FromInvestorApp otherwise."
+    },
+    {
+      "rule": "DIR-03",
+      "category": "direction",
+      "checks": "A callback is addressed to `{$request.body#/context/bap_uri}/<its action>` and runs opposite to its operation."
+    },
+    {
+      "rule": "DIR-04",
+      "category": "direction",
+      "checks": "Callback name: informational map of operation action to callback action where it is not `on_<operation action>`."
+    },
+    {
+      "rule": "PTH-01",
+      "category": "paths",
+      "checks": "Every `{param}` in a path is a declared, required path parameter, and every declared path parameter appears in the path."
+    },
+    {
+      "rule": "PTH-02",
+      "category": "paths",
+      "checks": "A GET carries no request body (a GET read has no body and so no context)."
+    },
+    {
+      "rule": "EX-01",
+      "category": "examples",
+      "checks": "Every example validates against the schema of every body it is attached to, and every schema-level `examples` value validates against its schema."
+    },
+    {
+      "rule": "EX-02",
+      "category": "examples",
+      "checks": "`context.action` is the action of the operation, callback or webhook the example is attached to (a SYNC response retains the request action)."
+    },
+    {
+      "rule": "EX-03",
+      "category": "examples",
+      "checks": "`context.version` is `info.version` without its pre-release label (Context.version)."
+    },
+    {
+      "rule": "EX-04",
+      "category": "examples",
+      "checks": "`fdEnvelope.mode` is the action's `x-fd-mode`."
+    },
+    {
+      "rule": "EX-05",
+      "category": "examples",
+      "checks": "`fdEnvelope.originatorRole` is the sender's role: the caller on a request, the callee on a SYNC response (INDEX answers as NETWORK_ADMIN)."
+    },
+    {
+      "rule": "EX-06",
+      "category": "examples",
+      "checks": "A request to a version-guarded action carries `correlation.applicationVersion` (Correlation.applicationVersion: mandatory)."
+    },
+    {
+      "rule": "EX-07",
+      "category": "examples",
+      "checks": "An issuer-emitted message carrying an application states `application.version`, and `correlation.applicationVersion` equals it."
+    },
+    {
+      "rule": "EX-08",
+      "category": "examples",
+      "checks": "A callback carries `fdEnvelope.inReplyTo`; a webhook does not (FdEnvelope.inReplyTo: absent on unsolicited webhooks)."
+    },
+    {
+      "rule": "EX-09",
+      "category": "examples",
+      "checks": "An acknowledgement carries no `fdEnvelope` (Ack)."
+    },
+    {
+      "rule": "EX-10",
+      "category": "examples",
+      "checks": "Every entry in `components.examples` is used somewhere."
+    },
+    {
+      "rule": "CAT-01",
+      "category": "catalogue",
+      "checks": "Each `x-fd-error-codes` entry: code matches `^FD-[A-Z]+-[0-9]{4}$`, its middle segment is its class, the class is an ErrorClass, the reason a RejectionReason, `retryable` a boolean."
+    },
+    {
+      "rule": "CAT-02",
+      "category": "catalogue",
+      "checks": "Each catalogue entry, written out as an Error, satisfies the Error schema's own conditional rules (class and retryability per reason)."
+    },
+    {
+      "rule": "CAT-03",
+      "category": "catalogue",
+      "checks": "Every FD error code used in an example is in the catalogue, with the same class and reason."
+    },
+    {
+      "rule": "CAT-04",
+      "category": "catalogue",
+      "checks": "Every RejectionReason has a catalogue code, so an implementation knows which `code` to send with it."
+    },
+    {
+      "rule": "CAT-05",
+      "category": "catalogue",
+      "checks": "A reason is not catalogued under two codes in a way that makes the code ambiguous for one class."
+    },
+    {
+      "rule": "ENM-01",
+      "category": "enums",
+      "checks": "`x-fd-active-values` and `x-fd-reserved-values` are disjoint, lie inside the enum and together cover it."
+    },
+    {
+      "rule": "ENM-02",
+      "category": "enums",
+      "checks": "`x-fd-value-scope` keys are active values and its roles are PartyRole values."
+    },
+    {
+      "rule": "GW-01",
+      "category": "gateway",
+      "checks": "The gateway reads the action from the last URL segment (Context.action). Lists operations whose path does not end in their action name."
+    },
+    {
+      "rule": "GW-02",
+      "category": "gateway",
+      "checks": "A GET has no body and so no `context` for the gateway to read (Context). Lists GET operations."
+    },
+    {
+      "rule": "GW-03",
+      "category": "gateway",
+      "checks": "Broadcast `discovery_schemes_query` is SYNC, but a broadcast cannot return one synchronous answer (the gateway acknowledges a broadcast itself, Ack)."
+    },
+    {
+      "rule": "GW-04",
+      "category": "gateway",
+      "checks": "Operations served by a different server (the INDEX) than the participant's `subscriber_url`."
+    }
+  ]
+}
