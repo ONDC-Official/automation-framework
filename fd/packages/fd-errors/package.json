@@ -1,0 +1,11 @@
+{
+  "name": "@ondc-fd/fd-errors",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The FD error catalogue: the spec's codes plus the workbench's provisional codes, with lookup by code and by reason.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./errors.json": "./generated/errors.json"
+  }
+}

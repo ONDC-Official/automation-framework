@@ -1,0 +1,3989 @@
+{
+  "counts": {
+    "action": 60,
+    "error": 47,
+    "principle": 14,
+    "requirement": 178,
+    "scenario": 60,
+    "useCase": 81
+  },
+  "format": "fd-traceability/1",
+  "items": [
+    {
+      "citedBy": [],
+      "id": "action:discovery_schemes_query",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /discovery/schemes/query (operation, SYNC, INVESTOR_APP → INDEX)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:discovery_scheme_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /discovery/schemes/{schemeId} (operation, SYNC, INVESTOR_APP → INDEX)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:discovery_ratecard_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /discovery/rate-cards/{rateCardId} (operation, SYNC, INVESTOR_APP → INDEX)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:discovery_capability_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /discovery/capability-profiles/{subscriberId} (operation, SYNC, INVESTOR_APP → INDEX)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:quote_request",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /quotes (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:quote_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /quotes/{quoteId} (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:consent_grant",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /consents (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:consent_withdraw",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /consents/{consentId}/withdraw (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_consent_withdraw",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_consent_withdraw (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:application_create",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_application_create",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_application_create (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:application_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /applications/{applicationId} (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:application_resume",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/resume (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:eligibility_check",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/eligibility-check (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_eligibility_check",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_eligibility_check (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:party_submit",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/parties (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_party_submit",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_party_submit (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:kyc_initiate",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/kyc/initiate (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_kyc_initiate",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_kyc_initiate (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:kyc_assertion_submit",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/kyc/assertions (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_kyc_assertion_submit",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_kyc_assertion_submit (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:account_link",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/funding-account (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_account_link",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_account_link (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:nominee_register",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/nominees (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_nominee_register",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_nominee_register (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:application_confirm",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/confirm (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_application_confirm",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_application_confirm (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:application_cancel",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/cancel (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_application_cancel",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_application_cancel (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:kyc_status_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /issuers/{issuerSubscriberId}/kyc-status (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:payment_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /applications/{applicationId}/payment-instruction (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:payment_instruct",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/payment-instruction (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_payment_instruct",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_payment_instruct (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:payment_report",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /applications/{applicationId}/payment-instruction/report (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_payment_report",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_payment_report (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:portfolio_query",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /deposits/query (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:deposit_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /deposits/{depositId} (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:deposit_accrual_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /deposits/{depositId}/accrued-interest (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:deposit_events_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /deposits/{depositId}/events (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:servicing_request_create",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /deposits/{depositId}/servicing-requests (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_servicing_request",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_servicing_request (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:servicing_request_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /servicing-requests/{servicingRequestId} (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:servicing_request_preview",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /deposits/{depositId}/servicing-requests/preview (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:document_list",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /deposits/{depositId}/documents (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:document_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /documents/{documentId} (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:grievance_raise",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /grievances (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_grievance_raise",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_grievance_raise (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:grievance_read",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "GET /grievances/{grievanceId} (operation, SYNC, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:grievance_update",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /grievances/{grievanceId}/update (operation, ASYNC_ACK_CALLBACK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_grievance_update",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_grievance_update (callback, ASYNC_ACK_CALLBACK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_kyc_status",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_kyc_status (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_action_required",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_action_required (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_application_state_change",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_application_state_change (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_sla_escalation",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_sla_escalation (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:sla_escalation",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /sla_escalation (webhook, WEBHOOK, INVESTOR_APP → DEPOSIT_ISSUER)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_payment_status",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_payment_status (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_refund_status",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_refund_status (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_deposit_booked",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_deposit_booked (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_lifecycle_event",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_lifecycle_event (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "action:on_grievance_status",
+      "kind": "action",
+      "phase": "P0",
+      "source": "spec",
+      "title": "POST /on_grievance_status (webhook, WEBHOOK, DEPOSIT_ISSUER → INVESTOR_APP)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-CONSENT-9001",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "CONSENT CONSENT_ABSENT_OR_EXPIRED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-ELIGIBILITY-9001",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "ELIGIBILITY ENTITY_CLASS_NOT_SUPPORTED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-ELIGIBILITY-9002",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "ELIGIBILITY AGE_INELIGIBLE"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-ELIGIBILITY-9003",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "ELIGIBILITY CUSTOMER_CATEGORY_NOT_ELIGIBLE"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-ELIGIBILITY-9004",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "ELIGIBILITY DECLARATION_INELIGIBLE"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-ELIGIBILITY-9005",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "ELIGIBILITY RELATIONSHIP_FROZEN"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-ELIGIBILITY-9006",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "ELIGIBILITY RELATIONSHIP_DORMANT"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-ELIGIBILITY-9007",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "ELIGIBILITY CHANNEL_NOT_PERMITTED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-IDENTITY-0011",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "IDENTITY DATA_MISMATCH_WITHIN_APPLICATION"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-IDENTITY-9001",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "IDENTITY KYC_FAILED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-IDENTITY-9002",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "IDENTITY KYC_REJECTED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-IDENTITY-9003",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "IDENTITY AML_DECLINE"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-IDENTITY-9004",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "IDENTITY VKYC_SLA_BREACH"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-IDENTITY-9005",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "IDENTITY DOCUMENT_UNREADABLE"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-IDENTITY-9006",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "IDENTITY DOCUMENT_PASSWORD_REQUIRED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-IDENTITY-9007",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "IDENTITY DOCUMENT_PASSWORD_INCORRECT"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PARTICIPANT-0003",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PARTICIPANT SERVICING_ACTION_NOT_DECLARED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PAYMENT-9001",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PAYMENT ACCOUNT_VERIFICATION_FAILED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PAYMENT-9002",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PAYMENT PAYMENT_FAILED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PRODUCT-0007",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PRODUCT QUOTE_EXPIRED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PRODUCT-0011",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PRODUCT QUOTE_DIGEST_MISMATCH"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PRODUCT-9001",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PRODUCT AMOUNT_OUT_OF_BOUNDS"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PRODUCT-9002",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PRODUCT TENURE_NOT_AVAILABLE"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PRODUCT-9003",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PRODUCT SCHEME_WITHDRAWN"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PRODUCT-9004",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PRODUCT INVESTOR_ABANDONED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0011",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL STALE_APPLICATION_STATE"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0012",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL DATA_MISMATCH_WITHIN_APPLICATION"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0013",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL NOMINEE_LIMIT_EXCEEDED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0014",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL NOMINEE_ALLOCATION_INVALID"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0015",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL NOMINEE_INVALID"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0016",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL NOMINATION_MODE_NOT_SUPPORTED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0017",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL APPOINTEE_REQUIRED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0018",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL APPOINTEE_INVALID"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-0019",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "PROTOCOL NOMINATION_AUTHENTICATION_INSUFFICIENT"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9001",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL DUPLICATE_APPLICATION"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9002",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL FIELD_CONSTRAINT_VIOLATED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0001",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING PREVIEW_EXPIRED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0002",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING PREVIEW_MISMATCH"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0003",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING PARTIAL_WITHDRAWAL_NOT_PERMITTED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0004",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING REQUEST_IN_PROGRESS"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0005",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING WITHIN_LOCK_IN"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0006",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING WITHDRAWAL_LIMIT_REACHED"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0007",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING WITHDRAWAL_BELOW_MINIMUM"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0008",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING WITHDRAWAL_ABOVE_MAXIMUM"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0009",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING WITHDRAWAL_NOT_IN_MULTIPLES"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0010",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING REMAINDER_BELOW_MINIMUM"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-SERVICING-0011",
+      "kind": "error",
+      "phase": null,
+      "source": "spec",
+      "title": "SERVICING SERVICING_NOT_PERMITTED_IN_STATE"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-ADM-01",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "N-04 API surface (UC-77)."
+    },
+    {
+      "citedBy": [
+        "discovery_scheme_read",
+        "discovery_capability_read"
+      ],
+      "id": "requirement:FD-CAP-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every behavioural variation between issuers is declared, not discovered:"
+    },
+    {
+      "citedBy": [
+        "discovery_capability_read",
+        "eligibility_check",
+        "kyc_status_read",
+        "servicing_request_create"
+      ],
+      "id": "requirement:FD-CAP-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "An issuer receiving an action outside its declaration returns a `PARTICIPANT` class error, and the network records a conformance defect against the caller."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-CAP-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Declarations are versioned and dated; changes take effect at a declared time, never retroactively."
+    },
+    {
+      "citedBy": [
+        "discovery_scheme_read",
+        "servicing_request_create",
+        "servicing_request_read",
+        "servicing_request_preview",
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-CAP-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Machine-verified capability declarations at certification: an issuer declaring `partialWithdrawal.allowed = true` must have passed the corresponding conformance scenario, and the schema already requires that declaration to agree with `PARTIAL_WITHDRAWAL` in `servicingActionsSupported`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-CLM-01",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "A claim journey: claimant identification → relationship evidence → nominee-versus-legal-heir determination → issuer verification → settlement → terminal state `CLAIM_SETTLED`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-CLM-02",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Initiated as a `CLAIM_INITIATE` servicing request, reserved in Phase 0."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-CLM-03",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "A `CLAIM_SETTLEMENT_STATEMENT` document is issued, using the type reserved in Phase 0."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-CLM-04",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Nominee notification: a registered nominee is informed of the nomination and of the claim path."
+    },
+    {
+      "citedBy": [
+        "consent_grant"
+      ],
+      "id": "requirement:FD-CON-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`Consent` is a first-class object:"
+    },
+    {
+      "citedBy": [
+        "consent_grant"
+      ],
+      "id": "requirement:FD-CON-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Purposes are a closed enum: `ELIGIBILITY_CHECK`, `KYC`, `ACCOUNT_VERIFICATION`, `DEPOSIT_BOOKING`, `SERVICING`, `TAX_REPORTING`."
+    },
+    {
+      "citedBy": [
+        "consent_grant",
+        "eligibility_check",
+        "kyc_status_read"
+      ],
+      "id": "requirement:FD-CON-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The ETB check is gated."
+    },
+    {
+      "citedBy": [
+        "consent_grant"
+      ],
+      "id": "requirement:FD-CON-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Purpose limitation and minimisation: a participant may request only what its declared purpose requires."
+    },
+    {
+      "citedBy": [
+        "consent_withdraw"
+      ],
+      "id": "requirement:FD-CON-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Retention is declared per data category."
+    },
+    {
+      "citedBy": [
+        "consent_grant"
+      ],
+      "id": "requirement:FD-CON-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Data-fiduciary responsibility is allocated explicitly between N-01 and N-02, per data category, and published."
+    },
+    {
+      "citedBy": [
+        "consent_withdraw"
+      ],
+      "id": "requirement:FD-CON-07",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Consent withdrawal is supported with defined consequences per purpose — including the cases where withdrawal cannot unwind a completed regulated action, stated at capture time rather than discovered later."
+    },
+    {
+      "citedBy": [
+        "consent_grant"
+      ],
+      "id": "requirement:FD-CON-08",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every consent carries verifiable evidence: timestamp, mode, capturing participant, and the exact text version presented."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-CON-09",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Consent-manager and account-aggregator mediated consent, enabling data flows the investor controls from outside the buyer app."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-CON-10",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Selective disclosure via verifiable credentials (UC-16) — an issuer receives an attested claim (\"this investor is 60+\", \"KYC is valid\") rather than the underlying documents."
+    },
+    {
+      "citedBy": [
+        "document_list",
+        "document_read",
+        "on_deposit_booked"
+      ],
+      "id": "requirement:FD-DOC-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The FD receipt is issued as a `Document` — retrievable, verifiable, downloadable — in addition to the structured deposit fields."
+    },
+    {
+      "citedBy": [
+        "document_list"
+      ],
+      "id": "requirement:FD-DOC-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Types active in Phase 0: `FD_RECEIPT`, `INTEREST_CERTIFICATE`, `TDS_CERTIFICATE`, `CLOSURE_STATEMENT`, `TAX_DECLARATION`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-DOC-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`TaxProfile` is a typed object — applicable TDS rate, threshold, FYTD deduction, active declaration — not a free-text string."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-DOC-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Form 121 is modelled as an investor → issuer declaration (its actual direction), with submission timing relative to the first interest credit, validity period, per-financial-year scope, acceptance or coded rejection, and the effect on TDS."
+    },
+    {
+      "citedBy": [
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-DOC-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "A `TDS_DEDUCTED` lifecycle event is emitted on each deduction, so the investor learns of it when it happens rather than at year end."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-DOC-06",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Cross-deposit TDS threshold visibility at one issuer (UC-64) — the aggregation that determines whether TDS applies at all."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-DOC-07",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Excess-TDS refund handling (UC-65)."
+    },
+    {
+      "citedBy": [
+        "on_application_state_change"
+      ],
+      "id": "requirement:FD-ERR-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every error is typed: `{code, class, message, obligedParty, retryable, retryAfter, reference}`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-ERR-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Errors are classified by responsible party, not by HTTP semantics:"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-ERR-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every code declares `retryable` and, where retryable, `retryAfter`."
+    },
+    {
+      "citedBy": [
+        "on_application_state_change"
+      ],
+      "id": "requirement:FD-ERR-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Rejection reasons are a governed, extensible enum."
+    },
+    {
+      "citedBy": [
+        "on_action_required"
+      ],
+      "id": "requirement:FD-ERR-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`ActionRequired` — `{actionType, description, obligedParty, deadline, reference}`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-ERR-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The error catalogue is generated from the specification and published; never a separate hand-maintained page that can drift."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-GOV-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Onboarding is defined end to end: application, eligibility verification, registry registration, credential issue, conformance certification, go-live."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-GOV-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Registry operations are API-first from day one, even if operated through a portal initially."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-GOV-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Participation is licence-gated for N-02 and criteria-gated for N-01 — but within a tier, admission is non-discretionary."
+    },
+    {
+      "citedBy": [
+        "portfolio_query"
+      ],
+      "id": "requirement:FD-GOV-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Exit and continuity."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-GOV-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Conformance failures have consequences: a defined remediation path and a suspension mechanism."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-GOV-06",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Verifiable-credential-based participant and product claims, so a counterparty can verify standing without a registry round trip."
+    },
+    {
+      "citedBy": [
+        "grievance_raise"
+      ],
+      "id": "requirement:FD-GRV-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every grievance references its subject — `applicationId`, `depositId` or `servicingRequestId` — and the journey stage at which it arose."
+    },
+    {
+      "citedBy": [
+        "grievance_raise"
+      ],
+      "id": "requirement:FD-GRV-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Categories with a defined default owner each: discovery / mis-selling, quote deviation, booking failure, payment or refund, KYC, servicing, payout, tax and documents, data protection."
+    },
+    {
+      "citedBy": [
+        "grievance_raise",
+        "grievance_update",
+        "on_grievance_status"
+      ],
+      "id": "requirement:FD-GRV-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Severity tiers with distinct SLAs."
+    },
+    {
+      "citedBy": [
+        "grievance_raise"
+      ],
+      "id": "requirement:FD-GRV-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Routing to ONDC IGM, with N-01 and N-02 each naming a nodal officer in the registry."
+    },
+    {
+      "citedBy": [
+        "grievance_raise",
+        "grievance_read",
+        "on_grievance_status"
+      ],
+      "id": "requirement:FD-GRV-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "A grievance carries the full state history of its subject, so the resolving party is not reconstructing the journey from screenshots."
+    },
+    {
+      "citedBy": [
+        "grievance_update"
+      ],
+      "id": "requirement:FD-GRV-06",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "ODR escalation (UC-72)."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-GRV-07",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Network-level grievance analytics by participant, category and stage, feeding certification standing."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-IDN-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every FD message is carried in two layers, governed and versioned separately."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-IDN-01a",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Naming follows ONDC where an ONDC concept exists."
+    },
+    {
+      "citedBy": [
+        "application_confirm"
+      ],
+      "id": "requirement:FD-IDN-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`message_id` is the idempotency key."
+    },
+    {
+      "citedBy": [
+        "application_create"
+      ],
+      "id": "requirement:FD-IDN-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The identifier chain, each issued once and never reused:"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-IDN-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Signing is the ONDC scheme, unchanged."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-IDN-04a",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "An asynchronous callback echoes the `message_id` of the request it answers, in the FD envelope's `inReplyTo`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-IDN-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Typed value objects throughout — Money `{amount, currency, minorUnits}`; Tenure `{duration, unit}`; Rate `{value, basis, compounding}`; Timestamp ISO 8601 with timezone."
+    },
+    {
+      "citedBy": [
+        "eligibility_check",
+        "party_submit",
+        "kyc_initiate",
+        "kyc_assertion_submit",
+        "account_link",
+        "nominee_register",
+        "application_confirm",
+        "application_cancel",
+        "payment_instruct",
+        "payment_report"
+      ],
+      "id": "requirement:FD-IDN-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Cross-call consistency within one `applicationId` is a protocol obligation with its own error code."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-IDN-07",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`ttl` is carried and honoured."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-IDN-08",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Transport security follows ONDC, and adds nothing bilateral."
+    },
+    {
+      "citedBy": [
+        "nominee_register"
+      ],
+      "id": "requirement:FD-JRN-00",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Journey sequence for A-01 / A-02:"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-JRN-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every step has a defined failure path with a coded error, an obliged party and an SLA."
+    },
+    {
+      "citedBy": [
+        "application_read",
+        "application_resume"
+      ],
+      "id": "requirement:FD-JRN-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The investor may abandon at any step; the application moves to a stalled state with a resume path, never to silent loss (UC-38)."
+    },
+    {
+      "citedBy": [
+        "eligibility_check",
+        "kyc_status_read"
+      ],
+      "id": "requirement:FD-JRN-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "ETB abbreviated flow."
+    },
+    {
+      "citedBy": [
+        "application_cancel"
+      ],
+      "id": "requirement:FD-JRN-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Cancellation window (UC-39)."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-JRN-11",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Each `HOLDER` party completes KYC independently, through a channel that does not assume they are a user of the initiating investor app."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-JRN-12",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Authorisation requirements derive from `holdingPattern`:"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-JRN-13",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "An application awaiting a second party's action is in a stalled state with that party named as obliged and its own SLA — not a `FAILED` state, and not indefinite limbo."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-JRN-14",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Corporate authorisation supports quorum and sequence using the `sequence` field reserved in Phase 0, with transaction limits carried from the board resolution."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-JRN-15",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "NRI journeys enforce account-type matching: an NRE deposit must be funded from and paid to a matching NRE account; a resident savings account cannot fund an NRI deposit."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-JRN-16",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Conversion on majority (UC-28): when A-05 attains 18, the deposit must be re-KYC'd and re-registered in the now-major investor's own name before self-operation."
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "kyc_assertion_submit",
+        "kyc_status_read"
+      ],
+      "id": "requirement:FD-KYC-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`KycAssertion` — `{assertionId, partyId, method, performedBy, performedAt, referenceNumber, status, validUntil, acceptedByIssuer, evidenceRefs[]}`."
+    },
+    {
+      "citedBy": [
+        "kyc_initiate"
+      ],
+      "id": "requirement:FD-KYC-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "KYC method is an enum declared per issuer."
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "kyc_assertion_submit"
+      ],
+      "id": "requirement:FD-KYC-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "N-02 remains solely responsible for KYC and AML compliance and for accepting or rejecting any assertion, whoever produced it."
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "kyc_assertion_submit"
+      ],
+      "id": "requirement:FD-KYC-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`CKYC_LOOKUP` has a defined contract: what a hit returns, which subsequent steps it removes, and what the investor is shown."
+    },
+    {
+      "citedBy": [
+        "eligibility_check",
+        "kyc_status_read"
+      ],
+      "id": "requirement:FD-KYC-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The ETB/NTB check returns `ETB_CHECK_PENDING | ETB_CONFIRMED | NTB_CONFIRMED`, subject to FD-CON-03."
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "kyc_status_read",
+        "on_kyc_status"
+      ],
+      "id": "requirement:FD-KYC-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Dual-callback contract."
+    },
+    {
+      "citedBy": [
+        "party_submit",
+        "kyc_assertion_submit",
+        "on_kyc_status"
+      ],
+      "id": "requirement:FD-KYC-07",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Submission and processing are separate steps."
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "on_kyc_status"
+      ],
+      "id": "requirement:FD-KYC-08",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "VKYC sequencing is declared per scheme with a published SLA window."
+    },
+    {
+      "citedBy": [
+        "party_submit"
+      ],
+      "id": "requirement:FD-KYC-09",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "FATCA-CRS is a typed declaration object with a version reference, not an ambiguous document attribute."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-KYC-10",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`FORM_60` is a first-class identifier type."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-KYC-11",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "`NETWORK_KYC_PROVIDER` and `AA_MEDIATED` KYC methods activated."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-KYC-12",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Portable KYC assertion — a verified assertion produced once and presented to a second issuer (UC-14)."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-KYC-13",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Periodic KYC updation over a multi-year deposit (UC-15), as a re-KYC-due lifecycle event plus a `RE_KYC` servicing request."
+    },
+    {
+      "citedBy": [
+        "deposit_read",
+        "on_deposit_booked"
+      ],
+      "id": "requirement:FD-LIF-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`bookingDate` and `valueDate` are distinct fields with distinct meanings."
+    },
+    {
+      "citedBy": [
+        "deposit_read",
+        "on_deposit_booked"
+      ],
+      "id": "requirement:FD-LIF-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`BOOKED → ACTIVE` has a normative rule: a deposit becomes `ACTIVE` on its `valueDate` with all verification complete."
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-LIF-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "For non-cumulative deposits N-02 emits `INTEREST_PAID` per payout with gross, TDS and net."
+    },
+    {
+      "citedBy": [
+        "deposit_accrual_read"
+      ],
+      "id": "requirement:FD-LIF-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Accrued interest is readable on demand for any `ACTIVE` deposit."
+    },
+    {
+      "citedBy": [
+        "deposit_accrual_read"
+      ],
+      "id": "requirement:FD-LIF-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The interest computation is normatively specified, once, in the protocol's `Compounding` schema: periods anchored on `valueDate`, interest per period on the opening balance by the day-count convention, rounded once per period, compounding only for cumulative deposits, and `effectiveYield` = (1 + r/n"
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-LIF-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`INTEREST_PAYOUT_FAILED` is a defined event with an owner and a resolution path."
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-LIF-07",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`MATURITY_DUE` is emitted at a configurable lead time, so the investor can change the maturity instruction while it still matters (UC-48)."
+    },
+    {
+      "citedBy": [
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-LIF-08",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Auto-renewal is a specified operation, not a label (UC-50)."
+    },
+    {
+      "citedBy": [
+        "servicing_request_preview",
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-LIF-09",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Closure — on maturity or premature withdrawal — returns a uniform closure statement: type, closure date, penalty applied, final interest paid, TDS deducted, net amount credited, destination account masked (UC-51)."
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "servicing_request_read",
+        "servicing_request_preview",
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-LIF-10",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`PARTIALLY_WITHDRAWN` is a lifecycle event, not a state: the deposit stays `ACTIVE` with a reduced outstanding principal, its `originalPrincipal` and a `partialWithdrawals[]` record."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-LIF-11",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "`LIEN_MARKED` / `LIEN_RELEASED`, with the `lien` block reserved in Phase 0 (UC-58)."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-LIF-12",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Loan or overdraft against the deposit (UC-57) — the most common alternative to breaking a deposit, and the reason lien marking exists."
+    },
+    {
+      "citedBy": [
+        "party_submit"
+      ],
+      "id": "requirement:FD-MOD-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": ""
+    },
+    {
+      "citedBy": [
+        "party_submit"
+      ],
+      "id": "requirement:FD-MOD-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "An application carries `parties[]`."
+    },
+    {
+      "citedBy": [
+        "nominee_register"
+      ],
+      "id": "requirement:FD-MOD-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Nominee-or-declaration is mandatory: a `Nomination` of one to four nominees — simultaneous or successive, individuals with a date of birth, minors allowed with an optional appointee — carrying the evidence of its capture and authentication, or an explicit `noNomineeDeclaration` with a timestamp and "
+    },
+    {
+      "citedBy": [
+        "nominee_register",
+        "on_deposit_booked"
+      ],
+      "id": "requirement:FD-MOD-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The issuer must explicitly acknowledge nominee registration in the booking confirmation, and the registration must be independently retrievable thereafter."
+    },
+    {
+      "citedBy": [
+        "discovery_scheme_read",
+        "servicing_request_preview"
+      ],
+      "id": "requirement:FD-MOD-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The issuer-owned blueprint."
+    },
+    {
+      "citedBy": [
+        "discovery_scheme_read"
+      ],
+      "id": "requirement:FD-MOD-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`Scheme.capabilities` declares at minimum: `entityClassesAccepted[]` (of holders), `kycMethodsAccepted[]`, `paymentModesAccepted[]`, `servicingActionsSupported[]`, `vkycSequencing ∈ BEFORE_FUNDING | AFTER_FUNDING | EITHER`, `etbCheckSupported`, `nomination` — `{maxNominees, modesSupported[], appoint"
+    },
+    {
+      "citedBy": [
+        "application_create",
+        "application_resume"
+      ],
+      "id": "requirement:FD-MOD-07",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Created by N-01 at product selection; the spine of the booking journey."
+    },
+    {
+      "citedBy": [
+        "application_create",
+        "application_read",
+        "application_resume"
+      ],
+      "id": "requirement:FD-MOD-08",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "An application is resumable and self-describing."
+    },
+    {
+      "citedBy": [
+        "deposit_read",
+        "on_deposit_booked"
+      ],
+      "id": "requirement:FD-MOD-09",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": ""
+    },
+    {
+      "citedBy": [
+        "portfolio_query",
+        "deposit_read"
+      ],
+      "id": "requirement:FD-MOD-10",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "A `Deposit` is addressable and readable by any investor app the investor authorises, not only the app that booked it."
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-MOD-11",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`LifecycleEvent` — `{eventId, depositId, eventType, eventDate, valueDate, amounts, documents[], state}`."
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "servicing_request_read"
+      ],
+      "id": "requirement:FD-MOD-12",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`ServicingRequest` — `{servicingRequestId, depositId, requestType, requestedBy, payload, state, obligedParty, slaDeadline, documents[]}`."
+    },
+    {
+      "citedBy": [
+        "document_list",
+        "document_read"
+      ],
+      "id": "requirement:FD-MOD-13",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`Document` — `{documentId, type, format, source, isDataInline, data | url, issuedAt, validUntil, hash}`."
+    },
+    {
+      "citedBy": [
+        "grievance_raise",
+        "grievance_read",
+        "grievance_update",
+        "on_grievance_status"
+      ],
+      "id": "requirement:FD-MOD-14",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`Grievance` — `{grievanceId, subjectRef, journeyStage, category, severity, raisedBy, raisedAgainst, state, slaDeadline, resolution}`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NET-01",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Consolidated cross-issuer portfolio (UC-45) — all of an investor's deposits across all participating issuers, in one view."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NET-02",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Aggregate deposit-insurance exposure per depositor per bank (UC-74)."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-01",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Availability: 99.5% monthly for issuer booking and quote endpoints; 99.9% for the discovery index"
+    },
+    {
+      "citedBy": [
+        "discovery_schemes_query"
+      ],
+      "id": "requirement:FD-NFR-02",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Latency: quote P95 ≤ 3s; index query P95 ≤ 1s; status read P95 ≤ 2s"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-03",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Security: the ONDC signing scheme per FD-IDN-04 — BLAKE-512 digest, Ed25519 `Authorization`, Registry-published keys with `unique_key_id` rotation, `X-Gateway-Authorization` for relayed hops."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-04",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Data encrypted in transit and at rest; identity data masked in all logs; full account numbers never logged"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-05",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Every state-changing action auditable and reconstructable from telemetry for the full retention period"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-06",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Rate-card publication supports at least weekly revision per issuer without degrading the index"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-07",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Versioned with an LTS line, dated changelog and explicit end-of-support."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-08",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Backward compatibility: an additive payload change must not break an existing implementation."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-09",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "All investor-facing strings the protocol carries are localisable; the specification states which fields are display text and which are codes"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-NFR-10",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Accessibility obligations for N-01 stated as a participation criterion"
+    },
+    {
+      "citedBy": [
+        "on_sla_escalation",
+        "sla_escalation"
+      ],
+      "id": "requirement:FD-OBS-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every participant emits a structured event for every protocol action: action, participants, correlation ids, outcome, latency."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-OBS-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "N-02 emits business metrics: deposits booked, value, average tenure, rejection reasons by code."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-OBS-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Telemetry emission is a certification obligation."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-OBS-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Certification is evidence-based: a participant submits request/response payload pairs for a prescribed scenario list, reviewed and recorded publicly."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-OBS-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The Phase 0 certification scenario list covers at minimum: discovery and comparison; quote issue and expiry; ETB and NTB booking; KYC failure and resubmission; VKYC before and after funding; payment failure; refund on VKYC SLA breach; reconciliation of a realised payment with no deposit; each Phase "
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-OBS-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "A conformance test environment exists before any participant is asked to build."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-OBS-07",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Specification hygiene, binding."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-OBS-08",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Automated conformance suite replacing manual log review."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PAR-01",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "The network defines a participant role enum, complete in Phase 0 even where roles are inactive."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PAR-02",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Identity is the ONDC `subscriber_id`."
+    },
+    {
+      "citedBy": [
+        "discovery_capability_read"
+      ],
+      "id": "requirement:FD-PAR-03",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "A participant's registry profile declares the action groups it supports — `DISCOVERY`, `BOOKING`, `SERVICING`, `DOCUMENTS`, `GRIEVANCE`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PAR-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "N-02 eligibility is licence-gated: RBI-regulated deposit-accepting entities only."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PAR-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "N-01 eligibility criteria are defined and published: grievance-handling capability, a named nodal officer, a data-protection attestation, conformance certification, and a declaration of the regulatory basis on which the app distributes deposits and earns distribution income."
+    },
+    {
+      "citedBy": [
+        "discovery_capability_read"
+      ],
+      "id": "requirement:FD-PAR-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every participant publishes a versioned capability profile in the registry (§10)."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PAR-07",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Registry expressibility is a live constraint, not an assumption."
+    },
+    {
+      "citedBy": [
+        "payment_instruct"
+      ],
+      "id": "requirement:FD-PAY-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "All investor funds move directly to the issuer's designated account."
+    },
+    {
+      "citedBy": [
+        "account_link"
+      ],
+      "id": "requirement:FD-PAY-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The funding/payout account is verified before funding by a declared method: penny-drop, penny-less verification, or an issuer-internal check for ETB investors."
+    },
+    {
+      "citedBy": [
+        "account_link"
+      ],
+      "id": "requirement:FD-PAY-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Account number, IFSC and VPA are typed alternatives in one `Account` object with an explicit sufficiency rule, not three independently conditional attributes."
+    },
+    {
+      "citedBy": [
+        "account_link",
+        "deposit_read"
+      ],
+      "id": "requirement:FD-PAY-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "After booking the account is returned masked in every response; the full value is never re-exposed."
+    },
+    {
+      "citedBy": [
+        "payment_instruct",
+        "payment_report",
+        "on_payment_status"
+      ],
+      "id": "requirement:FD-PAY-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`PaymentInstruction` — `{paymentInstructionId, applicationId, mode, amount, initiatedAt, providerReference, state, realisedAt, failureCode}`."
+    },
+    {
+      "citedBy": [
+        "payment_instruct"
+      ],
+      "id": "requirement:FD-PAY-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Modes: `UPI`, `IMPS`, `NET_BANKING` — consistent everywhere in the specification."
+    },
+    {
+      "citedBy": [
+        "payment_instruct"
+      ],
+      "id": "requirement:FD-PAY-07",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`amount` must equal the quoted principal exactly."
+    },
+    {
+      "citedBy": [
+        "payment_read",
+        "payment_instruct",
+        "payment_report",
+        "on_payment_status"
+      ],
+      "id": "requirement:FD-PAY-08",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "State: `INITIATED → PENDING → REALISED | FAILED | REVERSED`."
+    },
+    {
+      "citedBy": [
+        "payment_instruct",
+        "on_payment_status"
+      ],
+      "id": "requirement:FD-PAY-09",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "N-02 declares, per payment mode, its realisation cut-off and the resulting value-date rule."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PAY-10",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Consent-mediated bank account verification as an alternative to penny-drop (UC-81)."
+    },
+    {
+      "citedBy": [
+        "party_submit"
+      ],
+      "id": "requirement:FD-PER-01",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "The protocol models all persons and legal entities through a single Party object (§8.2), not through per-entity-type field sets."
+    },
+    {
+      "citedBy": [
+        "party_submit"
+      ],
+      "id": "requirement:FD-PER-02",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "Every Party carries a `verificationBasis` recording how each material attribute was established."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PER-03",
+      "kind": "requirement",
+      "phase": null,
+      "source": "prd",
+      "title": "The protocol distinguishes three things BRD v1.0 conflated:"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PHS-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "No Phase 1 or Phase 2 persona or use case may require a breaking change to the Phase 0 envelope, identifier model, state machines, error taxonomy or object shapes."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PHS-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "At the Phase 0 specification freeze, this rule is tested item by item: each of the 10 Phase 1 and 2 Phase 2 actor personas, the 3 Phase 1 network personas, and the 31 Phase 1 and 6 Phase 2 use cases in §5 is walked against the Phase 0 schema to confirm it is additive."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PHS-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "The gate is re-run before each Phase 1 wave (§38), not only at the Phase 0 freeze."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PRD-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "A published, signed, versioned price matrix:"
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PRD-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`interestRate` is always absolute."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PRD-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`effectiveYield` is mandatory on every bucket, computed by a normatively specified formula."
+    },
+    {
+      "citedBy": [
+        "discovery_ratecard_read"
+      ],
+      "id": "requirement:FD-PRD-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Explicit validity window."
+    },
+    {
+      "citedBy": [
+        "discovery_schemes_query"
+      ],
+      "id": "requirement:FD-PRD-05",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Publish-and-index, not broadcast-and-answer."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PRD-06",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Incremental publication with change-since queries."
+    },
+    {
+      "citedBy": [
+        "discovery_schemes_query"
+      ],
+      "id": "requirement:FD-PRD-07",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Indexed rates are explicitly indicative and must be labelled as such."
+    },
+    {
+      "citedBy": [
+        "discovery_schemes_query"
+      ],
+      "id": "requirement:FD-PRD-08",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Discovery requires no investor data whatsoever."
+    },
+    {
+      "citedBy": [
+        "quote_request"
+      ],
+      "id": "requirement:FD-PRD-09",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Before an application may proceed, N-01 requests a `Quote`:"
+    },
+    {
+      "citedBy": [
+        "quote_request",
+        "application_confirm"
+      ],
+      "id": "requirement:FD-PRD-10",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Quote binding."
+    },
+    {
+      "citedBy": [
+        "quote_request",
+        "application_confirm"
+      ],
+      "id": "requirement:FD-PRD-11",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`bindingConditions[]` is a closed list, not an escape hatch."
+    },
+    {
+      "citedBy": [
+        "quote_request",
+        "quote_read",
+        "application_create",
+        "application_confirm"
+      ],
+      "id": "requirement:FD-PRD-12",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`quoteId` is carried on every subsequent action and recorded on the booked deposit."
+    },
+    {
+      "citedBy": [
+        "quote_request",
+        "application_resume"
+      ],
+      "id": "requirement:FD-PRD-13",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "On expiry the application enters `QUOTE_EXPIRED` and may be re-quoted, retaining `applicationId`, parties, consents and KYC assertions."
+    },
+    {
+      "citedBy": [
+        "quote_request"
+      ],
+      "id": "requirement:FD-PRD-14",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`projectedMaturityAmount` is computed by a normatively specified formula with a stated rounding rule and day-count convention."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PRD-15",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "`TAX_SAVER` — lock-in enforced via the `lockInPeriod` field reserved in Phase 0; premature withdrawal blocked by product class rather than by flag; 80C certificate issued as `TAX_SAVER_CERTIFICATE`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PRD-16",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "`NON_CALLABLE` — premature withdrawal unavailable by product class."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PRD-17",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "`BULK` — a negotiated-rate path outside the published rate card, with the negotiated quote still bound by FD-PRD-10."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-PRD-18",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "`NRI` customer category activated in the rate card."
+    },
+    {
+      "citedBy": [
+        "on_refund_status"
+      ],
+      "id": "requirement:FD-REF-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`Refund` is a first-class object with its own state machine, SLA and reason code."
+    },
+    {
+      "citedBy": [
+        "application_cancel",
+        "on_refund_status"
+      ],
+      "id": "requirement:FD-REF-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Triggers, all defined in Phase 0:"
+    },
+    {
+      "citedBy": [
+        "on_refund_status"
+      ],
+      "id": "requirement:FD-REF-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "A refund returns to the source account, with its state visible to N-01 throughout."
+    },
+    {
+      "citedBy": [
+        "payment_read",
+        "payment_report",
+        "on_payment_status",
+        "on_refund_status"
+      ],
+      "id": "requirement:FD-REF-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Reconciliation (UC-41)."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-REG-01",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "N-08 read-only aggregate surface (UC-78)."
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_sla_escalation",
+        "sla_escalation",
+        "on_deposit_booked"
+      ],
+      "id": "requirement:FD-SLA-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Every SLA is published, machine-readable and measured at network level."
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "servicing_request_preview"
+      ],
+      "id": "requirement:FD-SRV-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "All servicing runs through `ServicingRequest` with a typed `requestType`, its own state machine and its own SLA."
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "servicing_request_read",
+        "servicing_request_preview",
+        "on_lifecycle_event"
+      ],
+      "id": "requirement:FD-SRV-02",
+      "kind": "requirement",
+      "phase": "P1",
+      "source": "prd",
+      "title": "Servicing request types activated: `CLAIM_INITIATE`, `LIEN_MARK`, `LIEN_RELEASE`, `LOAN_AGAINST_DEPOSIT`, `RE_KYC`, and `PARTIAL_WITHDRAWAL` for the remaining entity classes."
+    },
+    {
+      "citedBy": [
+        "on_action_required",
+        "on_application_state_change"
+      ],
+      "id": "requirement:FD-STA-01",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "`ACTION_REQUIRED` is a first-class state, not a failure."
+    },
+    {
+      "citedBy": [
+        "on_application_state_change",
+        "on_sla_escalation",
+        "sla_escalation"
+      ],
+      "id": "requirement:FD-STA-02",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "No application may occupy a non-terminal state beyond its SLA without an escalation event being emitted."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-STA-03",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Canonical and complete: `PENDING`, `INITIATED`, `IN_PROGRESS`, `SUCCESSFUL`, `FAILED`, `ACTION_REQUIRED`, `SKIPPED`."
+    },
+    {
+      "citedBy": [],
+      "id": "requirement:FD-STA-04",
+      "kind": "requirement",
+      "phase": "P0",
+      "source": "prd",
+      "title": "Stages carry a typed `mode`, and stage status is tracked per party — trivially one entry for A-01, and the mechanism A-03 joint holders need in Phase 1."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-1",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Envelope and product contract are separate and version separately."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-2",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "One named action per operation."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-3",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Asynchronous by default, with a declared synchronous subset."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-4",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Journeys are normative."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-5",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Capabilities are declared, never discovered at runtime."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-6",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Typed objects only."
+    },
+    {
+      "citedBy": [
+        "application_read",
+        "servicing_request_create",
+        "servicing_request_read",
+        "on_action_required",
+        "on_sla_escalation",
+        "sla_escalation"
+      ],
+      "id": "principle:DP-7",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Every state has an obliged party and a clock."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-8",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Errors are coded, classified by responsible party, and carry retryability."
+    },
+    {
+      "citedBy": [
+        "discovery_schemes_query",
+        "quote_request"
+      ],
+      "id": "principle:DP-9",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Data flows late and minimally."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-10",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Participation is composable."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-11",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Release-quality specification."
+    },
+    {
+      "citedBy": [],
+      "id": "principle:DP-12",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Agent-safe."
+    },
+    {
+      "citedBy": [
+        "application_create",
+        "application_confirm",
+        "payment_instruct"
+      ],
+      "id": "principle:DP-13",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Idempotent by construction."
+    },
+    {
+      "citedBy": [
+        "on_sla_escalation",
+        "sla_escalation"
+      ],
+      "id": "principle:DP-14",
+      "kind": "principle",
+      "phase": null,
+      "source": "prd",
+      "title": "Observability is an obligation, part of certification, not an optional nicety"
+    },
+    {
+      "citedBy": [
+        "discovery_schemes_query",
+        "discovery_scheme_read",
+        "discovery_ratecard_read"
+      ],
+      "id": "useCase:UC-01",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Discover deposits across all participating issuers (Investor)"
+    },
+    {
+      "citedBy": [
+        "discovery_schemes_query",
+        "discovery_scheme_read",
+        "discovery_ratecard_read"
+      ],
+      "id": "useCase:UC-02",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Filter and shortlist by tenure, rate, amount and customer category (Investor)"
+    },
+    {
+      "citedBy": [
+        "quote_request",
+        "quote_read"
+      ],
+      "id": "useCase:UC-03",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Obtain a binding, time-bound quote from a chosen issuer (Investor)"
+    },
+    {
+      "citedBy": [
+        "quote_request",
+        "application_resume"
+      ],
+      "id": "useCase:UC-04",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Re-quote after a quote expires, without restarting the application (Investor)"
+    },
+    {
+      "citedBy": [
+        "discovery_ratecard_read"
+      ],
+      "id": "useCase:UC-05",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Publish and revise a rate card (Issuer)"
+    },
+    {
+      "citedBy": [
+        "discovery_scheme_read",
+        "discovery_capability_read"
+      ],
+      "id": "useCase:UC-06",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Publish and revise a capability declaration (Issuer)"
+    },
+    {
+      "citedBy": [
+        "consent_grant",
+        "consent_withdraw"
+      ],
+      "id": "useCase:UC-07",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Grant purpose-scoped, revocable consent (Investor)"
+    },
+    {
+      "citedBy": [
+        "eligibility_check",
+        "kyc_status_read"
+      ],
+      "id": "useCase:UC-08",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Determine existing-to-bank versus new-to-bank status (Issuer)"
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "kyc_status_read",
+        "on_kyc_status",
+        "on_action_required"
+      ],
+      "id": "useCase:UC-09",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete KYC on the issuer's own interface (Investor)"
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "kyc_assertion_submit",
+        "on_kyc_status"
+      ],
+      "id": "useCase:UC-10",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete KYC through a CKYC registry lookup (Investor)"
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "kyc_status_read",
+        "on_kyc_status"
+      ],
+      "id": "useCase:UC-11",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete VKYC before funding (Investor)"
+    },
+    {
+      "citedBy": [
+        "kyc_initiate",
+        "on_kyc_status"
+      ],
+      "id": "useCase:UC-12",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete VKYC after funding, within a published window (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-13",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete KYC through a network KYC provider (Investor · KYC provider)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-14",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Reuse a verified KYC assertion at a second issuer (Investor · KYC provider)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-15",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete periodic re-KYC over a long-tenure deposit (Investor . Issuer)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-16",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Present a selective-disclosure credential instead of underlying documents (Investor)"
+    },
+    {
+      "citedBy": [
+        "application_create",
+        "party_submit"
+      ],
+      "id": "useCase:UC-17",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book as a resident individual, sole holder (Investor)"
+    },
+    {
+      "citedBy": [
+        "application_create",
+        "party_submit"
+      ],
+      "id": "useCase:UC-18",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book as a senior citizen, with verified age driving the priced category (Senior citizen investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-19",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book as joint holders — Either or Survivor (Investor · Joint holder)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-20",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book as joint holders — Jointly (Investor · Joint holder)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-21",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book as joint holders — Former or Survivor (Investor · Joint holder)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-22",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete KYC as a second or subsequent holder, independently (Joint holder)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-23",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book as an NRI into an NRE deposit (repatriable) (NRI investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-24",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book as an NRI into an NRO deposit (non-repatriable) (NRI investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-25",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book through a Power-of-Attorney holder in India (POA holder)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-26",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Claim a DTAA benefit with a tax residency certificate (NRI investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-27",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book for a minor, operated by a guardian (Minor · Guardian)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-28",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Convert a minor's deposit on attaining majority (Minor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-29",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book for an HUF, operated by the Karta (Karta)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-30",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book for a corporate, with multi-signatory authorisation and beneficial ownership (Authorised signatory · Beneficial owner)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-31",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book for a trust, society, partnership firm, LLP or sole proprietorship (Authorised signatory)"
+    },
+    {
+      "citedBy": [
+        "application_create",
+        "on_action_required"
+      ],
+      "id": "useCase:UC-32",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Configure the deposit — amount, tenure, payout mode, maturity instruction (Investor)"
+    },
+    {
+      "citedBy": [
+        "account_link"
+      ],
+      "id": "useCase:UC-33",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Link and verify the funding and payout account (Investor)"
+    },
+    {
+      "citedBy": [
+        "nominee_register"
+      ],
+      "id": "useCase:UC-34",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Register nominees, or record an explicit no-nominee declaration (Investor · Nominee)"
+    },
+    {
+      "citedBy": [
+        "quote_read",
+        "application_read",
+        "application_confirm"
+      ],
+      "id": "useCase:UC-35",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Review and confirm final terms against the binding quote (Investor)"
+    },
+    {
+      "citedBy": [
+        "payment_read",
+        "payment_instruct",
+        "payment_report",
+        "on_payment_status"
+      ],
+      "id": "useCase:UC-36",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Fund the deposit directly to the issuer (Investor · Payment provider)"
+    },
+    {
+      "citedBy": [
+        "document_list",
+        "document_read",
+        "on_deposit_booked"
+      ],
+      "id": "useCase:UC-37",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Receive booking confirmation and a verifiable FD receipt (Investor)"
+    },
+    {
+      "citedBy": [
+        "application_read",
+        "application_resume",
+        "on_action_required",
+        "on_application_state_change"
+      ],
+      "id": "useCase:UC-38",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Resume an abandoned application on any device (Investor)"
+    },
+    {
+      "citedBy": [
+        "application_cancel",
+        "on_application_state_change"
+      ],
+      "id": "useCase:UC-39",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Cancel an application or deposit within the permitted window (Investor)"
+    },
+    {
+      "citedBy": [
+        "application_cancel",
+        "on_application_state_change",
+        "on_refund_status"
+      ],
+      "id": "useCase:UC-40",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Receive a refund under any of the defined triggers (Investor · Issuer)"
+    },
+    {
+      "citedBy": [
+        "payment_read",
+        "payment_report",
+        "on_payment_status"
+      ],
+      "id": "useCase:UC-41",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Reconcile a realised payment that has no corresponding deposit (Issuer (obliged))"
+    },
+    {
+      "citedBy": [
+        "portfolio_query",
+        "deposit_read"
+      ],
+      "id": "useCase:UC-44",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "View portfolio and deposit detail from any authorised investor app (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-45",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "View a consolidated portfolio across all issuers (Investor)"
+    },
+    {
+      "citedBy": [
+        "deposit_accrual_read",
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "useCase:UC-46",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Receive interest accrual and payout events (Investor)"
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "useCase:UC-47",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Resolve a failed interest payout (Issuer (obliged))"
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "useCase:UC-48",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Receive a maturity-approaching notice in time to act (Investor)"
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "useCase:UC-49",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Reach maturity and have the maturity instruction executed (Investor)"
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "useCase:UC-50",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Auto-renew a deposit under stated terms (Investor)"
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "on_lifecycle_event"
+      ],
+      "id": "useCase:UC-51",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Receive closure confirmation and funds credit (Investor)"
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "servicing_request_read"
+      ],
+      "id": "useCase:UC-52",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Update the maturity instruction before maturity (Investor)"
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "servicing_request_read"
+      ],
+      "id": "useCase:UC-53",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Add or update a nominee post-issuance (Investor · Nominee)"
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "servicing_request_read"
+      ],
+      "id": "useCase:UC-54",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Change the linked payout account (Investor)"
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "servicing_request_read",
+        "servicing_request_preview"
+      ],
+      "id": "useCase:UC-55",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Withdraw prematurely — full closure (Investor)"
+    },
+    {
+      "citedBy": [
+        "discovery_scheme_read",
+        "servicing_request_create",
+        "servicing_request_read",
+        "servicing_request_preview",
+        "on_lifecycle_event"
+      ],
+      "id": "useCase:UC-56",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Withdraw partially, keeping the remainder active (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-57",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Take a loan or overdraft against the deposit (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-58",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Mark and release a lien on the deposit (Investor · Issuer)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-59",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Settle a claim on the death of the depositor (Nominee · Claimant / legal heir)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-60",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Handle an unclaimed or matured-but-unpaid deposit (Issuer)"
+    },
+    {
+      "citedBy": [
+        "servicing_request_create",
+        "document_list",
+        "document_read"
+      ],
+      "id": "useCase:UC-61",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Obtain the FD receipt, interest certificate and closure statement (Investor)"
+    },
+    {
+      "citedBy": [
+        "servicing_request_create"
+      ],
+      "id": "useCase:UC-62",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Submit a Form 121 tax declaration and have it accepted or rejected (Investor)"
+    },
+    {
+      "citedBy": [
+        "deposit_events_read",
+        "document_read",
+        "on_lifecycle_event"
+      ],
+      "id": "useCase:UC-63",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Receive TDS deduction events and TDS certificates (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-64",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "View the cross-deposit TDS position at one issuer (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-65",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Receive a refund of excess TDS (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-66",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book a tax-saver deposit with a statutory lock-in (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-67",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book a non-callable deposit (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-68",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book a bulk deposit at a negotiated rate (Investor · Authorised signatory)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-69",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book and service a recurring deposit (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-70",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Book and service a flexi or sweep-linked deposit (Investor)"
+    },
+    {
+      "citedBy": [
+        "grievance_raise",
+        "grievance_read",
+        "grievance_update",
+        "on_sla_escalation",
+        "sla_escalation",
+        "on_grievance_status"
+      ],
+      "id": "useCase:UC-71",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Raise and track a grievance linked to the application, deposit and journey stage (Investor)"
+    },
+    {
+      "citedBy": [
+        "grievance_update"
+      ],
+      "id": "useCase:UC-72",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Escalate an unresolved grievance to ODR (Investor)"
+    },
+    {
+      "citedBy": [
+        "deposit_read"
+      ],
+      "id": "useCase:UC-73",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "See deposit-insurance coverage for a single deposit (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-74",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "See aggregate deposit-insurance exposure per depositor per bank (Investor)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-75",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Onboard a participant to the network (Network Admin)"
+    },
+    {
+      "citedBy": [
+        "on_sla_escalation",
+        "sla_escalation"
+      ],
+      "id": "useCase:UC-76",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Certify a participant against the conformance scenario list (Network Admin)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-77",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Administer the network through an API surface (Network Admin)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-78",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Supervise the network through a read-only aggregate surface (Regulator)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-79",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Exit the network as an issuer, preserving live deposits (Issuer)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-80",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Exit the network as an investor app, preserving investor access (Investor App)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-81",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Verify a bank account through consent-mediated data (Investor · Data provider)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-82",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete an assisted or phygital journey operated on the investor's behalf (Assisting operator)"
+    },
+    {
+      "citedBy": [],
+      "id": "useCase:UC-83",
+      "kind": "useCase",
+      "phase": null,
+      "source": "prd",
+      "title": "Complete a journey initiated by an autonomous agent under a recorded mandate (Autonomous agent)"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:1",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Happy paths: New investor, cumulative deposit, KYC before funding, booked"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:2",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Happy paths: Existing customer (`ETB_CONFIRMED`), abbreviated journey, booked"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:3",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Happy paths: Non-cumulative deposit with a quarterly payout schedule"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:4",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Happy paths: Auto-renewal at maturity, producing a child deposit with `parentDepositId`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:5",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Happy paths: Premature withdrawal, previewed then executed — the statement equals the preview"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:6",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Quote expires mid-journey** → `QUOTE_EXPIRED` → re-quote with `previousQuoteId`, and the investor does not restart"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:7",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Investor abandons at KYC**, returns on another device → `application_resume`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:8",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Document rejected** → `on_action_required` with `RESUBMIT_DOCUMENT` → correction without reset"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:9",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **KYC redirect lost** — browser closed mid-flight. The server leg alone must move the journey"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:10",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Payment fails after instruction** → `on_payment_status` failure → no deposit, no stuck `PENDING`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:11",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Payment realised but VKYC window breached** → `REFUND_PENDING` → `on_refund_status`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:12",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Redelivered `on_deposit_booked`** → exactly one deposit, one portfolio row, one notification"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:13",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Interest payout fails** on a closed account → `INTEREST_PAYOUT_FAILED`, not silence"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:14",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Scheme withdrawn before maturity** → `MATURITY_DUE` names the substitute or the credit decision, in advance"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:15",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Action sent outside a declaration** → `PARTICIPANT` class error"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:16",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "The paths that actually break: **Unsupported enum value received** → rejected with `ELIGIBILITY` or `PRODUCT`, not processed"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:17",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Adversarial: Tampered body, valid signature header → rejected"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:18",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Adversarial: Expired `ttl` on an otherwise valid message → rejected"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:19",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Adversarial: Eligibility check attempted with no consent → refused"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:20",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Adversarial: Booking attempted at a rate other than the quoted one → refused"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:21",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Nomination: **Minor nominee without an appointee** → accepted, unless the scheme declares `appointeeForMinorNominee: REQUIRED`, when it is rejected with `APPOINTEE_REQUIRED`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:22",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Nomination: **Minor nominee with an appointee** naming the minor in `actsFor` → accepted, and the acknowledgement marks the nominee `isMinor: true` and lists the appointee"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:23",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Nomination: **Five nominees** → rejected by the schema (`maxItems: 4`); at the issuer, `NOMINEE_LIMIT_EXCEEDED` with a `fieldPath` — never truncated to four"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:24",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Nomination: **Successive nomination with an allocation** → rejected"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:25",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Nomination: **`NOMINEE_UPDATE`** with a complete replacement nomination → completed, and the `on_servicing_request` carries `nomineeAcknowledgement`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:26",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Withdrawal: **Partial withdrawal previewed, then executed inside its validity** → the `PARTIALLY_WITHDRAWN` statement equals the preview to the paisa; the deposit stays `ACTIVE` with its outstanding principal"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:27",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Withdrawal: **Expired preview** → the request is rejected with `PREVIEW_EXPIRED`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:28",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Withdrawal: **Amount below the minimum, or a remainder below it** → `WITHDRAWAL_BELOW_MINIMUM` or `REMAINDER_BELOW_MINIMUM`, each with a `fieldPath`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:29",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Withdrawal: **Non-cumulative deposit** → the interest already paid on the withdrawn principal exceeds what it earned at the reduced rate, and `excessInterestRecovered` is deducted"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:30",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Withdrawal: **NBFC-D emergency withdrawal inside the lock-in** → capped at 50 % of the principal or ₹5 lakh, whichever is lower, without interest; evidence collected through `actionUrl`, never in the payload"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:31",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Withdrawal: **Replayed withdrawal request** → one debit to the deposit, the original response replayed"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:32",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Withdrawal: **A second withdrawal while one is in flight** → `REQUEST_IN_PROGRESS`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:33",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Withdrawal: **`REBOOKED` remainder** → the deposit closes with `closure.successorDepositId`, and the new deposit carries `parentDepositId`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:34",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "State and consistency: **Confirm against a stale version** — the quote expires between the investor's review and `application_confirm` → `FD-PROTOCOL-0011`, with the current version in `error.reference`; the app re-reads, re-quotes and confirms again"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:35",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "State and consistency: **Replayed guarded request** → the original response, never a stale-state error"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:36",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "State and consistency: **Confirm or pay with the digest of a replaced quote** → `FD-PRODUCT-0011`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:37",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "State and consistency: **A second `party_submit` with a different PAN** → `FD-PROTOCOL-0012` with a `fieldPath`; the established value stands"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:38",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "State and consistency: **Callbacks delivered out of order** → the investor app keeps the highest `version` and discards the older snapshot"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:39",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Servicing outcomes and nomination rules: **`party_submit` carrying a `NOMINEE` or `APPOINTEE` party** → rejected by the schema; a nomination travels only on `nominee_register` or a `NOMINEE_UPDATE`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:40",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Servicing outcomes and nomination rules: **Nomination authenticated by a method the scheme does not accept** → `FD-PROTOCOL-0019 NOMINATION_AUTHENTICATION_INSUFFICIENT`, with a `fieldPath` to the method"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:41",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Servicing outcomes and nomination rules: **Non-resident nominee** with an overseas address — a `postalCode`, no state or pincode → accepted. A non-resident **holder** → rejected"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:42",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Servicing outcomes and nomination rules: **`NOMINEE_UPDATE` with the opt-out** → completed, and `nomineeAcknowledgement` carries the `noNomineeDeclaration`, not a nominee list"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:43",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Servicing outcomes and nomination rules: **Standard withdrawal preview inside an NBFC-D lock-in** → `FD-SERVICING-0005 WITHIN_LOCK_IN`. The critical-illness route is accepted; where the issuer needs evidence, the request stalls in `ACTION_REQUIRED` with an `actionUrl`, and nothing medical travels in a payload"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:44",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Servicing outcomes and nomination rules: **Maturity instruction changed after `instructionChangeableUntil`** → `FD-SERVICING-0011 SERVICING_NOT_PERMITTED_IN_STATE`; the deposit matures on its current instruction"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:45",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Servicing outcomes and nomination rules: **`NOMINEE_UPDATE` or `DOCUMENT_REQUEST` previewed** → `previewApplicable: false` and no figures, not an error"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:46",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Servicing outcomes and nomination rules: **Every rejection carries its registered code** — the code, class and reason agree with the [Error Catalogue](../error-catalogue.md)"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:47",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC context: **Dotted action name** (`quote.request` for `quote_request`) → rejected; the ONDC gateway would read `quote` from the URL and refuse the mismatch"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:48",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC context: **`version` with a pre-release label** (`0.1.4-draft`) → rejected; `0.1.4` is accepted"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:49",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC context: **`http://` in `bap_uri` or `bpp_uri`** → rejected"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:50",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC context: **`bpp_id` and `bpp_uri` left out** of anything but a `discovery_schemes_query` → rejected. Left out of a `discovery_schemes_query` → accepted, as a broadcast to every subscribed issuer. One without the other → rejected"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:51",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC addressing and acknowledgement: **A request whose `context.action` is not the action its path declares** — a `POST /applications/{applicationId}/confirm` carrying `application_cancel` → `NACK` with a `PROTOCOL` class error"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:52",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC addressing and acknowledgement: **A read or action naming, in its path, a deposit held through another investor app** → refused, never the deposit: the signature does not cover the path, so the issuer checks the caller against the object it names"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:53",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC addressing and acknowledgement: **An accepted asynchronous request** → HTTP `202`, `message.ack.status: ACK`, the received `context` echoed, no `fdEnvelope` and no business data"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:54",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC addressing and acknowledgement: **A rejected `SYNC` request** — a withdrawal preview below the minimum → HTTP `200`, a `NACK` carrying the FD `Error`, not a `4xx`"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:55",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "ONDC addressing and acknowledgement: **A request the gateway refuses** — an unregistered `bpp_id` → a `NACK` whose `error` has `type: Gateway` and a five-digit `code`, handled by the code's range"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:56",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "One direction per action: **An issuer sends `grievance_update`** → rejected: an action without `on_` must carry `originatorRole: INVESTOR_APP`, and the gateway would deliver it back to the issuer anyway. The issuer reports progress and resolution on `on_grievance_status` instead"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:57",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "One direction per action: **A grievance resolved by the issuer** → `on_grievance_status` with `RESOLVED` and a `resolution`; the investor app answers with `grievance_update`, accepting or rejecting"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:58",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "One direction per action: **The issuer overruns an SLA** → the investor app sends `sla_escalation`, which reaches the issuer's `subscriber_url`; `on_sla_escalation` from the investor app would come back to the investor app"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:59",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Indicative reads and message size: **`kyc_status_read` says KYC is held, but the issuer then needs VKYC** → `on_kyc_status` or an `ActionRequired` carries it, and the investor app follows the signed callback, not the read"
+    },
+    {
+      "citedBy": [],
+      "id": "scenario:60",
+      "kind": "scenario",
+      "phase": null,
+      "source": "docs",
+      "title": "Indicative reads and message size: **A document that would take the message over 8 MiB** → sent by `url` with `urlExpiresAt`; the same document inline would be refused by the ONDC gateway with `413`"
+    }
+  ],
+  "spec": {
+    "sha256": "7b5b8efbe9d73a0996254862f16e6b19afc351797d95c111e00d18c59dc49f9c",
+    "version": "0.1.4-draft"
+  },
+  "upstream": {
+    "docs-site/docs/getting-started/testing.md": "0c1734a0a45910c8674f174f738c7f45271199b7cf89146b2d819c289b175faa",
+    "fd-prd-v3.md": "324f9191a2786e354fae2fa53158b3eb17f02953c6d4e070d3b441c283f5e8a7"
+  }
+}

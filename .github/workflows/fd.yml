@@ -1,0 +1,42 @@
+name: FD workbench
+
+on:
+  pull_request:
+    paths:
+      - "fd/**"
+      - ".github/workflows/fd.yml"
+  push:
+    branches: [main]
+    paths:
+      - "fd/**"
+      - ".github/workflows/fd.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: fd/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Spec check (fails on any error)
+        run: npm run spec:check
+      - name: Spec check report is committed and current
+        run: git diff --exit-code -- reports/spec-check.md reports/spec-check.json
+      - name: Generated contract is current
+        run: npm run generate:check
+      - name: Tests
+        run: npm test
+      - name: Traceability (fails on unknown @covers tags)
+        run: npm run trace

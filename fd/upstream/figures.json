@@ -1,0 +1,806 @@
+[
+  {
+    "example": "DiscoveryQueryResponse",
+    "note": "SFB 8.60 % quarterly — effective yield",
+    "pointer": "/message/results/0/bucket/effectiveYield/value",
+    "value": "8.88"
+  },
+  {
+    "example": "DiscoveryQueryResponse",
+    "note": "ExampleBank 8.00 % quarterly — effective yield",
+    "pointer": "/message/results/1/bucket/effectiveYield/value",
+    "value": "8.24"
+  },
+  {
+    "example": "QuoteResponse",
+    "note": "quoted effective yield",
+    "pointer": "/message/quote/effectiveYield/value",
+    "value": "8.24"
+  },
+  {
+    "example": "QuoteResponse",
+    "note": "valueDate + 1 YEAR",
+    "pointer": "/message/quote/projectedMaturityDate",
+    "value": "2027-09-18"
+  },
+  {
+    "example": "QuoteResponse",
+    "note": "maturity amount, interest compounded each quarter",
+    "pointer": "/message/quote/projectedMaturityAmount/amount",
+    "value": "541216.04"
+  },
+  {
+    "example": "QuoteResponse",
+    "note": "TDS projected on this deposit's interest, each financial year below the threshold",
+    "pointer": "/message/quote/taxProjection/projectedTds/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnDepositBooked",
+    "note": "effective yield",
+    "pointer": "/message/deposit/effectiveYield/value",
+    "value": "8.24"
+  },
+  {
+    "example": "OnDepositBooked",
+    "note": "valueDate + tenure",
+    "pointer": "/message/deposit/maturityDate",
+    "value": "2027-09-18"
+  },
+  {
+    "example": "OnDepositBooked",
+    "note": "maturity amount",
+    "pointer": "/message/deposit/maturityAmount/amount",
+    "value": "541216.04"
+  },
+  {
+    "example": "ReadDepositResponse",
+    "note": "effective yield",
+    "pointer": "/message/deposit/effectiveYield/value",
+    "value": "8.24"
+  },
+  {
+    "example": "ReadDepositResponse",
+    "note": "valueDate + tenure",
+    "pointer": "/message/deposit/maturityDate",
+    "value": "2027-09-18"
+  },
+  {
+    "example": "ReadDepositResponse",
+    "note": "maturity amount",
+    "pointer": "/message/deposit/maturityAmount/amount",
+    "value": "541216.04"
+  },
+  {
+    "example": "ReadDepositResponse",
+    "note": "FY 2026-27 interest credited by 4 January 2027: the first quarter",
+    "pointer": "/message/deposit/taxProfile/fytdInterestCredited/amount",
+    "value": "9972.60"
+  },
+  {
+    "example": "OnLifecycleEventInterestPaid",
+    "note": "first quarter, 18 Sep – 18 Dec 2026, 91 days",
+    "pointer": "/message/event/amounts/gross/amount",
+    "value": "9972.60"
+  },
+  {
+    "example": "OnLifecycleEventInterestPaid",
+    "note": "no TDS",
+    "pointer": "/message/event/amounts/net/amount",
+    "value": "9972.60"
+  },
+  {
+    "example": "OnLifecycleEventMaturityDue",
+    "note": "maturity amount",
+    "pointer": "/message/event/amounts/gross/amount",
+    "value": "541216.04"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "principal paid out",
+    "pointer": "/message/closurePreview/principal/amount",
+    "value": "500000.00"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "principal remaining",
+    "pointer": "/message/closurePreview/principalRemaining/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "run-period card rate less the band's reduction",
+    "pointer": "/message/closurePreview/rateApplied/value",
+    "value": "6.50"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "interest already paid, attributed to the withdrawn principal pro rata",
+    "pointer": "/message/closurePreview/interestAlreadyPaid/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "max(0, interest earned at rateApplied 13441.30 − interest already paid)",
+    "pointer": "/message/closurePreview/interestPayable/amount",
+    "value": "13441.30"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "max(0, interest already paid − interest earned)",
+    "pointer": "/message/closurePreview/excessInterestRecovered/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "interest forgone to the reduction — informational under RATE_REDUCTION",
+    "pointer": "/message/closurePreview/penaltyApplied/amount",
+    "value": "1041.00"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "charges",
+    "pointer": "/message/closurePreview/charges/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "TDS — the financial year's interest is below the threshold",
+    "pointer": "/message/closurePreview/tdsDeducted/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPrematureFullWithdrawalResponse",
+    "note": "principal + interest payable − excess interest recovered − charges − TDS",
+    "pointer": "/message/closurePreview/netPayable/amount",
+    "value": "513441.30"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "principal paid out",
+    "pointer": "/message/deposit/closure/principal/amount",
+    "value": "500000.00"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "principal remaining",
+    "pointer": "/message/deposit/closure/principalRemaining/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "run-period card rate less the band's reduction",
+    "pointer": "/message/deposit/closure/rateApplied/value",
+    "value": "6.50"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "interest already paid, attributed to the withdrawn principal pro rata",
+    "pointer": "/message/deposit/closure/interestAlreadyPaid/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "max(0, interest earned at rateApplied 13441.30 − interest already paid)",
+    "pointer": "/message/deposit/closure/finalInterestPaid/amount",
+    "value": "13441.30"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "max(0, interest already paid − interest earned)",
+    "pointer": "/message/deposit/closure/excessInterestRecovered/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "interest forgone to the reduction — informational under RATE_REDUCTION",
+    "pointer": "/message/deposit/closure/penaltyApplied/amount",
+    "value": "1041.00"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "charges",
+    "pointer": "/message/deposit/closure/charges/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "TDS — the financial year's interest is below the threshold",
+    "pointer": "/message/deposit/closure/tdsDeducted/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "principal + interest payable − excess interest recovered − charges − TDS",
+    "pointer": "/message/deposit/closure/netAmountCredited/amount",
+    "value": "513441.30"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "effective yield, as booked",
+    "pointer": "/message/deposit/effectiveYield/value",
+    "value": "8.24"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "valueDate + tenure, as booked",
+    "pointer": "/message/deposit/maturityDate",
+    "value": "2027-09-18"
+  },
+  {
+    "example": "OnServicingRequestPrematureWithdrawalCompleted",
+    "note": "maturity amount, as booked",
+    "pointer": "/message/deposit/maturityAmount/amount",
+    "value": "541216.04"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "principal paid out",
+    "pointer": "/message/closurePreview/principal/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "principal remaining",
+    "pointer": "/message/closurePreview/principalRemaining/amount",
+    "value": "400000.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "run-period card rate less the band's reduction",
+    "pointer": "/message/closurePreview/rateApplied/value",
+    "value": "6.25"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "interest already paid, attributed to the withdrawn principal pro rata",
+    "pointer": "/message/closurePreview/interestAlreadyPaid/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "max(0, interest earned at rateApplied 3458.83 − interest already paid)",
+    "pointer": "/message/closurePreview/interestPayable/amount",
+    "value": "3458.83"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "max(0, interest already paid − interest earned)",
+    "pointer": "/message/closurePreview/excessInterestRecovered/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "interest forgone to the reduction — informational under RATE_REDUCTION",
+    "pointer": "/message/closurePreview/penaltyApplied/amount",
+    "value": "559.77"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "charges",
+    "pointer": "/message/closurePreview/charges/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "TDS — the financial year's interest is below the threshold",
+    "pointer": "/message/closurePreview/tdsDeducted/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "principal + interest payable − excess interest recovered − charges − TDS",
+    "pointer": "/message/closurePreview/netPayable/amount",
+    "value": "103458.83"
+  },
+  {
+    "example": "PreviewPartialWithdrawalResponse",
+    "note": "remainder ₹4,00,000 at 8.00 % from the original value date to maturity",
+    "pointer": "/message/closurePreview/remainder/maturityAmount/amount",
+    "value": "432972.84"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "principal paid out",
+    "pointer": "/message/event/partialWithdrawal/principal/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "principal remaining",
+    "pointer": "/message/event/partialWithdrawal/principalRemaining/amount",
+    "value": "400000.00"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "run-period card rate less the band's reduction",
+    "pointer": "/message/event/partialWithdrawal/rateApplied/value",
+    "value": "6.25"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "interest already paid, attributed to the withdrawn principal pro rata",
+    "pointer": "/message/event/partialWithdrawal/interestAlreadyPaid/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "max(0, interest earned at rateApplied 3458.83 − interest already paid)",
+    "pointer": "/message/event/partialWithdrawal/finalInterestPaid/amount",
+    "value": "3458.83"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "max(0, interest already paid − interest earned)",
+    "pointer": "/message/event/partialWithdrawal/excessInterestRecovered/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "interest forgone to the reduction — informational under RATE_REDUCTION",
+    "pointer": "/message/event/partialWithdrawal/penaltyApplied/amount",
+    "value": "559.77"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "charges",
+    "pointer": "/message/event/partialWithdrawal/charges/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "TDS — the financial year's interest is below the threshold",
+    "pointer": "/message/event/partialWithdrawal/tdsDeducted/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "principal + interest payable − excess interest recovered − charges − TDS",
+    "pointer": "/message/event/partialWithdrawal/netAmountCredited/amount",
+    "value": "103458.83"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "remainder ₹4,00,000 at 8.00 % from the original value date to maturity",
+    "pointer": "/message/event/partialWithdrawal/remainder/maturityAmount/amount",
+    "value": "432972.84"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "outstanding principal after the withdrawal",
+    "pointer": "/message/deposit/principal/amount",
+    "value": "400000.00"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "principal booked",
+    "pointer": "/message/deposit/originalPrincipal/amount",
+    "value": "500000.00"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "maturity amount recomputed on the remainder",
+    "pointer": "/message/deposit/maturityAmount/amount",
+    "value": "432972.84"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "net credited",
+    "pointer": "/message/deposit/partialWithdrawals/0/netCredited/amount",
+    "value": "103458.83"
+  },
+  {
+    "example": "OnLifecycleEventPartiallyWithdrawn",
+    "note": "principal after",
+    "pointer": "/message/deposit/partialWithdrawals/0/principalAfter/amount",
+    "value": "400000.00"
+  },
+  {
+    "example": "OnServicingRequestPartialWithdrawalCompleted",
+    "note": "outstanding principal after the withdrawal",
+    "pointer": "/message/deposit/principal/amount",
+    "value": "400000.00"
+  },
+  {
+    "example": "OnServicingRequestPartialWithdrawalCompleted",
+    "note": "principal booked",
+    "pointer": "/message/deposit/originalPrincipal/amount",
+    "value": "500000.00"
+  },
+  {
+    "example": "OnServicingRequestPartialWithdrawalCompleted",
+    "note": "maturity amount recomputed on the remainder",
+    "pointer": "/message/deposit/maturityAmount/amount",
+    "value": "432972.84"
+  },
+  {
+    "example": "OnServicingRequestPartialWithdrawalCompleted",
+    "note": "net credited",
+    "pointer": "/message/deposit/partialWithdrawals/0/netCredited/amount",
+    "value": "103458.83"
+  },
+  {
+    "example": "OnServicingRequestPartialWithdrawalCompleted",
+    "note": "principal after",
+    "pointer": "/message/deposit/partialWithdrawals/0/principalAfter/amount",
+    "value": "400000.00"
+  },
+  {
+    "example": "ServicingRequestPartialWithdrawal",
+    "note": "principal to withdraw, as previewed",
+    "pointer": "/message/servicingRequest/payload/partialWithdrawal/principalAmount/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "OnServicingRequestPartialWithdrawalCompleted",
+    "note": "principal to withdraw, as previewed",
+    "pointer": "/message/servicingRequest/payload/partialWithdrawal/principalAmount/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "ReadServicingRequestInProgress",
+    "note": "principal to withdraw, as previewed",
+    "pointer": "/message/servicingRequest/payload/partialWithdrawal/principalAmount/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "OnServicingRequestRejectedRequestInProgress",
+    "note": "principal to withdraw, as previewed",
+    "pointer": "/message/servicingRequest/payload/partialWithdrawal/principalAmount/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "OnServicingRequestTaxDeclarationAccepted",
+    "note": "FY 2027-28 interest credited by 5 April 2027 — the first credit falls on 18 June",
+    "pointer": "/message/taxProfile/fytdInterestCredited/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "principal paid out",
+    "pointer": "/message/closurePreview/principal/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "principal remaining",
+    "pointer": "/message/closurePreview/principalRemaining/amount",
+    "value": "200000.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "run-period card rate less the band's reduction",
+    "pointer": "/message/closurePreview/rateApplied/value",
+    "value": "5.75"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "interest already paid, attributed to the withdrawn principal pro rata",
+    "pointer": "/message/closurePreview/interestAlreadyPaid/amount",
+    "value": "4414.25"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "max(0, interest earned at rateApplied 3560.29 − interest already paid)",
+    "pointer": "/message/closurePreview/interestPayable/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "max(0, interest already paid − interest earned)",
+    "pointer": "/message/closurePreview/excessInterestRecovered/amount",
+    "value": "853.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "interest forgone to the reduction — informational under RATE_REDUCTION",
+    "pointer": "/message/closurePreview/penaltyApplied/amount",
+    "value": "619.16"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "charges",
+    "pointer": "/message/closurePreview/charges/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "TDS — the financial year's interest is below the threshold",
+    "pointer": "/message/closurePreview/tdsDeducted/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "principal + interest payable − excess interest recovered − charges − TDS",
+    "pointer": "/message/closurePreview/netPayable/amount",
+    "value": "99146.04"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/0/dueDate",
+    "value": "2027-06-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/0/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/1/dueDate",
+    "value": "2027-07-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 30/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/1/grossInterest/amount",
+    "value": "1249.32"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/2/dueDate",
+    "value": "2027-08-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/2/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/3/dueDate",
+    "value": "2027-09-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/3/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/4/dueDate",
+    "value": "2027-10-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 30/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/4/grossInterest/amount",
+    "value": "1249.32"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/5/dueDate",
+    "value": "2027-11-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/5/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/6/dueDate",
+    "value": "2027-12-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 30/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/6/grossInterest/amount",
+    "value": "1249.32"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/7/dueDate",
+    "value": "2028-01-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/7/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/8/dueDate",
+    "value": "2028-02-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/8/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/9/dueDate",
+    "value": "2028-03-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 29/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/9/grossInterest/amount",
+    "value": "1207.67"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/10/dueDate",
+    "value": "2028-04-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/10/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/11/dueDate",
+    "value": "2028-05-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 30/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/11/grossInterest/amount",
+    "value": "1249.32"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/12/dueDate",
+    "value": "2028-06-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/12/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/13/dueDate",
+    "value": "2028-07-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 30/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/13/grossInterest/amount",
+    "value": "1249.32"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/14/dueDate",
+    "value": "2028-08-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/14/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/15/dueDate",
+    "value": "2028-09-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 31/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/15/grossInterest/amount",
+    "value": "1290.96"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "due date",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/16/dueDate",
+    "value": "2028-10-01"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "₹2,00,000 × 7.60 % × 30/365",
+    "pointer": "/message/closurePreview/remainder/payoutSchedule/16/grossInterest/amount",
+    "value": "1249.32"
+  },
+  {
+    "example": "PreviewPartialWithdrawalNonCumulativeResponse",
+    "note": "non-cumulative: the maturity amount is the principal",
+    "pointer": "/message/closurePreview/remainder/maturityAmount/amount",
+    "value": "200000.00"
+  },
+  {
+    "example": "OnServicingRequestRejectedPreviewExpired",
+    "note": "principal to withdraw, as previewed on 15 May 2027",
+    "pointer": "/message/servicingRequest/payload/partialWithdrawal/principalAmount/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "principal paid out",
+    "pointer": "/message/closurePreview/principal/amount",
+    "value": "100000.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "principal remaining",
+    "pointer": "/message/closurePreview/principalRemaining/amount",
+    "value": "150000.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "run-period card rate less the band's reduction",
+    "pointer": "/message/closurePreview/rateApplied/value",
+    "value": "6.50"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "interest already paid, attributed to the withdrawn principal pro rata",
+    "pointer": "/message/closurePreview/interestAlreadyPaid/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "max(0, interest earned at rateApplied 4554.67 − interest already paid)",
+    "pointer": "/message/closurePreview/interestPayable/amount",
+    "value": "4554.67"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "max(0, interest already paid − interest earned)",
+    "pointer": "/message/closurePreview/excessInterestRecovered/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "interest forgone to the reduction — informational under RATE_REDUCTION",
+    "pointer": "/message/closurePreview/penaltyApplied/amount",
+    "value": "712.66"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "charges",
+    "pointer": "/message/closurePreview/charges/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "TDS — the financial year's interest is below the threshold",
+    "pointer": "/message/closurePreview/tdsDeducted/amount",
+    "value": "0.00"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "principal + interest payable − excess interest recovered − charges − TDS",
+    "pointer": "/message/closurePreview/netPayable/amount",
+    "value": "104554.67"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "the original maturity",
+    "pointer": "/message/closurePreview/remainder/maturityDate",
+    "value": "2028-10-05"
+  },
+  {
+    "example": "PreviewPartialWithdrawalRebookedResponse",
+    "note": "remainder ₹1,50,000 rebooked at 8.10 % from 14 June 2027 to the original maturity",
+    "pointer": "/message/closurePreview/remainder/maturityAmount/amount",
+    "value": "166651.33"
+  }
+]

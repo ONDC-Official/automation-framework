@@ -1,0 +1,302 @@
+[
+  {
+    "number": 1,
+    "section": "Happy paths",
+    "text": "New investor, cumulative deposit, KYC before funding, booked"
+  },
+  {
+    "number": 2,
+    "section": "Happy paths",
+    "text": "Existing customer (`ETB_CONFIRMED`), abbreviated journey, booked"
+  },
+  {
+    "number": 3,
+    "section": "Happy paths",
+    "text": "Non-cumulative deposit with a quarterly payout schedule"
+  },
+  {
+    "number": 4,
+    "section": "Happy paths",
+    "text": "Auto-renewal at maturity, producing a child deposit with `parentDepositId`"
+  },
+  {
+    "number": 5,
+    "section": "Happy paths",
+    "text": "Premature withdrawal, previewed then executed — the statement equals the preview"
+  },
+  {
+    "number": 6,
+    "section": "The paths that actually break",
+    "text": "**Quote expires mid-journey** → `QUOTE_EXPIRED` → re-quote with `previousQuoteId`, and the investor does not restart"
+  },
+  {
+    "number": 7,
+    "section": "The paths that actually break",
+    "text": "**Investor abandons at KYC**, returns on another device → `application_resume`"
+  },
+  {
+    "number": 8,
+    "section": "The paths that actually break",
+    "text": "**Document rejected** → `on_action_required` with `RESUBMIT_DOCUMENT` → correction without reset"
+  },
+  {
+    "number": 9,
+    "section": "The paths that actually break",
+    "text": "**KYC redirect lost** — browser closed mid-flight. The server leg alone must move the journey"
+  },
+  {
+    "number": 10,
+    "section": "The paths that actually break",
+    "text": "**Payment fails after instruction** → `on_payment_status` failure → no deposit, no stuck `PENDING`"
+  },
+  {
+    "number": 11,
+    "section": "The paths that actually break",
+    "text": "**Payment realised but VKYC window breached** → `REFUND_PENDING` → `on_refund_status`"
+  },
+  {
+    "number": 12,
+    "section": "The paths that actually break",
+    "text": "**Redelivered `on_deposit_booked`** → exactly one deposit, one portfolio row, one notification"
+  },
+  {
+    "number": 13,
+    "section": "The paths that actually break",
+    "text": "**Interest payout fails** on a closed account → `INTEREST_PAYOUT_FAILED`, not silence"
+  },
+  {
+    "number": 14,
+    "section": "The paths that actually break",
+    "text": "**Scheme withdrawn before maturity** → `MATURITY_DUE` names the substitute or the credit decision, in advance"
+  },
+  {
+    "number": 15,
+    "section": "The paths that actually break",
+    "text": "**Action sent outside a declaration** → `PARTICIPANT` class error"
+  },
+  {
+    "number": 16,
+    "section": "The paths that actually break",
+    "text": "**Unsupported enum value received** → rejected with `ELIGIBILITY` or `PRODUCT`, not processed"
+  },
+  {
+    "number": 17,
+    "section": "Adversarial",
+    "text": "Tampered body, valid signature header → rejected"
+  },
+  {
+    "number": 18,
+    "section": "Adversarial",
+    "text": "Expired `ttl` on an otherwise valid message → rejected"
+  },
+  {
+    "number": 19,
+    "section": "Adversarial",
+    "text": "Eligibility check attempted with no consent → refused"
+  },
+  {
+    "number": 20,
+    "section": "Adversarial",
+    "text": "Booking attempted at a rate other than the quoted one → refused"
+  },
+  {
+    "number": 21,
+    "section": "Nomination",
+    "text": "**Minor nominee without an appointee** → accepted, unless the scheme declares `appointeeForMinorNominee: REQUIRED`, when it is rejected with `APPOINTEE_REQUIRED`"
+  },
+  {
+    "number": 22,
+    "section": "Nomination",
+    "text": "**Minor nominee with an appointee** naming the minor in `actsFor` → accepted, and the acknowledgement marks the nominee `isMinor: true` and lists the appointee"
+  },
+  {
+    "number": 23,
+    "section": "Nomination",
+    "text": "**Five nominees** → rejected by the schema (`maxItems: 4`); at the issuer, `NOMINEE_LIMIT_EXCEEDED` with a `fieldPath` — never truncated to four"
+  },
+  {
+    "number": 24,
+    "section": "Nomination",
+    "text": "**Successive nomination with an allocation** → rejected"
+  },
+  {
+    "number": 25,
+    "section": "Nomination",
+    "text": "**`NOMINEE_UPDATE`** with a complete replacement nomination → completed, and the `on_servicing_request` carries `nomineeAcknowledgement`"
+  },
+  {
+    "number": 26,
+    "section": "Withdrawal",
+    "text": "**Partial withdrawal previewed, then executed inside its validity** → the `PARTIALLY_WITHDRAWN` statement equals the preview to the paisa; the deposit stays `ACTIVE` with its outstanding principal"
+  },
+  {
+    "number": 27,
+    "section": "Withdrawal",
+    "text": "**Expired preview** → the request is rejected with `PREVIEW_EXPIRED`"
+  },
+  {
+    "number": 28,
+    "section": "Withdrawal",
+    "text": "**Amount below the minimum, or a remainder below it** → `WITHDRAWAL_BELOW_MINIMUM` or `REMAINDER_BELOW_MINIMUM`, each with a `fieldPath`"
+  },
+  {
+    "number": 29,
+    "section": "Withdrawal",
+    "text": "**Non-cumulative deposit** → the interest already paid on the withdrawn principal exceeds what it earned at the reduced rate, and `excessInterestRecovered` is deducted"
+  },
+  {
+    "number": 30,
+    "section": "Withdrawal",
+    "text": "**NBFC-D emergency withdrawal inside the lock-in** → capped at 50 % of the principal or ₹5 lakh, whichever is lower, without interest; evidence collected through `actionUrl`, never in the payload"
+  },
+  {
+    "number": 31,
+    "section": "Withdrawal",
+    "text": "**Replayed withdrawal request** → one debit to the deposit, the original response replayed"
+  },
+  {
+    "number": 32,
+    "section": "Withdrawal",
+    "text": "**A second withdrawal while one is in flight** → `REQUEST_IN_PROGRESS`"
+  },
+  {
+    "number": 33,
+    "section": "Withdrawal",
+    "text": "**`REBOOKED` remainder** → the deposit closes with `closure.successorDepositId`, and the new deposit carries `parentDepositId`"
+  },
+  {
+    "number": 34,
+    "section": "State and consistency",
+    "text": "**Confirm against a stale version** — the quote expires between the investor's review and `application_confirm` → `FD-PROTOCOL-0011`, with the current version in `error.reference`; the app re-reads, re-quotes and confirms again"
+  },
+  {
+    "number": 35,
+    "section": "State and consistency",
+    "text": "**Replayed guarded request** → the original response, never a stale-state error"
+  },
+  {
+    "number": 36,
+    "section": "State and consistency",
+    "text": "**Confirm or pay with the digest of a replaced quote** → `FD-PRODUCT-0011`"
+  },
+  {
+    "number": 37,
+    "section": "State and consistency",
+    "text": "**A second `party_submit` with a different PAN** → `FD-PROTOCOL-0012` with a `fieldPath`; the established value stands"
+  },
+  {
+    "number": 38,
+    "section": "State and consistency",
+    "text": "**Callbacks delivered out of order** → the investor app keeps the highest `version` and discards the older snapshot"
+  },
+  {
+    "number": 39,
+    "section": "Servicing outcomes and nomination rules",
+    "text": "**`party_submit` carrying a `NOMINEE` or `APPOINTEE` party** → rejected by the schema; a nomination travels only on `nominee_register` or a `NOMINEE_UPDATE`"
+  },
+  {
+    "number": 40,
+    "section": "Servicing outcomes and nomination rules",
+    "text": "**Nomination authenticated by a method the scheme does not accept** → `FD-PROTOCOL-0019 NOMINATION_AUTHENTICATION_INSUFFICIENT`, with a `fieldPath` to the method"
+  },
+  {
+    "number": 41,
+    "section": "Servicing outcomes and nomination rules",
+    "text": "**Non-resident nominee** with an overseas address — a `postalCode`, no state or pincode → accepted. A non-resident **holder** → rejected"
+  },
+  {
+    "number": 42,
+    "section": "Servicing outcomes and nomination rules",
+    "text": "**`NOMINEE_UPDATE` with the opt-out** → completed, and `nomineeAcknowledgement` carries the `noNomineeDeclaration`, not a nominee list"
+  },
+  {
+    "number": 43,
+    "section": "Servicing outcomes and nomination rules",
+    "text": "**Standard withdrawal preview inside an NBFC-D lock-in** → `FD-SERVICING-0005 WITHIN_LOCK_IN`. The critical-illness route is accepted; where the issuer needs evidence, the request stalls in `ACTION_REQUIRED` with an `actionUrl`, and nothing medical travels in a payload"
+  },
+  {
+    "number": 44,
+    "section": "Servicing outcomes and nomination rules",
+    "text": "**Maturity instruction changed after `instructionChangeableUntil`** → `FD-SERVICING-0011 SERVICING_NOT_PERMITTED_IN_STATE`; the deposit matures on its current instruction"
+  },
+  {
+    "number": 45,
+    "section": "Servicing outcomes and nomination rules",
+    "text": "**`NOMINEE_UPDATE` or `DOCUMENT_REQUEST` previewed** → `previewApplicable: false` and no figures, not an error"
+  },
+  {
+    "number": 46,
+    "section": "Servicing outcomes and nomination rules",
+    "text": "**Every rejection carries its registered code** — the code, class and reason agree with the [Error Catalogue](../error-catalogue.md)"
+  },
+  {
+    "number": 47,
+    "section": "ONDC context",
+    "text": "**Dotted action name** (`quote.request` for `quote_request`) → rejected; the ONDC gateway would read `quote` from the URL and refuse the mismatch"
+  },
+  {
+    "number": 48,
+    "section": "ONDC context",
+    "text": "**`version` with a pre-release label** (`0.1.4-draft`) → rejected; `0.1.4` is accepted"
+  },
+  {
+    "number": 49,
+    "section": "ONDC context",
+    "text": "**`http://` in `bap_uri` or `bpp_uri`** → rejected"
+  },
+  {
+    "number": 50,
+    "section": "ONDC context",
+    "text": "**`bpp_id` and `bpp_uri` left out** of anything but a `discovery_schemes_query` → rejected. Left out of a `discovery_schemes_query` → accepted, as a broadcast to every subscribed issuer. One without the other → rejected"
+  },
+  {
+    "number": 51,
+    "section": "ONDC addressing and acknowledgement",
+    "text": "**A request whose `context.action` is not the action its path declares** — a `POST /applications/{applicationId}/confirm` carrying `application_cancel` → `NACK` with a `PROTOCOL` class error"
+  },
+  {
+    "number": 52,
+    "section": "ONDC addressing and acknowledgement",
+    "text": "**A read or action naming, in its path, a deposit held through another investor app** → refused, never the deposit: the signature does not cover the path, so the issuer checks the caller against the object it names"
+  },
+  {
+    "number": 53,
+    "section": "ONDC addressing and acknowledgement",
+    "text": "**An accepted asynchronous request** → HTTP `202`, `message.ack.status: ACK`, the received `context` echoed, no `fdEnvelope` and no business data"
+  },
+  {
+    "number": 54,
+    "section": "ONDC addressing and acknowledgement",
+    "text": "**A rejected `SYNC` request** — a withdrawal preview below the minimum → HTTP `200`, a `NACK` carrying the FD `Error`, not a `4xx`"
+  },
+  {
+    "number": 55,
+    "section": "ONDC addressing and acknowledgement",
+    "text": "**A request the gateway refuses** — an unregistered `bpp_id` → a `NACK` whose `error` has `type: Gateway` and a five-digit `code`, handled by the code's range"
+  },
+  {
+    "number": 56,
+    "section": "One direction per action",
+    "text": "**An issuer sends `grievance_update`** → rejected: an action without `on_` must carry `originatorRole: INVESTOR_APP`, and the gateway would deliver it back to the issuer anyway. The issuer reports progress and resolution on `on_grievance_status` instead"
+  },
+  {
+    "number": 57,
+    "section": "One direction per action",
+    "text": "**A grievance resolved by the issuer** → `on_grievance_status` with `RESOLVED` and a `resolution`; the investor app answers with `grievance_update`, accepting or rejecting"
+  },
+  {
+    "number": 58,
+    "section": "One direction per action",
+    "text": "**The issuer overruns an SLA** → the investor app sends `sla_escalation`, which reaches the issuer's `subscriber_url`; `on_sla_escalation` from the investor app would come back to the investor app"
+  },
+  {
+    "number": 59,
+    "section": "Indicative reads and message size",
+    "text": "**`kyc_status_read` says KYC is held, but the issuer then needs VKYC** → `on_kyc_status` or an `ActionRequired` carries it, and the investor app follows the signed callback, not the read"
+  },
+  {
+    "number": 60,
+    "section": "Indicative reads and message size",
+    "text": "**A document that would take the message over 8 MiB** → sent by `url` with `urlExpiresAt`; the same document inline would be refused by the ONDC gateway with `413`"
+  }
+]

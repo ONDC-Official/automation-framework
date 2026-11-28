@@ -13,7 +13,11 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test \"packages/*/test/**/*.test.ts\" \"tools/*/test/**/*.test.ts\"",
-    "spec:check": "node tools/spec-check/src/cli.ts --spec spec/ondc-fd-protocol.yaml --out reports"
+    "spec:check": "node tools/spec-check/src/cli.ts --spec spec/ondc-fd-protocol.yaml --out reports",
+    "generate": "node tools/generate/src/cli.ts",
+    "generate:check": "node tools/generate/src/cli.ts --check",
+    "trace": "node tools/trace/src/cli.ts",
+    "verify": "npm run typecheck && npm run spec:check && npm run generate:check && npm test"
   },
   "devDependencies": {
     "@types/node": "24.3.0",
