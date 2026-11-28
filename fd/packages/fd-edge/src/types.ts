@@ -41,6 +41,8 @@ export interface InboundMessage {
   receiver: Identity;
   route: Route;
   params: Record<string, string>;
+  /** Query parameters (e.g. `asOf` on deposit_accrual_read). */
+  query: Record<string, string>;
   /** Parsed body; for a GET, null. */
   body: JsonObject | null;
   /** The authenticated signer. */
@@ -56,6 +58,8 @@ export interface OutboundPlan {
   toSubscriberId: string;
   body: JsonObject;
   params?: Record<string, string>;
+  /** Query parameters, for a GET read. */
+  query?: Record<string, string>;
   /** For a callback: the request being answered. */
   inReplyTo?: { messageId: string; transactionId: string; context: JsonObject };
   delayMs?: number;
@@ -64,7 +68,9 @@ export interface OutboundPlan {
 export type InboundOutcome =
   | { kind: "sync"; body: JsonObject }
   | { kind: "async"; followUps: OutboundPlan[] }
-  | { kind: "received" };
+  | { kind: "received"; followUps?: OutboundPlan[] }
+  /** A SYNC action the workbench rejects on its business rules: a NACK with this catalogued code. */
+  | { kind: "nack"; code: string; message: string; fieldPath?: string };
 
 export interface InboundHandler {
   handle(msg: InboundMessage): Promise<InboundOutcome>;

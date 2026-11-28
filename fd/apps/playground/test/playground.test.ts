@@ -29,11 +29,11 @@ describe("the playground, end to end over HTTPS", () => {
     const results = await runDemo(pg, stateDir);
     const failed = results.filter((r) => !r.ok);
     assert.deepEqual(failed, [], failed.map((f) => `${f.name}: ${f.detail}`).join("\n"));
-    assert.equal(results.length, 14);
+    assert.equal(results.length, 23);
   });
 
   it("leaves no error in the evidence other than the rejections the demo provoked", () => {
-    const provoked = new Set(["FD-PROTOCOL-9102", "FD-PROTOCOL-9103", "FD-PROTOCOL-9104", "FD-PROTOCOL-9105", "FD-PROTOCOL-9109", "FD-PARTICIPANT-9101"]);
+    const provoked = new Set(["FD-PROTOCOL-9102", "FD-PROTOCOL-9103", "FD-PROTOCOL-9104", "FD-PROTOCOL-9105", "FD-PROTOCOL-9109", "FD-PARTICIPANT-9101", "FD-SERVICING-0007"]);
     const unexpected = pg.evidence.since(0).flatMap((e) => e.findings.filter((f) => f.severity === "error" && !provoked.has(f.code)).map((f) => `#${e.seq} ${e.action} ${f.code} ${f.message}`));
     assert.deepEqual(unexpected, []);
   });

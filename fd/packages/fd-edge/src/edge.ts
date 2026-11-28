@@ -118,7 +118,7 @@ export class FdEdge {
     const [segment = "", ...rest] = subPath.replace(/^\//, "").split("/");
     const role = ROLE_SEGMENTS[segment];
     const identity = role ? this.opts.identities[role] : undefined;
-    const path = "/" + rest.join("/");
+    const path = "/" + rest.join("/").replace(/\?.*$/, "");
     const findings: Finding[] = [];
     const authorization = typeof req.headers["authorization"] === "string" ? req.headers["authorization"] : undefined;
 
@@ -269,12 +269,21 @@ export class FdEdge {
 
       let outcome: InboundOutcome;
       try {
-        outcome = await this.opts.handler.handle({ receiver: identity, route, params, body, signer });
+        const query = Object.fromEntries(new URL(fullUrl, "https://localhost").searchParams);
+        outcome = await this.opts.handler.handle({ receiver: identity, route, params, query, body, signer });
       } catch (e) {
         findings.push({ severity: "error", code: "WORKBENCH_DEFECT", message: `the simulator failed: ${(e as Error).message}` });
         throw new Rejection(this.opts.codes.transport("INTERNAL_ERROR"), "the workbench could not produce an answer");
       }
 
+      if (outcome.kind === "nack") {
+        const code = this.opts.codes.get(outcome.code);
+        if (!code) {
+          findings.push({ severity: "error", code: "WORKBENCH_DEFECT", message: `the simulator named an uncatalogued code ${outcome.code}` });
+          throw new Rejection(this.opts.codes.transport("INTERNAL_ERROR"), "the workbench could not produce an answer");
+        }
+        throw new Rejection(code, outcome.message, outcome.fieldPath);
+      }
       let status: number;
       let out: JsonObject;
       if (outcome.kind === "sync") {
@@ -293,9 +302,7 @@ export class FdEdge {
       } else {
         out = { context: replyContext, message: { ack: { status: "ACK" } } };
         status = outcome.kind === "async" ? 202 : 200;
-        if (outcome.kind === "async") {
-          for (const plan of outcome.followUps) this.schedule(identity.role, plan);
-        }
+        for (const plan of outcome.followUps ?? []) this.schedule(identity.role, plan);
       }
       const outText = JSON.stringify(out);
       const ex = this.ids(method === "GET" ? replyContext : ctx);
@@ -388,7 +395,8 @@ export class FdEdge {
     const route = this.route(plan.action);
     const findings: Finding[] = [];
     if (route.sender !== fromRole) throw new Error(`${route.action} is sent by ${route.sender}, not ${fromRole}`);
-    const url = plan.toUri.replace(/\/+$/, "") + buildPath(route.path, plan.params ?? {});
+    const qs = plan.query && Object.keys(plan.query).length > 0 ? `?${new URLSearchParams(plan.query).toString()}` : "";
+    const url = plan.toUri.replace(/\/+$/, "") + buildPath(route.path, plan.params ?? {}) + qs;
 
     let raw = "";
     let messageId: string | undefined;
