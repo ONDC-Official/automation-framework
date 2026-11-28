@@ -21,6 +21,7 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `packages/fd-simulator` | Plays the workbench's side of an exchange. The workbench issuer (`IssuerModel`) answers from the engine; everything else from the templates. |
 | `apps/playground` | The FD playground: see below. |
 | `packages/fd-scenarios` | The 60 certification scenarios: a catalogue saying honestly which run today, deliberate faults, and the runner. See below. |
+| `packages/fd-judge` | The judge: a verdict on a participant from the evidence, the HTML/JSON report, and personal-data masking. See below. |
 | `apps/harness` | **The independent harness**: an FD counterparty built only from the pinned spec, sharing no code with the packages above. See below. |
 | `traceability/matrix.json` | Generated: every action, error code, PRD requirement, design principle, use case and certification scenario. |
 | `tools/spec-check` | Checks the spec for internal consistency. |
@@ -142,6 +143,39 @@ first failed step; scenario 46 is judged last, over every rejection the run saw.
   in the evidence. `packages/fd-scenarios/src/faults.ts` lists them.
 - Each playable scenario is a test citing `@covers scenario:N`, so `npm run trace` reports
   scenario coverage (26 of 60).
+
+## Judge and report
+
+`packages/fd-judge` turns the evidence into a verdict on one participant: **PASS**, **FAIL** or
+**NO EVIDENCE**. The same function gives the live verdict (the evidence so far) and the final one.
+
+| Check | Fails when |
+|---|---|
+| Messages and answers follow the spec | the edge found a protocol error in a message the participant sent, or in its answer |
+| Requests declined for business reasons | never: a valid request refused in a business class (PRODUCT, SERVICING, …) is listed, not judged |
+| Deliberately faulty messages are refused | the participant accepted a message the workbench broke on purpose |
+| Every accepted request gets its callback | a request it acknowledged (202) never got its callback |
+| Callbacks and webhooks are acknowledged | a callback or webhook the workbench delivered was not ACKed with HTTP 200 |
+| Response times the spec sets | a measurable SLA was exceeded (`P95 ≤ 2s`, `Response: 3 seconds`, a callback in 30 seconds; days and hours are not measurable in a run) |
+| Certification scenarios | a scenario run against the participant failed |
+| Actions the role takes part in | never: coverage is reported |
+| The workbench behaved | the workbench itself was at fault, which makes the run unreliable |
+
+```bash
+npm run scenarios -- --report report.html     # scenarios, then the report on the playground's own issuer
+curl -k "https://localhost:7443/control/report.html?participant=<subscriber_id>[&since=<seq>]"
+curl -k "https://localhost:7443/control/report?participant=<subscriber_id>"   # JSON
+```
+
+**Personal data is masked** in the evidence file (`.playground/evidence.jsonl`) and in every report:
+identifiers (PAN, Aadhaar), tax ids, mobile numbers and account numbers keep their last 4; emails
+and UPI ids their first letter and domain; dates of birth and address lines are removed; pincodes
+keep 2 digits; names keep initials. The in-memory log behind the live console keeps bodies as
+received, so you can debug your own messages on your machine. Masked evidence no longer matches its
+signatures, which are checked on arrival. Evidence written before phase 7 was not masked.
+
+A report covers everything the participant exchanged in the window, its own negative tests included:
+use `since=` to judge a clean window.
 
 ## Independent harness
 

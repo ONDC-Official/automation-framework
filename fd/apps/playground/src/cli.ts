@@ -4,7 +4,9 @@
  *
  *   node apps/playground/src/cli.ts [start] [--port 7443] [--host 127.0.0.1] [--origin https://…] [--state .playground] [--http]
  *   node apps/playground/src/cli.ts demo [--state …]          run the built-in demo participant against a fresh playground
- *   node apps/playground/src/cli.ts scenarios [--only 17,34]  run the certification scenarios against a fresh playground's own issuer
+ *   node apps/playground/src/cli.ts scenarios [--only 17,34] [--report report.html]
+ *                                                             run the certification scenarios against a fresh playground's own issuer,
+ *                                                             and optionally write the judge's report
  *   node apps/playground/src/cli.ts keygen                    a signing key pair for your app (libsodium Base64, as the Registry takes it)
  *   node apps/playground/src/cli.ts sign --key <b64> --subscriber <id> --ukid <k> [--body <file>]
  *                                                             an Authorization header for that body (stdin if no file; empty for a GET)
@@ -19,6 +21,8 @@ import { runDemo } from "./demo.ts";
 import { coverageCounts, runScenarios } from "@ondc-fd/fd-scenarios";
 import { scenarioTarget } from "./scenarios.ts";
 import { ErrorCodes, loadErrorCatalogue } from "@ondc-fd/fd-errors";
+import { judge, reportHtml } from "@ondc-fd/fd-judge";
+import { writeFileSync } from "node:fs";
 import { startPlayground } from "./playground.ts";
 
 const { values, positionals } = parseArgs({
@@ -34,6 +38,7 @@ const { values, positionals } = parseArgs({
     ukid: { type: "string" },
     body: { type: "string" },
     only: { type: "string" },
+    report: { type: "string" },
   },
 });
 const command = positionals[0] ?? "start";
@@ -82,6 +87,13 @@ if (command === "scenarios") {
   const c = coverageCounts();
   console.log(`\n${ran.length - failed} of ${ran.length} scenarios passed.`);
   console.log(`Catalogue of 60: ${c.automated} automated, ${c.partial} partial, ${c["needs-feature"]} need a feature, ${c["investor-app"]} need a person (investor-app behaviour), ${c["out-of-scope"]} need the gateway.`);
+  if (values.report) {
+    const participant = pg.identities.DEPOSIT_ISSUER.subscriberId;
+    const exchanges = pg.evidence.since(0);
+    const verdict = judge({ exchanges, participant, role: "DEPOSIT_ISSUER", routes: pg.routes.routes, scenarios: results });
+    writeFileSync(resolve(values.report), reportHtml({ verdict, exchanges, scenarios: results, specVersion: pg.routes.spec.version }));
+    console.log(`Report (${verdict.verdict}): ${resolve(values.report)}`);
+  }
   await pg.close();
   process.exit(failed === 0 ? 0 : 1);
 }

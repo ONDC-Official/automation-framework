@@ -3,7 +3,7 @@
  * over HTTPS. Each scenario is its own test and cites the scenario it covers.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -17,9 +17,10 @@ import { scenarioTarget } from "../src/scenarios.ts";
 
 let pg: Playground;
 let results: ScenarioResult[] = [];
+const stateDir = mkdtempSync(join(tmpdir(), "fd-scenarios-test-"));
 
 before(async () => {
-  pg = await startPlayground({ stateDir: mkdtempSync(join(tmpdir(), "fd-scenarios-test-")), port: 0, callbackDelayMs: 30, realisationDelayMs: 100 });
+  pg = await startPlayground({ stateDir, port: 0, callbackDelayMs: 30, realisationDelayMs: 100 });
   const codes = new ErrorCodes(loadErrorCatalogue(undefined, pg.routes.spec.sha256));
   results = await runScenarios(scenarioTarget({ edge: pg.edge, evidence: pg.evidence, simulator: pg.simulator, codes, registry: pg.registry, clock: pg.clock, identities: pg.identities, participants: () => [] }));
 });
@@ -103,5 +104,35 @@ describe("the scenario and clock control API", () => {
     assert.equal(status, 200);
     assert.deepEqual((body["results"] as ScenarioResult[]).map((r) => [r.number, r.outcome]), [[17, "pass"], [18, "pass"]]);
     assert.equal((await call("POST", "/control/scenarios/run", { to: "nobody.example.in" })).status, 400);
+  });
+});
+
+describe("the judge's report, from the playground", () => {
+  const get = (path: string) => request({ method: "GET", url: `${pg.origin}${path}`, insecureTls: true });
+
+  it("judges the issuer the scenarios ran against: PASS, with the scenarios and every check", async () => {
+    await request({ method: "POST", url: `${pg.origin}/control/scenarios/run`, insecureTls: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ numbers: [17, 37, 52] }) });
+    const r = await get(`/control/report?participant=${pg.identities.DEPOSIT_ISSUER.subscriberId}`);
+    assert.equal(r.status, 200);
+    const { verdict } = JSON.parse(r.body) as { verdict: { verdict: string; checks: { id: string; outcome: string }[] } };
+    assert.equal(verdict.verdict, "PASS", JSON.stringify(verdict.checks.filter((c) => c.outcome === "fail")));
+    assert.deepEqual(verdict.checks.map((c) => c.id).sort(), ["callbacks", "conformance", "coverage", "faults", "outcomes", "receipts", "scenarios", "sla", "workbench"]);
+  });
+
+  it("serves the HTML report, with personal data masked", async () => {
+    const r = await get(`/control/report.html?participant=${pg.identities.DEPOSIT_ISSUER.subscriberId}`);
+    assert.equal(r.status, 200);
+    assert.match(r.body, /FD conformance report/);
+    assert.ok(!r.body.includes("ABCPI1234K") && r.body.includes("XXXXXX234K"));
+  });
+
+  it("refuses a participant it does not know", async () => {
+    assert.equal((await get("/control/report?participant=nobody.example.in")).status, 400);
+  });
+
+  it("writes the evidence file with personal data masked", () => {
+    const file = readFileSync(join(stateDir, "evidence.jsonl"), "utf8");
+    assert.ok(file.includes("XXXXXX234K"), "the party details should be in the evidence, masked");
+    for (const secret of ["ABCPI1234K", "kamala.iyer@example.in", "1964-03-11", "Nungambakkam"]) assert.ok(!file.includes(secret), secret);
   });
 });

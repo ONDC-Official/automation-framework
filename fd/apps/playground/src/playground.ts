@@ -16,6 +16,8 @@ import { loadTemplates } from "@ondc-fd/fd-templates";
 import { istTimestamp, publicKeyObject } from "@ondc-fd/fd-wire";
 import { coverageCounts, loadCatalogue, playable, runScenarios } from "@ondc-fd/fd-scenarios";
 import { scenarioTarget } from "./scenarios.ts";
+import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
+import type { ScenarioOutcome } from "@ondc-fd/fd-judge";
 import type { Participant, StateDir } from "./state.ts";
 import { ensureDir, ensureTls, loadKeys, loadParticipants, saveParticipants } from "./state.ts";
 
@@ -74,7 +76,10 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
   const codes = new ErrorCodes(loadErrorCatalogue(undefined, specSha));
   const templates = loadTemplates(undefined, specSha);
   const keys = loadKeys(state);
-  const evidence = new Evidence({ file: join(state.dir, "evidence.jsonl") });
+  // Personal data is masked in the evidence file; the in-memory log (the live console, on this machine) keeps the bodies as received.
+  const evidence = new Evidence({ file: join(state.dir, "evidence.jsonl"), redact: maskExchange });
+  /** The last scenario run against each issuer, for its report. */
+  const scenarioRuns = new Map<string, ScenarioOutcome[]>();
   const registry = new MemoryRegistry();
 
   const tls = opts.insecureHttp ? undefined : ensureTls(state);
@@ -260,10 +265,31 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
       const numbers = Array.isArray(b["numbers"]) ? (b["numbers"] as unknown[]).map(Number) : undefined;
       try {
         const target = scenarioTarget({ edge: edge!, evidence, simulator, codes, registry, clock, identities, participants: () => participants }, typeof b["to"] === "string" ? (b["to"] as string) : undefined);
-        return json(res, 200, { issuer: target.issuer, results: await runScenarios(target, numbers) });
+        const results = await runScenarios(target, numbers);
+        scenarioRuns.set(target.issuer.subscriberId, results);
+        return json(res, 200, { issuer: target.issuer, results });
       } catch (e) {
         return json(res, 400, { error: (e as Error).message });
       }
+    }
+    if (method === "GET" && (sub === "/report" || sub === "/report.html")) {
+      // ?participant=<subscriber_id>[&since=<seq>]: the judge's verdict on what that participant exchanged with the workbench.
+      const participant = url.searchParams.get("participant") ?? "";
+      const own = Object.values(identities).find((i) => i.subscriberId === participant);
+      const registered = participants.find((x) => x.subscriber_id === participant);
+      const role = own ? (own.role === "INVESTOR_APP" ? "INVESTOR_APP" : "DEPOSIT_ISSUER") : registered?.role;
+      if (!role) return json(res, 400, { error: `name a registered participant: ?participant=<subscriber_id> (${participant || "none given"} is not one)` });
+      const since = Number(url.searchParams.get("since") ?? 0);
+      const exchanges = evidence.since(since);
+      const scenarios = scenarioRuns.get(participant);
+      const verdict = judge({ exchanges, participant, role, routes: routes.routes, ...(scenarios ? { scenarios } : {}) });
+      const input = { verdict, exchanges, ...(scenarios ? { scenarios } : {}), specVersion: routes.spec.version };
+      if (sub === "/report.html") {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.end(reportHtml(input));
+        return;
+      }
+      return json(res, 200, reportJson(input));
     }
     if (sub === "/clock") {
       // The issuer's business clock. POST {"advance": "PT46M"} or {"advanceMs": n} moves it on; {"reset": true} returns to real time.
