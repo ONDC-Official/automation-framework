@@ -163,6 +163,15 @@
       "source": "workbench"
     },
     {
+      "class": "PARTICIPANT",
+      "code": "FD-PARTICIPANT-9102",
+      "meaning": "The path names an application or deposit the authenticated caller does not hold. The signature does not cover the path, so the callee checks the caller against the object it names and refuses rather than disclose it (securitySchemes.ondcSignature; certification scenario 52).",
+      "name": "OBJECT_NOT_HELD_BY_CALLER",
+      "reason": null,
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
       "class": "PAYMENT",
       "code": "FD-PAYMENT-9001",
       "meaning": "The account could not be verified by the method used (penny drop, penny-less or issuer-internal), or the name did not match. `fieldPath` names the account.",

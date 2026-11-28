@@ -63,6 +63,20 @@ export interface OutboundPlan {
   /** For a callback: the request being answered. */
   inReplyTo?: { messageId: string; transactionId: string; context: JsonObject };
   delayMs?: number;
+  /** A deliberate deviation, for scenarios that test how the counterparty rejects it. */
+  fault?: OutboundFault;
+}
+
+/**
+ * A deliberate deviation applied to an outbound message. `beforeSigning` edits the built body
+ * (context included) and the workbench then skips its own schema check, since the message is
+ * meant to be wrong; `afterSigning` changes the bytes sent after the signature was made over the
+ * original. The fault's label is kept in the evidence.
+ */
+export interface OutboundFault {
+  label: string;
+  beforeSigning?: (body: JsonObject) => void;
+  afterSigning?: (raw: string) => string;
 }
 
 export type InboundOutcome =

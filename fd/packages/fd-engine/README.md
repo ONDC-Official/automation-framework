@@ -52,3 +52,4 @@ issuer a choice, the playground makes these. They are playground behaviour, not 
 - **P-6** An application the playground does not know (made before a restart) is answered from
   the templates rather than refused.
 - **P-7** A preview is valid for 30 minutes.
+- **P-8** An application and its deposit are held by the investor app that signed `application_create`; a read or action on them signed by anyone else is refused with `FD-PARTICIPANT-9102` (certification scenario 52). The worked journey's pre-loaded deposit has no holder, so any investor app may read and preview it.

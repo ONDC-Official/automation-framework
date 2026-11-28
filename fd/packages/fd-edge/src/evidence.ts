@@ -25,6 +25,8 @@ export interface Exchange {
   inReplyTo?: string;
   /** Set when the edge answered with a stored response to a repeated message_id. */
   replayOf?: number;
+  /** The deliberate deviation this outbound message carried, if any. */
+  fault?: string;
   findings: Finding[];
   error?: string;
 }

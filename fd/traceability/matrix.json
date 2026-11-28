@@ -1,7 +1,7 @@
 {
   "counts": {
     "action": 60,
-    "error": 59,
+    "error": 60,
     "principle": 14,
     "requirement": 178,
     "scenario": 60,
@@ -632,6 +632,14 @@
       "phase": null,
       "source": "workbench",
       "title": "PARTICIPANT SUBSCRIBER_NOT_REGISTERED (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PARTICIPANT-9102",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PARTICIPANT OBJECT_NOT_HELD_BY_CALLER (transport)"
     },
     {
       "citedBy": [],

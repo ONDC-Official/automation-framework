@@ -1,0 +1,17 @@
+{
+  "name": "@ondc-fd/fd-scenarios",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The 60 FD certification scenarios: a catalogue that says honestly which run today, deliberate faults, and a runner that plays them against an issuer.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ondc-fd/fd-edge": "0.0.0",
+    "@ondc-fd/fd-engine": "0.0.0",
+    "@ondc-fd/fd-errors": "0.0.0",
+    "@ondc-fd/fd-simulator": "0.0.0",
+    "@ondc-fd/fd-wire": "0.0.0"
+  }
+}

@@ -20,6 +20,7 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `packages/fd-engine` | The normative interest computation, withdrawal figures and the quote's `termsDigest`, in exact arithmetic. See `packages/fd-engine/README.md`. |
 | `packages/fd-simulator` | Plays the workbench's side of an exchange. The workbench issuer (`IssuerModel`) answers from the engine; everything else from the templates. |
 | `apps/playground` | The FD playground: see below. |
+| `packages/fd-scenarios` | The 60 certification scenarios: a catalogue saying honestly which run today, deliberate faults, and the runner. See below. |
 | `apps/harness` | **The independent harness**: an FD counterparty built only from the pinned spec, sharing no code with the packages above. See below. |
 | `traceability/matrix.json` | Generated: every action, error code, PRD requirement, design principle, use case and certification scenario. |
 | `tools/spec-check` | Checks the spec for internal consistency. |
@@ -101,13 +102,46 @@ engine, not copied from the examples:
   back exactly.
 
 The index serves the same issuer's scheme and rate card. Where the spec leaves an issuer's choice
-open, the playground's choice is named (P-1 to P-7 in `packages/fd-engine/README.md`).
+open, the playground's choice is named (P-1 to P-8 in `packages/fd-engine/README.md`).
 
 **What it is not, yet.** Withdrawals are previewed but not executed
 (`servicing_request_create` still answers from the templates), and refunds, lifecycle events,
 VKYC sequencing and eligibility outcomes are not modelled. An application the playground does not
 know (one made before a restart) is answered from the templates. Answers sent by the workbench as
 investor app are the spec's examples, personalised and schema-valid.
+
+## Certification scenarios
+
+The 60 scenarios of the protocol repository's testing guide (`upstream/scenarios.json`) are
+catalogued in `packages/fd-scenarios`, each labelled honestly:
+
+| Label | Count | Meaning |
+|---|---|---|
+| automated | 21 | every outcome the scenario names is checked |
+| partial | 5 | part of it is checked; the catalogue says what is not modelled |
+| needs a feature | 31 | the playground issuer does not model it yet (KYC, refunds, renewals, nominee rules, executed withdrawals, grievances) |
+| needs a person | 2 | an investor app's internal behaviour (de-duplication, keeping the highest version) |
+| needs the gateway | 1 | phase 10 |
+
+```bash
+npm run scenarios                     # the 26 playable scenarios against a fresh playground
+npm run scenarios -- --only 17,34     # chosen ones, with skipped ones explained
+```
+
+The runner plays the investor app against an issuer: the playground's own, or a participant
+issuer registered with it (`POST /control/scenarios/run {"numbers": [17, 34], "to": "<subscriber_id>"}`;
+`GET /control/scenarios` lists the catalogue). Each scenario is a list of steps and stops at its
+first failed step; scenario 46 is judged last, over every rejection the run saw.
+
+- **Test clock.** `POST /control/clock {"advance": "PT46M"}` moves the playground issuer's
+  business time (quote expiry, value dates, previews); `{"reset": true}` returns it. Message
+  timestamps and ttl checks stay on real time, so a participant's messages are never refused
+  because a scenario moved the clock. Clock scenarios run only against the playground's own issuer.
+- **Faults.** A request can carry a deliberate deviation (`OutboundPlan.fault`): edited before
+  signing (the workbench then skips its own schema check) or changed after it. The label is kept
+  in the evidence. `packages/fd-scenarios/src/faults.ts` lists them.
+- Each playable scenario is a test citing `@covers scenario:N`, so `npm run trace` reports
+  scenario coverage (26 of 60).
 
 ## Independent harness
 

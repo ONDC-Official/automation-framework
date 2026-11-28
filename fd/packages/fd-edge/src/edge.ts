@@ -424,9 +424,11 @@ export class FdEdge {
       const env = isObj(body["fdEnvelope"]) ? (body["fdEnvelope"] as JsonObject) : (body["fdEnvelope"] = {});
       if (route.kind === "callback") env["inReplyTo"] = plan.inReplyTo!.messageId;
       else delete env["inReplyTo"];
-      messageId = ctx["message_id"] as string;
-      transactionId = ctx["transaction_id"] as string;
-      const check = this.opts.validator.validateAt(route.requestSchema!, body);
+      plan.fault?.beforeSigning?.(body);
+      const sentCtx = isObj(body["context"]) ? (body["context"] as JsonObject) : {};
+      messageId = typeof sentCtx["message_id"] === "string" ? (sentCtx["message_id"] as string) : undefined;
+      transactionId = typeof sentCtx["transaction_id"] === "string" ? (sentCtx["transaction_id"] as string) : undefined;
+      const check = plan.fault?.beforeSigning ? { valid: true, errors: [] } : this.opts.validator.validateAt(route.requestSchema!, body);
       if (!check.valid) {
         const first = firstSchemaError(check.errors);
         findings.push({ severity: "error", code: "WORKBENCH_DEFECT", message: `not sent: the workbench's message is invalid: ${first.message}`, fieldPath: first.fieldPath });
@@ -436,6 +438,7 @@ export class FdEdge {
     }
 
     const authorization = authorizationHeader({ body: raw, privateKey: identity.privateKey, subscriberId: identity.subscriberId, uniqueKeyId: identity.uniqueKeyId });
+    if (plan.fault?.afterSigning) raw = plan.fault.afterSigning(raw);
     let status: number | null = null;
     let responseBody = "";
     let error: string | undefined;
@@ -469,6 +472,7 @@ export class FdEdge {
       ...(messageId ? { messageId } : {}),
       ...(transactionId ? { transactionId } : {}),
       ...(plan.inReplyTo ? { inReplyTo: plan.inReplyTo.messageId } : {}),
+      ...(plan.fault ? { fault: plan.fault.label } : {}),
       findings,
       ...(error ? { error } : {}),
     });
