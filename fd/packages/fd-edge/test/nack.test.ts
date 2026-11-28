@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { ErrorCodes } from "@ondc-fd/fd-errors";
 import { loadRouteTable } from "@ondc-fd/fd-routes";
 import { FdValidator } from "@ondc-fd/fd-schemas";
-import { Evidence, FdEdge, firstSchemaError, MemoryRegistry } from "../src/index.ts";
+import { Evidence, FdEdge, firstSchemaError, MemoryRegistry, uriWithin } from "../src/index.ts";
 
 const routes = loadRouteTable();
 const validator = new FdValidator();
@@ -34,5 +34,18 @@ describe("firstSchemaError", () => {
   it("points at the missing property, not its parent", () => {
     const r = validator.def("Money", { amount: "1.00", currency: "INR" });
     assert.equal(firstSchemaError(r.errors).fieldPath, "/minorUnits");
+  });
+});
+
+describe("uriWithin — a sender's URI against its registered subscriber_url", () => {
+  it("admits the same URI and one under it at a path boundary", () => {
+    assert.equal(uriWithin("https://a.in/fd/v0.1", "https://a.in/fd/v0.1"), true);
+    assert.equal(uriWithin("https://a.in/fd/v0.1/investor-app", "https://a.in/fd/v0.1"), true);
+    assert.equal(uriWithin("https://a.in/fd/v0.1/", "https://a.in/fd/v0.1/"), true);
+  });
+  it("refuses a URI that only shares a string prefix", () => {
+    assert.equal(uriWithin("https://a.in/fdevil", "https://a.in/fd"), false);
+    assert.equal(uriWithin("https://a.in.evil.example/fd", "https://a.in"), false);
+    assert.equal(uriWithin("https://b.in/fd", "https://a.in/fd"), false);
   });
 });

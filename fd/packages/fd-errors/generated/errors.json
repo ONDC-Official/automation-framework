@@ -433,6 +433,15 @@
       "source": "workbench"
     },
     {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-9111",
+      "meaning": "The path or correlation names an object — an application, quote, deposit, consent, servicing request, grievance, document, scheme, rate card or participant — that the recipient does not hold. The spec has no not-found code; a recipient must not answer for an object it does not hold.",
+      "name": "UNKNOWN_OBJECT",
+      "reason": null,
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
       "class": "SERVICING",
       "code": "FD-SERVICING-0001",
       "meaning": "The withdrawal cites no preview, an unknown one, or one past its `validUntil`. Preview again and cite the new `previewId`.",

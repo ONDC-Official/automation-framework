@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Role } from "@ondc-fd/fd-routes";
 import type { RegistryRecord } from "@ondc-fd/fd-edge";
@@ -25,9 +26,20 @@ export function loadKeys(state: StateDir): Record<Role, KeyPair> {
   return keys;
 }
 
+/** The control API's bearer token, created once (0600) and kept, so a restart does not change it. */
+export function loadControlToken(state: StateDir): string {
+  const file = join(state.dir, "control-token");
+  if (existsSync(file)) return readFileSync(file, "utf8").trim();
+  const token = randomBytes(32).toString("hex");
+  writeFileSync(file, token + "\n", { mode: 0o600 });
+  return token;
+}
+
 export interface Participant extends RegistryRecord {
   /** The role the participant plays against the workbench. */
   role: "INVESTOR_APP" | "DEPOSIT_ISSUER";
+  /** The action groups it declares (x-fd-action-groups). The judge requires only these; absent means all. */
+  actionGroups?: string[];
 }
 
 export function loadParticipants(state: StateDir): Participant[] {
@@ -70,5 +82,6 @@ export function ensureTls(state: StateDir, hostnames: string[] = ["localhost"]):
     );
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyPath, "-out", certPath, "-days", "825", "-config", config], { stdio: "ignore" });
   }
+  chmodSync(keyPath, 0o600); // openssl leaves the key at the default mode; it is a private key
   return { key: readFileSync(keyPath, "utf8"), cert: readFileSync(certPath, "utf8"), certPath };
 }

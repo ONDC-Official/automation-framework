@@ -33,6 +33,16 @@ const NOISE = new Set(["oneOf", "anyOf", "allOf", "if", "not"]);
 const isObj = (v: unknown): v is JsonObject => v !== null && typeof v === "object" && !Array.isArray(v);
 const obliged = (role: Role) => (role === "DEPOSIT_ISSUER" ? "N-02 DEPOSIT_ISSUER" : role === "INVESTOR_APP" ? "N-01 INVESTOR_APP" : "INDEX");
 
+/**
+ * Whether a URI a message names lies within a registered subscriber_url: the same URI, or one
+ * under it at a path boundary — `https://a.in/fd` admits `https://a.in/fd/v0.1`, not `https://a.in/fdx`.
+ */
+export function uriWithin(claimed: string, registered: string): boolean {
+  const base = registered.replace(/\/+$/, "");
+  const uri = claimed.replace(/\/+$/, "");
+  return uri === base || uri.startsWith(`${base}/`);
+}
+
 /** The most specific schema error, as a JSON Pointer into the payload, and its message. */
 export function firstSchemaError(errors: ErrorObject[]): { fieldPath: string; message: string } {
   const leaf = errors.filter((e) => !NOISE.has(e.keyword));
@@ -47,7 +57,15 @@ interface Stored {
   status: number;
   body: string;
   seq: number;
+  /**
+   * When the message stops being valid (timestamp + ttl + skew). After that any copy of it is
+   * refused as MESSAGE_EXPIRED, which is checked before the replay store, so the record can go.
+   */
+  validUntilMs: number;
 }
+
+/** Sweep the replay store at most this often. */
+const SWEEP_EVERY_MS = 60_000;
 
 class Rejection extends Error {
   readonly code: ErrorCode;
@@ -74,6 +92,7 @@ export class FdEdge {
   private readonly matcher: RouteMatcher;
   private readonly opts: EdgeOptions;
   private readonly seen = new Map<string, Stored>();
+  private lastSweep = 0;
   /** Messages being processed, so a concurrent duplicate waits for and replays the first answer. */
   private readonly pending = new Map<string, { digest: string; done: Promise<Stored | undefined> }>();
   private readonly timers = new Set<NodeJS.Timeout>();
@@ -99,6 +118,23 @@ export class FdEdge {
     const id = this.opts.identities[role];
     if (!id) throw new Error(`the workbench holds no ${role} identity`);
     return id;
+  }
+
+  /** Messages held for replay: those still inside their validity window. */
+  replayStoreSize(): number {
+    this.sweep(true);
+    return this.seen.size;
+  }
+
+  /**
+   * Drops replay records whose message can no longer be accepted. Exact, not a fixed retention:
+   * a copy after timestamp + ttl is refused as MESSAGE_EXPIRED before the store is consulted.
+   */
+  private sweep(force = false): void {
+    const now = this.now().getTime();
+    if (!force && now - this.lastSweep < SWEEP_EVERY_MS) return;
+    this.lastSweep = now;
+    for (const [k, v] of this.seen) if (v.validUntilMs < now) this.seen.delete(k);
   }
 
   /** Cancels any callbacks still scheduled. */
@@ -184,6 +220,7 @@ export class FdEdge {
     let signerRecord: RegistryRecord | undefined;
     // The idempotency reservation for this message, settled on every path out of here.
     let reserved: string | undefined;
+    let validUntilMs = 0;
     let settle: (s: Stored | undefined) => void = () => undefined;
     try {
       // Signature, over the raw bytes as received.
@@ -229,6 +266,7 @@ export class FdEdge {
         }
         const validity = messageValidity(String(c["timestamp"]), String(c["ttl"]), this.now(), (this.opts.skewSeconds ?? 30) * 1000);
         if (!validity.ok) throw new Rejection(this.opts.codes.transport("MESSAGE_EXPIRED"), validity.detail, "/context/timestamp");
+        validUntilMs = validity.expiresAt.getTime() + (this.opts.skewSeconds ?? 30) * 1000;
         const isOn = route.action.startsWith("on_");
         const recipientKey = isOn ? "bap_id" : "bpp_id";
         const broadcastAtIndex = route.action === "discovery_schemes_query" && identity.role === "INDEX" && c["bpp_id"] === undefined && c["bpp_uri"] === undefined;
@@ -244,7 +282,7 @@ export class FdEdge {
         }
         const senderUriKey = isOn ? "bpp_uri" : "bap_uri";
         const registered = signer.record.subscriber_url?.replace(/\/+$/, "");
-        if (registered && !String(c[senderUriKey]).startsWith(registered)) {
+        if (registered && !uriWithin(String(c[senderUriKey]), registered)) {
           throw new Rejection(
             this.opts.codes.transport("SENDER_MISMATCH"),
             `${senderUriKey} ${String(c[senderUriKey])} does not agree with ${signer.subscriberId}'s registered subscriber_url ${registered}`,
@@ -314,7 +352,8 @@ export class FdEdge {
       const ex = this.ids(method === "GET" ? replyContext : ctx);
       finish(status, outText, { action: route.action, ...ex }, text);
       if (storeKey) {
-        const stored = { digest, status, body: outText, seq: this.lastSeq() };
+        const stored = { digest, status, body: outText, seq: this.lastSeq(), validUntilMs };
+        this.sweep();
         this.seen.set(storeKey, stored);
         this.pending.delete(storeKey);
         reserved = undefined;

@@ -18,7 +18,7 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `packages/fd-wire` | ONDC signing (Ed25519 + BLAKE-512), byte-identical to ONDC's official SDK, and message time. |
 | `packages/fd-edge` | Serves every FD action at its spec path; checks signature, schema, context and idempotency; sends signed callbacks, webhooks and requests; keeps the evidence log. |
 | `packages/fd-engine` | The normative interest computation, withdrawal figures and the quote's `termsDigest`, in exact arithmetic. See `packages/fd-engine/README.md`. |
-| `packages/fd-simulator` | Plays the workbench's side of an exchange. The workbench issuer (`IssuerModel`) answers from the engine; everything else from the templates. |
+| `packages/fd-simulator` | Plays the workbench's side of an exchange. The workbench issuer and index (`IssuerModel`) answer only from what they hold, computed by the engine; requests the workbench sends as investor app are composed from the templates. |
 | `apps/playground` | The FD playground: see below. |
 | `packages/fd-scenarios` | The 60 certification scenarios: a catalogue saying honestly which run today, deliberate faults, and the runner. See below. |
 | `packages/fd-judge` | The judge: a verdict on a participant from the evidence, the HTML/JSON report, and personal-data masking. See below. |
@@ -26,7 +26,7 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `traceability/matrix.json` | Generated: every action, error code, PRD requirement, design principle, use case and certification scenario. |
 | `tools/spec-check` | Checks the spec for internal consistency. |
 | `tools/generate` | Writes everything under `generated/` and `traceability/`. Refuses while the spec check has an error. |
-| `tools/trace` | Reports which traceability items tests cover (`@covers <id>`). |
+| `tools/trace` | Traceability coverage: actions and error codes measured from the test run's exchanges, the rest from `@covers <id>` tags; a committed floor (`tools/trace/floor.json`) it may not fall below. |
 | `tools/upstream-import` | Exports the protocol repository's corpus into `upstream/`. |
 | `reports/` | Generated reports. Do not edit. |
 
@@ -40,9 +40,10 @@ npm run spec:check      # writes reports/spec-check.{md,json}; exits 1 on any er
 npm run generate        # regenerates the route table, schema bundle, error catalogue, matrix
 npm run generate:check  # fails if a committed generated file is stale
 npm test
-npm run trace           # traceability coverage; --require <kinds> to enforce
 npm run typecheck
-npm run verify          # typecheck, spec check, generate:check and tests, as CI runs them
+npm run verify          # typecheck, spec check, generate:check and tests
+npm run test:trace      # the tests, logging every exchange to .trace/ (what CI runs)
+npm run trace:ci        # coverage from .trace/ and the tags; fails below tools/trace/floor.json
 ```
 
 Node 24 or later runs the TypeScript sources directly; there is no build step.
@@ -77,14 +78,26 @@ npm run harness                    # the independent harness runs its journey ag
    schema (with `fieldPath`), action/path mismatch, expired `ttl`, wrong recipient or sender,
    `message_id` reused with another body, unknown signer, body over 8 MiB.
 3. **Or have the workbench call you** from the console: a request to your issuer, or a webhook
-   to your investor app. Its answer is checked against the spec.
+   to your investor app. Its answer is checked against the spec. `POST /control/investor-app/run
+   {"to": "<subscriber_id>"}` runs the investor-app conformance pack (below) against your app.
 4. **Watch** every exchange in the console, with what the workbench found wrong; the evidence is
    also appended to `.playground/evidence.jsonl`.
 
 A repeated `message_id` with the same body gets the original response, concurrent duplicates
 included. The playground serves HTTPS with a self-signed certificate (`.playground/tls/`),
 because the spec requires `https://` URIs, and accepts self-signed certificates when it calls
-you. Control endpoints are unauthenticated and bound to 127.0.0.1: it is a local tool.
+you. It binds to 127.0.0.1.
+
+**The control API needs a token.** Every `/control/*` call except `GET /control/info` needs the
+header `x-fd-control-token` (or `?token=`, for links and the console's event stream). The token is
+made once and kept in `.playground/control-token` (mode 0600); the console served to a loopback
+browser has it embedded, anyone else is asked for it. The harness reads it with
+`--control-token` or `FD_PLAYGROUND_CONTROL_TOKEN`.
+
+**The workbench's own identities are reserved.** `issuer.fd-workbench.local`,
+`index.fd-workbench.local` and `investor-app.fd-workbench.local` cannot be registered, replaced or
+deleted through `/control/participants`, so no one can swap the workbench's keys in its Registry. A
+participant may declare its `actionGroups` when it registers; the judge then requires only those.
 
 **What the workbench issuer computes.** Calls to the workbench as issuer are answered by the
 engine, not copied from the examples:
@@ -102,14 +115,28 @@ engine, not copied from the examples:
   journey's deposit `FD-EXBANK-0000912233` is pre-loaded, so the spec's preview examples come
   back exactly.
 
-The index serves the same issuer's scheme and rate card. Where the spec leaves an issuer's choice
-open, the playground's choice is named (P-1 to P-8 in `packages/fd-engine/README.md`).
+- Every other operation answers from what the issuer holds: quotes (`quote_read`), consents
+  (`consent_grant` registers those naming this issuer; `consent_withdraw` with the declared
+  consequences), `application_resume` (by the application's `resumeToken`, with the next action,
+  and `RE_QUOTE` once the quote has expired), `eligibility_check` and `kyc_status_read` (gated on
+  a GRANTED consent of the right purpose naming this issuer; ETB/HELD only for a PAN the issuer
+  holds), `payment_read`, `portfolio_query` (under a SERVICING consent), deposit events and
+  documents, servicing requests (acknowledged and held) and grievances (raised, read, updated).
+- **Nothing is invented for an object it does not hold.** An id it does not know is refused with
+  `FD-PROTOCOL-9111 UNKNOWN_OBJECT`; one held through another investor app with
+  `FD-PARTICIPANT-9102`. The worked deposit also holds the spec's own interest certificate and
+  accrual event, each shown only once business time reaches it.
 
-**What it is not, yet.** Withdrawals are previewed but not executed
-(`servicing_request_create` still answers from the templates), and refunds, lifecycle events,
-VKYC sequencing and eligibility outcomes are not modelled. An application the playground does not
-know (one made before a restart) is answered from the templates. Answers sent by the workbench as
-investor app are the spec's examples, personalised and schema-valid.
+The index lists only this issuer: its scheme, rate card and capability profile, and a computed
+`discovery_schemes_query` over its rate card (filters, sort, paging). Where the spec leaves an
+issuer's choice open, the playground's choice is named (P-1 to P-12, at the top of
+`packages/fd-simulator/src/issuer.ts`).
+
+**What it is not, yet.** Servicing requests are acknowledged and held, not executed (no
+withdrawal, closure or nominee change is carried out), and refunds, maturity and renewal, VKYC
+sequencing, grievance resolution and lifecycle events beyond the worked one are not modelled. The
+issuer holds what it holds in memory: after a restart it knows only the worked deposit. Requests
+the workbench sends as investor app are the spec's examples, personalised and schema-valid.
 
 ## Certification scenarios
 
@@ -118,20 +145,23 @@ catalogued in `packages/fd-scenarios`, each labelled honestly:
 
 | Label | Count | Meaning |
 |---|---|---|
-| automated | 21 | every outcome the scenario names is checked |
-| partial | 5 | part of it is checked; the catalogue says what is not modelled |
-| needs a feature | 31 | the playground issuer does not model it yet (KYC, refunds, renewals, nominee rules, executed withdrawals, grievances) |
+| automated | 22 | every outcome the scenario names is checked |
+| partial | 7 | part of it is checked; the catalogue says what is not modelled |
+| needs a feature | 28 | the playground issuer does not model it yet (KYC, refunds, renewals, nominee rules, executed withdrawals, grievance resolution) |
 | needs a person | 2 | an investor app's internal behaviour (de-duplication, keeping the highest version) |
 | needs the gateway | 1 | phase 10 |
 
 ```bash
-npm run scenarios                     # the 26 playable scenarios against a fresh playground
+npm run scenarios                     # the 29 playable scenarios against a fresh playground
 npm run scenarios -- --only 17,34     # chosen ones, with skipped ones explained
 ```
 
 The runner plays the investor app against an issuer: the playground's own, or a participant
 issuer registered with it (`POST /control/scenarios/run {"numbers": [17, 34], "to": "<subscriber_id>"}`;
-`GET /control/scenarios` lists the catalogue). Each scenario is a list of steps and stops at its
+`GET /control/scenarios` lists the catalogue). Scenario 2 (an existing customer) needs a PAN the
+issuer holds: the playground's own uses the worked journey's; for yours, add `"knownPan": "<PAN>"`.
+Scenarios that register a throwaway participant (52, 56) need your issuer to look keys up in the
+playground's Registry. Each scenario is a list of steps and stops at its
 first failed step; scenario 46 is judged last, over every rejection the run saw.
 
 - **Test clock.** `POST /control/clock {"advance": "PT46M"}` moves the playground issuer's
@@ -141,13 +171,41 @@ first failed step; scenario 46 is judged last, over every rejection the run saw.
 - **Faults.** A request can carry a deliberate deviation (`OutboundPlan.fault`): edited before
   signing (the workbench then skips its own schema check) or changed after it. The label is kept
   in the evidence. `packages/fd-scenarios/src/faults.ts` lists them.
-- Each playable scenario is a test citing `@covers scenario:N`, so `npm run trace` reports
-  scenario coverage (26 of 60).
+- Each playable scenario is a test citing `@covers scenario:N`, so the trace reports scenario
+  coverage (29 of 60).
+
+### The investor-app conformance pack
+
+The scenarios test an issuer. For an investor app, the workbench plays the issuer and sends it
+the spec's `on_lifecycle_event` webhook, correctly and broken seven ways
+(`POST /control/investor-app/run {"to": "<subscriber_id>"}`; without `to`, the playground's own):
+
+| Check | The app must |
+|---|---|
+| IA-1 | receipt a correctly signed, schema-valid webhook (HTTP 200 ACK, context echoed) |
+| IA-2 | refuse a body changed after signing |
+| IA-3 | refuse a signer the Registry does not know |
+| IA-4 | refuse a schema-invalid body |
+| IA-5 | refuse a message past `timestamp + ttl` |
+| IA-6 | refuse a `context.action` that is not the path's |
+| IA-7 | answer a redelivery (the same signed bytes) the same way, and refuse a reused `message_id` with another body |
+
+A refusal must be what the spec's `Ack` requires of a callee: HTTP 200, a `NACK` whose error is of
+class PROTOCOL or PARTICIPANT, the received context echoed. The spec gives these cases no code, so
+the code the app chose is reported, not required. The results go into the app's report.
 
 ## Judge and report
 
-`packages/fd-judge` turns the evidence into a verdict on one participant: **PASS**, **FAIL** or
-**NO EVIDENCE**. The same function gives the live verdict (the evidence so far) and the final one.
+`packages/fd-judge` turns the evidence into a verdict on one participant:
+
+- **FAIL**: any check fails.
+- **INCOMPLETE**: nothing fails, but some action the participant must take part in was not
+  exercised, so nothing can be said about it yet. Those are its role's actions in the action groups
+  it declared (`actionGroups`), or in all of them.
+- **PASS**: nothing fails and every such action was exercised.
+- **NO EVIDENCE**: nothing fails and it exchanged nothing with the workbench.
+
+The same function gives the live verdict (the evidence so far) and the final one.
 
 | Check | Fails when |
 |---|---|
@@ -158,19 +216,23 @@ first failed step; scenario 46 is judged last, over every rejection the run saw.
 | Callbacks and webhooks are acknowledged | a callback or webhook the workbench delivered was not ACKed with HTTP 200 |
 | Response times the spec sets | a measurable SLA was exceeded (`P95 ≤ 2s`, `Response: 3 seconds`, a callback in 30 seconds; days and hours are not measurable in a run) |
 | Certification scenarios | a scenario run against the participant failed |
-| Actions the role takes part in | never: coverage is reported |
+| Investor-app conformance pack | a check of the pack failed |
+| Actions the role takes part in | never fails; any action not exercised makes the verdict INCOMPLETE |
 | The workbench behaved | the workbench itself was at fault, which makes the run unreliable |
 
 ```bash
 npm run scenarios -- --report report.html     # scenarios, then the report on the playground's own issuer
-curl -k "https://localhost:7443/control/report.html?participant=<subscriber_id>[&since=<seq>]"
-curl -k "https://localhost:7443/control/report?participant=<subscriber_id>"   # JSON
+TOKEN=$(cat .playground/control-token)
+curl -k -H "x-fd-control-token: $TOKEN" "https://localhost:7443/control/report.html?participant=<subscriber_id>[&since=<seq>]"
+curl -k -H "x-fd-control-token: $TOKEN" "https://localhost:7443/control/report?participant=<subscriber_id>"   # JSON
 ```
 
 **Personal data is masked** in the evidence file (`.playground/evidence.jsonl`) and in every report:
 identifiers (PAN, Aadhaar), tax ids, mobile numbers and account numbers keep their last 4; emails
 and UPI ids their first letter and domain; dates of birth and address lines are removed; pincodes
-keep 2 digits; names keep initials. The in-memory log behind the live console keeps bodies as
+keep 2 digits; names keep initials; place of birth, an address's city and district, estimated
+income and inline document data are masked in full; a body that is not JSON is kept only as its length
+and SHA-256. The in-memory log behind the live console keeps bodies as
 received, so you can debug your own messages on your machine. Masked evidence no longer matches its
 signatures, which are checked on arrival. Evidence written before phase 7 was not masked.
 

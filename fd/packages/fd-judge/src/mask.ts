@@ -9,8 +9,15 @@
  *   dateOfBirth                                                          fully masked
  *   line1, line2, line3, street, landmark                                fully masked
  *   pincode, postalCode                                                  first 2 kept
+ *   city, district (on an address)                                       fully masked
+ *   placeOfBirth, estimatedTotalIncome                                   fully masked
  *   name and the other person-name fields                                initials kept
+ *   data (an inline document: an image of a PAN card, an address proof)  replaced by its size
+ *
+ * A body that is not JSON cannot be masked field by field, so it is not kept: its length and
+ * SHA-256 are, so the record still proves what arrived.
  */
+import { createHash } from "node:crypto";
 import type { Exchange } from "@ondc-fd/fd-edge";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -29,7 +36,11 @@ const initials = (v: string) =>
     .join(" ");
 
 const KEEP_LAST_FOUR = new Set(["taxIdentificationNumber", "mobile", "phone", "accountNumber", "aadhaarNumber", "panNumber"]);
-const FULL = new Set(["dateOfBirth", "line1", "line2", "line3", "street", "landmark"]);
+const FULL = new Set(["dateOfBirth", "line1", "line2", "line3", "street", "landmark", "placeOfBirth"]);
+/** On an address only: elsewhere `city` is a location code (Context.location.city). */
+const ADDRESS_ONLY = new Set(["city", "district"]);
+const isAddress = (o: { [k: string]: Json }) => "line1" in o || "pincode" in o || "postalCode" in o;
+const isDocument = (o: { [k: string]: Json }) => "documentId" in o || "isDataInline" in o;
 const PREFIX_TWO = new Set(["pincode", "postalCode"]);
 const NAMES = new Set(["name", "accountHolderName", "fatherName", "motherName", "spouseName", "guardianName", "nameAsPerPan"]);
 
@@ -53,7 +64,15 @@ export function maskJson<T>(value: T): T {
       const out: { [k: string]: Json } = {};
       // `name` is a person's name only on parties and accounts, not on schemes, nominations' modes or documents' file names.
       const personal = "partyId" in node || "role" in node || "entityClass" in node || "accountNumber" in node || "vpa" in node || "relationship" in node;
-      for (const [k, v] of Object.entries(node)) out[k] = k === "name" && !personal ? v : walk(v, k, key);
+      const address = isAddress(node);
+      const document = isDocument(node);
+      for (const [k, v] of Object.entries(node)) {
+        if (k === "name" && !personal) out[k] = v;
+        else if (address && ADDRESS_ONLY.has(k) && typeof v === "string") out[k] = "[masked]";
+        else if (document && k === "data" && typeof v === "string") out[k] = `[masked: inline document, ${Math.floor((v.replace(/=+$/, "").length * 3) / 4)} bytes]`;
+        else if (k === "estimatedTotalIncome") out[k] = "[masked]";
+        else out[k] = walk(v, k, key);
+      }
       return out;
     }
     return node;
@@ -61,13 +80,14 @@ export function maskJson<T>(value: T): T {
   return walk(value as Json, "", "") as T;
 }
 
-/** A JSON text with personal data masked; text that is not JSON is returned as it is. */
+/** A JSON text with personal data masked. Text that is not JSON is not kept (see above). */
 export function maskText(text: string): string {
   if (!text) return text;
   try {
     return JSON.stringify(maskJson(JSON.parse(text) as Json));
   } catch {
-    return text;
+    const bytes = Buffer.byteLength(text, "utf8");
+    return `[not JSON: ${bytes} bytes, sha256 ${createHash("sha256").update(text, "utf8").digest("hex")}; not kept, it may hold personal data]`;
   }
 }
 

@@ -17,6 +17,8 @@ export interface PlaygroundParts {
   clock: TestClock;
   identities: Record<"DEPOSIT_ISSUER" | "INDEX" | "INVESTOR_APP", Identity>;
   participants: () => Participant[];
+  /** The playground issuer's worked-journey PAN, which it holds a relationship for. */
+  knownPan?: string;
 }
 
 /**
@@ -41,7 +43,7 @@ export function scenarioTarget(p: PlaygroundParts, to?: string): RunTarget {
     codes: p.codes,
     issuer,
     index: { subscriberId: p.identities.INDEX.subscriberId, uri: p.identities.INDEX.uri },
-    ...(isOwn ? { clock: p.clock } : {}),
+    ...(isOwn ? { clock: p.clock, ...(p.knownPan ? { knownPan: p.knownPan } : {}) } : {}),
     register: (s) => p.registry.put({ subscriber_id: s.subscriberId, ukId: s.ukId, signing_public_key: s.publicKey, subscriber_url: s.uri, type: s.role === "INVESTOR_APP" ? "BAP" : "BPP", domain: "ONDC:FIS14:FD", status: "SUBSCRIBED" }),
   };
 }

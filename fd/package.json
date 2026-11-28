@@ -24,7 +24,9 @@
     "playground:keygen": "node apps/playground/src/cli.ts keygen",
     "playground:sign": "node apps/playground/src/cli.ts sign",
     "harness": "node apps/harness/src/cli.ts",
-    "scenarios": "node apps/playground/src/cli.ts scenarios"
+    "scenarios": "node apps/playground/src/cli.ts scenarios",
+    "test:trace": "rm -rf .trace && FD_TRACE_DIR=\"$PWD/.trace\" npm test",
+    "trace:ci": "node tools/trace/src/cli.ts --evidence .trace --floor tools/trace/floor.json"
   },
   "devDependencies": {
     "@types/node": "24.3.0",

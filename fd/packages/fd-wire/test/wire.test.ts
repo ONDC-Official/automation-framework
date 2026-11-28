@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createPublicKey } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
@@ -20,17 +21,27 @@ interface Vector {
   body: string;
   created: string;
   expires: string;
-  privateKey: string;
   publicKey: string;
   subscriberId: string;
   uniqueKeyId: string;
   signingString: string;
   authorization: string;
 }
-const { vectors } = JSON.parse(readFileSync(new URL("./vectors/ondc-sdk-2.1.1.json", import.meta.url), "utf8")) as { vectors: Vector[] };
+const raw = JSON.parse(readFileSync(new URL("./vectors/ondc-sdk-2.1.1.json", import.meta.url), "utf8")) as { vectors: Vector[] };
+/** The libsodium secret key: the 32-byte seed followed by its public key. Derived, never stored. */
+const vectors = raw.vectors.map((v) => ({ ...v, privateKey: Buffer.concat([Buffer.from(v.seedHex, "hex"), Buffer.from(v.publicKey, "base64")]).toString("base64") }));
 
 describe("signing matches ONDC's official SDK (ondc-crypto-sdk-nodejs 2.1.1) byte for byte", () => {
-  it("has the vectors", () => assert.equal(vectors.length, 3));
+  it("has the vectors, and stores no private key", () => {
+    assert.equal(vectors.length, 3);
+    for (const v of raw.vectors) assert.equal((v as unknown as Record<string, unknown>)["privateKey"], undefined);
+  });
+  it("each seed yields its stored public key, so the derived private key is the SDK's", () => {
+    for (const v of vectors) {
+      const pub = createPublicKey(privateKeyObject(Buffer.from(v.seedHex, "hex").toString("base64")));
+      assert.equal((pub.export({ format: "der", type: "spki" }) as Buffer).subarray(12).toString("base64"), v.publicKey);
+    }
+  });
   for (const v of vectors) {
     const label = v.body === "" ? "empty body (a GET)" : JSON.stringify(v.body).slice(0, 30);
     it(`signing string — ${label}`, () => {

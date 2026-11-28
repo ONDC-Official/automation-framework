@@ -67,10 +67,67 @@ describe("generateAll", () => {
 describe("the traceability matrix", () => {
   const m = JSON.parse(readFileSync(join(ROOT, OUTPUTS.traceability), "utf8"));
   it("lists every action, code, requirement, principle, use case and scenario", () => {
-    assert.deepEqual(m.counts, { action: 60, error: 60, requirement: 178, principle: 14, useCase: 81, scenario: 60 });
+    assert.deepEqual(m.counts, { action: 60, error: 61, requirement: 178, principle: 14, useCase: 81, scenario: 60 });
   });
   it("records which actions cite each requirement", () => {
     const item = m.items.find((i: { id: string }) => i.id === "requirement:FD-PRD-09");
     assert.deepEqual(item.citedBy, ["quote_request"]);
   });
+});
+
+describe("the templates carry only what their action declares", () => {
+  type Node = { [k: string]: unknown };
+  const bundle = JSON.parse(readFileSync(new URL("../../../packages/fd-schemas/generated/schemas.json", import.meta.url), "utf8")) as { $defs: Record<string, Node>; actions: Record<string, { request?: Node; response?: Node }> };
+  const templates = JSON.parse(readFileSync(new URL("../../../packages/fd-templates/generated/templates.json", import.meta.url), "utf8")) as { templates: Record<string, { request?: { body: Node }; response?: { body: Node } }> };
+  /** Every property name the schema declares for `message`, through $ref and composition. */
+  const declared = (n: unknown, seen = new Set<string>()): Set<string> => {
+    const out = new Set<string>();
+    const walk = (x: unknown): void => {
+      if (!x || typeof x !== "object") return;
+      const o = x as Node;
+      if (typeof o["$ref"] === "string") {
+        const name = (o["$ref"] as string).replace("#/$defs/", "");
+        if (!seen.has(name)) {
+          seen.add(name);
+          walk(bundle.$defs[name]);
+        }
+      }
+      if (o["properties"] && typeof o["properties"] === "object") for (const k of Object.keys(o["properties"] as Node)) out.add(k);
+      for (const key of ["allOf", "oneOf", "anyOf"]) if (Array.isArray(o[key])) (o[key] as unknown[]).forEach(walk);
+      for (const key of ["then", "else"]) walk(o[key]);
+    };
+    walk(n);
+    return out;
+  };
+  const messageSchemas = (n: unknown, seen = new Set<string>()): unknown[] => {
+    const out: unknown[] = [];
+    const walk = (x: unknown): void => {
+      if (!x || typeof x !== "object") return;
+      const o = x as Node;
+      if (typeof o["$ref"] === "string") {
+        const name = (o["$ref"] as string).replace("#/$defs/", "");
+        if (!seen.has(name)) {
+          seen.add(name);
+          walk(bundle.$defs[name]);
+        }
+      }
+      const props = o["properties"] as Node | undefined;
+      if (props && props["message"]) out.push(props["message"]);
+      for (const key of ["allOf", "oneOf", "anyOf"]) if (Array.isArray(o[key])) (o[key] as unknown[]).forEach(walk);
+    };
+    walk(n);
+    return out;
+  };
+  for (const [action, t] of Object.entries(templates.templates)) {
+    for (const side of ["request", "response"] as const) {
+      const body = t[side]?.body;
+      const schema = bundle.actions[action]?.[side];
+      if (!body || !schema || !body["message"] || typeof body["message"] !== "object") continue;
+      it(`${action} ${side}`, () => {
+        const allowed = new Set(messageSchemas(schema).flatMap((m) => [...declared(m)]));
+        const foreign = Object.keys(body["message"] as Node).filter((k) => !allowed.has(k));
+        assert.deepEqual(foreign, [], `${action} ${side} template carries members its message does not declare`);
+      });
+    }
+  }
 });

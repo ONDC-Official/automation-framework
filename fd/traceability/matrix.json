@@ -1,7 +1,7 @@
 {
   "counts": {
     "action": 60,
-    "error": 60,
+    "error": 61,
     "principle": 14,
     "requirement": 178,
     "scenario": 60,
@@ -872,6 +872,14 @@
       "phase": null,
       "source": "workbench",
       "title": "PROTOCOL MESSAGE_TOO_LARGE (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9111",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL UNKNOWN_OBJECT (transport)"
     },
     {
       "citedBy": [],

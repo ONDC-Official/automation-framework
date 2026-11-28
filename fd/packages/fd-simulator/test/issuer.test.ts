@@ -251,8 +251,9 @@ describe("the version guard", () => {
     assert.equal(errorOf(callbacks(act("nominee_register", id, q, after["version"] as number)).first)?.["code"], "FD-SERVICING-0011");
   });
 
-  it("leaves an application it does not know to the templates (P-6)", () => {
-    assert.equal(act("application_confirm", "APP-UNKNOWN", q, 1), undefined);
+  it("refuses an application it does not hold with FD-PROTOCOL-9111 (P-6)", () => {
+    const o = outcome(act("application_confirm", "APP-UNKNOWN", q, 1));
+    assert.equal(o.kind === "nack" ? o.code : o.kind, "FD-PROTOCOL-9111");
   });
 });
 
@@ -283,5 +284,233 @@ describe("deposits", () => {
     const o = previewOf({ requestType: "NOMINEE_UPDATE" });
     if (o.kind === "nack") assert.equal(o.code, "FD-PARTICIPANT-0003", "a type the scheme does not declare");
     else assert.equal(((o as { body: JsonObject }).body["message"] as JsonObject)["previewApplicable"], false);
+  });
+});
+
+/** Every answer the issuer gives must be one the spec allows: the SYNC response or the callback request. */
+function conforms(action: string, o: InboundOutcome): void {
+  if (o.kind === "sync") {
+    const r = validator.response(action, o.body);
+    assert.ok(r.valid, `${action} response: ${JSON.stringify(r.errors?.slice(0, 3))}`);
+  } else if (o.kind === "async") {
+    for (const f of o.followUps ?? []) {
+      const r = validator.request(f.action, f.body);
+      assert.ok(r.valid, `${f.action} request: ${JSON.stringify(r.errors?.slice(0, 3))}`);
+    }
+  }
+}
+const codeOf = (o: InboundOutcome) => (o.kind === "nack" ? o.code : o.kind);
+
+describe("objects the issuer does not hold (P-6): refused, never invented", () => {
+  const probes: [string, Record<string, string>][] = [
+    ["quote_read", { quoteId: "QT-DOES-NOT-EXIST" }],
+    ["application_read", { applicationId: "APP-DOES-NOT-EXIST" }],
+    ["application_resume", { applicationId: "APP-DOES-NOT-EXIST" }],
+    ["payment_read", { applicationId: "APP-DOES-NOT-EXIST" }],
+    ["deposit_read", { depositId: "FD-DOES-NOT-EXIST" }],
+    ["deposit_accrual_read", { depositId: "FD-DOES-NOT-EXIST" }],
+    ["deposit_events_read", { depositId: "FD-DOES-NOT-EXIST" }],
+    ["document_list", { depositId: "FD-DOES-NOT-EXIST" }],
+    ["document_read", { documentId: "DOC-DOES-NOT-EXIST" }],
+    ["servicing_request_read", { servicingRequestId: "SRQ-DOES-NOT-EXIST" }],
+    ["servicing_request_create", { depositId: "FD-DOES-NOT-EXIST" }],
+    ["servicing_request_preview", { depositId: "FD-DOES-NOT-EXIST" }],
+    ["grievance_read", { grievanceId: "GRV-DOES-NOT-EXIST" }],
+    ["grievance_update", { grievanceId: "GRV-DOES-NOT-EXIST" }],
+    ["consent_withdraw", { consentId: "CNS-DOES-NOT-EXIST" }],
+  ];
+  for (const [action, params] of probes) {
+    it(`${action} on ${Object.values(params)[0]} → FD-PROTOCOL-9111`, () => {
+      const route = routes.routes.find((r) => r.action === action)!;
+      const body = route.method === "GET" ? null : sim.compose(action, params);
+      assert.equal(codeOf(issuer.handle(message(action, body, params))), "FD-PROTOCOL-9111");
+    });
+  }
+  it("the index refuses a scheme, rate card or participant it does not list", () => {
+    const idx: Identity = { ...identity, role: "INDEX" };
+    const ask = (action: string, params: Record<string, string>) => issuer.handle({ ...message(action, null, params), receiver: idx });
+    assert.equal(codeOf(ask("discovery_scheme_read", { schemeId: "SCH-NONE" })), "FD-PROTOCOL-9111");
+    assert.equal(codeOf(ask("discovery_ratecard_read", { rateCardId: "RC-NONE" })), "FD-PROTOCOL-9111");
+    assert.equal(codeOf(ask("discovery_capability_read", { subscriberId: "nobody.example.in" })), "FD-PROTOCOL-9111");
+  });
+  it("a grievance about a subject the caller does not hold is refused", () => {
+    const body = sim.compose("grievance_raise");
+    const g = (body["message"] as JsonObject)["grievance"] as JsonObject;
+    g["raisedAgainst"] = identity.subscriberId;
+    g["subjectType"] = "DEPOSIT";
+    g["subjectRef"] = "FD-DOES-NOT-EXIST";
+    assert.equal(codeOf(issuer.handle(message("grievance_raise", body))), "FD-PROTOCOL-9111");
+  });
+});
+
+describe("objects the issuer holds: answered from its own records, in the spec's shapes", () => {
+  const worked = "FD-EXBANK-0000912233";
+  it("reads back a quote it issued, and only to the app it issued it to", () => {
+    const q = quoted();
+    const o = issuer.handle(message("quote_read", null, { quoteId: String(q["quoteId"]) }));
+    conforms("quote_read", o);
+    assert.deepEqual(((o as { body: JsonObject }).body["message"] as JsonObject)["quote"], q);
+    const other = { ...message("quote_read", null, { quoteId: String(q["quoteId"]) }), signer: { subscriberId: "other.test.local", uniqueKeyId: "k1", record: {} as never } };
+    assert.equal(codeOf(issuer.handle(other)), "FD-PARTICIPANT-9102");
+  });
+
+  it("registers a consent naming it, gates portfolio_query on it, and withdraws it", () => {
+    const grant = sim.compose("consent_grant");
+    const c = ((grant["message"] as JsonObject)["consents"] as JsonObject[])[0]!;
+    assert.equal(codeOf(issuer.handle(message("consent_grant", grant))), "FD-CONSENT-9001", "the template's consent names another issuer");
+    for (const x of (grant["message"] as JsonObject)["consents"] as JsonObject[]) {
+      x["grantedTo"] = identity.subscriberId;
+      x["purpose"] = "SERVICING";
+      x["validFrom"] = "2026-09-01T00:00:00.000+05:30";
+      x["validUntil"] = "2027-09-01T00:00:00.000+05:30";
+    }
+    const granted = issuer.handle(message("consent_grant", grant));
+    conforms("consent_grant", granted);
+    const pq = sim.compose("portfolio_query");
+    const m = pq["message"] as JsonObject;
+    m["consentId"] = "CNS-NOT-GRANTED";
+    assert.equal(codeOf(issuer.handle(message("portfolio_query", pq))), "FD-CONSENT-9001");
+    m["consentId"] = c["consentId"]!;
+    const p = issuer.handle(message("portfolio_query", pq));
+    conforms("portfolio_query", p);
+    const withdrawn = issuer.handle(message("consent_withdraw", sim.compose("consent_withdraw", { consentId: String(c["consentId"]) }), { consentId: String(c["consentId"]) }));
+    conforms("consent_withdraw", withdrawn);
+    assert.equal(codeOf(issuer.handle(message("portfolio_query", pq))), "FD-CONSENT-9001", "a withdrawn consent no longer admits");
+  });
+
+  it("holds the worked deposit's certificate and accrual event, shown only once they exist", () => {
+    const none = issuer.handle(message("document_list", null, { depositId: worked }));
+    assert.deepEqual(((none as { body: JsonObject }).body["message"] as JsonObject)["documents"], [], "not yet issued on the quote day");
+    assert.equal(codeOf(issuer.handle(message("document_read", null, { documentId: "DOC-EXBANK-INT-912233-2627" }))), "FD-PROTOCOL-9111");
+    clock = Date.parse("2027-05-01T10:00:00.000+05:30");
+    const list = issuer.handle(message("document_list", null, { depositId: worked }));
+    conforms("document_list", list);
+    const docs = ((list as { body: JsonObject }).body["message"] as JsonObject)["documents"] as JsonObject[];
+    assert.ok(docs.length > 0);
+    const doc = issuer.handle(message("document_read", null, { documentId: String(docs[0]!["documentId"]) }));
+    conforms("document_read", doc);
+    const ev = issuer.handle(message("deposit_events_read", null, { depositId: worked }));
+    conforms("deposit_events_read", ev);
+    assert.deepEqual((((ev as { body: JsonObject }).body["message"] as JsonObject)["events"] as JsonObject[]).map((e) => e["eventId"]), ["EVT-EXBANK-33119"]);
+  });
+
+  it("acknowledges a servicing request, holds it, and reads it back", () => {
+    const body = sim.compose("servicing_request_create", { depositId: worked });
+    const req = (body["message"] as JsonObject)["servicingRequest"] as JsonObject;
+    req["depositId"] = worked;
+    const created = issuer.handle(message("servicing_request_create", body, { depositId: worked }));
+    conforms("servicing_request_create", created);
+    const read = issuer.handle(message("servicing_request_read", null, { servicingRequestId: String(req["servicingRequestId"]) }));
+    conforms("servicing_request_read", read);
+    assert.equal((((read as { body: JsonObject }).body["message"] as JsonObject)["servicingRequest"] as JsonObject)["state"], "ACKNOWLEDGED");
+    const other = { ...message("servicing_request_create", body, { depositId: worked }), signer: { subscriberId: "other.test.local", uniqueKeyId: "k1", record: {} as never } };
+    assert.equal(codeOf(issuer.handle(other)), "FD-PARTICIPANT-9102", "another app cannot reuse a held request id");
+    const otherRead = { ...message("servicing_request_read", null, { servicingRequestId: String(req["servicingRequestId"]) }), signer: other.signer };
+    assert.equal(codeOf(issuer.handle(otherRead)), "FD-PARTICIPANT-9102");
+  });
+
+  it("raises, reads and updates a grievance on a deposit it holds", () => {
+    const body = sim.compose("grievance_raise");
+    const g = (body["message"] as JsonObject)["grievance"] as JsonObject;
+    g["raisedAgainst"] = identity.subscriberId;
+    g["subjectType"] = "DEPOSIT";
+    g["subjectRef"] = worked;
+    conforms("grievance_raise", issuer.handle(message("grievance_raise", body)));
+    const id = String(g["grievanceId"]);
+    conforms("grievance_read", issuer.handle(message("grievance_read", null, { grievanceId: id })));
+    conforms("grievance_update", issuer.handle(message("grievance_update", sim.compose("grievance_update", { grievanceId: id }), { grievanceId: id })));
+  });
+
+  it("the index answers discovery over its own rate card, in the spec's shape", () => {
+    const idx: Identity = { ...identity, role: "INDEX" };
+    const o = issuer.handle({ ...message("discovery_schemes_query", sim.compose("discovery_schemes_query")), receiver: idx });
+    conforms("discovery_schemes_query", o);
+    const cap = issuer.handle({ ...message("discovery_capability_read", null, { subscriberId: identity.subscriberId }), receiver: idx });
+    conforms("discovery_capability_read", cap);
+  });
+});
+
+describe("eligibility_check (gated by consent, P-10)", () => {
+  const PAN = "ABCPI1234K";
+  function grant(q: JsonObject, applicationId: string, over: (c: JsonObject) => void = () => {}): string {
+    const body = sim.compose("consent_grant");
+    const c = ((body["message"] as JsonObject)["consents"] as JsonObject[])[0]!;
+    Object.assign(c, { grantedTo: identity.subscriberId, dataFiduciary: identity.subscriberId, applicationId, consentId: `CNS-T-${applicationId}`, validFrom: "2026-09-17T09:00:00.000+05:30", validUntil: "2026-09-17T12:00:00.000+05:30" });
+    over(c);
+    (body["message"] as JsonObject)["consents"] = [c];
+    void q;
+    const o = issuer.handle(message("consent_grant", body));
+    assert.equal(o.kind, "sync", JSON.stringify(o));
+    return String(c["consentId"]);
+  }
+  const check = (id: string, q: JsonObject, consentId: string, pan: string) =>
+    callbacks(act("eligibility_check", id, q, 1, (m) => Object.assign(m, { consentId, identifiers: [{ type: "PAN", value: pan }] })));
+
+  it("refuses without a consent, in a callback the spec allows, and changes nothing", () => {
+    const q = quoted();
+    const { applicationId } = create(q);
+    const r = check(applicationId, q, "CNS-NEVER-GRANTED", PAN);
+    assert.equal(errorOf(r.first)?.["code"], "FD-CONSENT-9001");
+    for (const p of r.plans) {
+      const v = validator.request(p.action, p.body);
+      assert.ok(v.valid, JSON.stringify(v.errors?.slice(0, 3)));
+    }
+    assert.equal(read(applicationId)["version"], 1);
+  });
+
+  it("refuses a consent for another purpose, or one that has lapsed", () => {
+    const q = quoted();
+    const { applicationId } = create(q);
+    assert.equal(errorOf(check(applicationId, q, grant(q, applicationId, (c) => (c["purpose"] = "DEPOSIT_BOOKING")), PAN).first)?.["code"], "FD-CONSENT-9001");
+    const { applicationId: a2 } = create(q);
+    const lapsed = grant(q, a2, (c) => (c["validUntil"] = "2026-09-17T09:30:00.000+05:30"));
+    assert.equal(errorOf(check(a2, q, lapsed, PAN).first)?.["code"], "FD-CONSENT-9001");
+  });
+
+  it("answers ETB_CONFIRMED for a PAN the issuer holds and NTB_CONFIRMED otherwise", () => {
+    const q = quoted();
+    const { applicationId } = create(q);
+    const etb = check(applicationId, q, grant(q, applicationId), PAN);
+    assert.equal((etb.first["eligibility"] as JsonObject)["status"], "ETB_CONFIRMED");
+    for (const p of etb.plans) assert.ok(validator.request(p.action, p.body).valid);
+    const { applicationId: a2 } = create(q);
+    assert.equal((check(a2, q, grant(q, a2), "ZZZPZ9999Z").first["eligibility"] as JsonObject)["status"], "NTB_CONFIRMED");
+  });
+});
+
+describe("application_resume (P-9)", () => {
+  it("returns the application and its next step for its own token, and refuses another token", () => {
+    const q = quoted();
+    const { applicationId, result } = create(q);
+    const token = String((result.first["application"] as JsonObject)["resumeToken"]);
+    assert.match(token, /^RSM-/);
+    const ask = (resumeToken: string) => {
+      const body = sim.compose("application_resume", { applicationId });
+      (body["message"] as JsonObject)["resumeToken"] = resumeToken;
+      return issuer.handle(message("application_resume", body, { applicationId }));
+    };
+    const o = ask(token);
+    conforms("application_resume", o);
+    const m = (o as { body: JsonObject }).body["message"] as JsonObject;
+    assert.equal((m["application"] as JsonObject)["applicationId"], applicationId);
+    assert.equal(m["quoteStillValid"], true);
+    assert.ok(["eligibility_check", "party_submit"].includes(String(m["nextAction"])));
+    assert.equal(codeOf(ask("RSM-WRONG")), "FD-PROTOCOL-9111");
+  });
+
+  it("names quote_request and a RE_QUOTE action once the quote has expired", () => {
+    const q = quoted();
+    const { applicationId, result } = create(q);
+    const token = String((result.first["application"] as JsonObject)["resumeToken"]);
+    clock = Date.parse(String(q["validTill"])) + 60_000;
+    const body = sim.compose("application_resume", { applicationId });
+    (body["message"] as JsonObject)["resumeToken"] = token;
+    const o = issuer.handle(message("application_resume", body, { applicationId }));
+    conforms("application_resume", o);
+    const m = (o as { body: JsonObject }).body["message"] as JsonObject;
+    assert.equal(m["nextAction"], "quote_request");
+    assert.equal(m["quoteStillValid"], false);
+    assert.deepEqual(((m["application"] as JsonObject)["actionRequired"] as JsonObject[]).map((a) => a["actionType"]), ["RE_QUOTE"]);
+    assert.equal((m["application"] as JsonObject)["applicationId"], applicationId, "the application keeps its id");
   });
 });
