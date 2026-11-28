@@ -1,6 +1,6 @@
 # FD workbench — handoff notes
 
-_Last updated 28 Nov 2026, during phase 4 (the engine). Read this before you change anything in `fd/`._
+_Last updated 28 Nov 2026, during phase 5 (the independent harness). Read this before you change anything in `fd/`._
 
 ## What we are building
 
@@ -26,9 +26,10 @@ A **standalone FD workbench** for the ONDC fixed-deposit protocol (`ONDC:FIS14:F
 | Baseline + 1: pinned spec, loader, spec checker, 23 reason codes | `feat/fd-standalone-workbench` | #1556 → `main` | Open |
 | 2: generated contract (routes, schema bundle, error catalogue, traceability), upstream corpus, CI | `feat/fd-phase2-generated-contract` | #1557 → phase 1 branch | Open, CI green |
 | 3: playground (fd-wire, fd-edge, fd-simulator, fd-templates, apps/playground), 12 transport codes | `feat/fd-phase3-playground` | #1558 → phase 2 branch | Open, CI green |
-| **4: engine (in progress)** | `feat/fd-phase4-engine` | none yet | Work in progress, pushed. See below |
+| 4: engine (computed answers) | `feat/fd-phase4-engine` | #1559 → phase 3 branch | Open |
+| **5: independent harness** | `feat/fd-phase5-harness` | stacked on #1559 | In progress. See below |
 
-Merge in order: #1556, #1557, #1558, then phase 4. After each merge, retarget the next PR to `main`.
+Merge in order: #1556, #1557, #1558, #1559, then phase 5. After each merge, retarget the next PR to `main`.
 
 Submodule baseline (committed in #1556): every submodule on `main`; `automation-frontend` on `main-tech` (`.gitmodules` records it).
 
@@ -68,8 +69,8 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 | P0/1 | Spec pin, loader, checker | Done (#1556) |
 | 2 | Generated contract, traceability, CI | Done (#1557) |
 | 3 | Playground | Done (#1558) |
-| **4** | **Engine: computed answers** | **In progress** |
-| 5 | Independent harness (a counterparty built only from the spec, sharing no code with the apps) | Not started |
+| 4 | Engine: computed answers | Done (#1559) |
+| **5** | **Independent harness** (a counterparty built only from the spec, sharing no code with the apps) | **In progress** |
 | 6 | Scenario runner, test clock, faults. The 60 certification scenarios (`upstream/scenarios.json`) are the catalogue | Not started |
 | 7 | fd-judge: evidence with personal data masked, verdicts, report | Not started |
 | 8 | fd-certification: plan, Network Admin signing, `/golive` | Not started |
@@ -105,9 +106,18 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 2. **Unit tests**: `packages/fd-engine/test/rules.test.ts` (41) and `packages/fd-simulator/test/issuer.test.ts` (24, including the rate card against `$defs/RateCard` and the spec's quote priced exactly on 2026-09-17).
 3. **Docs**: README (computed issuer answers), `packages/fd-engine/README.md` (I-1..I-3, P-1..P-7). FORMAT unchanged (no generated format changed).
 
-**Still to do in phase 4:** commit, then open a PR stacked on `feat/fd-phase3-playground`.
+Committed and opened as #1559.
 
 Not in phase 4 (left for the scenarios phase): executing withdrawals (`servicing_request_create` still answers from templates), refunds, lifecycle events, VKYC sequencing, eligibility outcomes and a full state machine for every state.
+
+## Phase 5 — the independent harness
+
+`apps/harness`, run with `npm run harness` against a running playground (14 checks); `apps/harness/test/harness.test.ts` (21 tests) starts a fresh playground as a child process and runs the journey over HTTPS.
+
+- **The independence rule** (enforced by the test): harness code imports only `node:*`, `ajv/dist/2020.js`, `ajv-formats`, `yaml` and its own files; it declares no `@ondc-fd/*` dependency and reads no `generated/` file. It reaches the playground only over HTTP (`/control/info`, `/control/participants`, the Registry lookup, the FD paths). The test plants nothing; to check the rule still bites, add a file importing `@ondc-fd/fd-engine` under `apps/harness/src` and watch it fail.
+- **From the spec itself:** routes from `x-fd-*`; schemas by giving the OpenAPI 3.1 document to Ajv 2020; interest from `Compounding`'s text (reproduces the worked example); the digest member list parsed out of `TermsDigest`'s prose; error codes by reason **and class** from `Error.x-fd-error-codes`; expected preview figures from the spec's response examples. Signing is checked against `packages/fd-wire/test/vectors/ondc-sdk-2.1.1.json` (read as data, made by ONDC's SDK).
+- **First run found a harness bug, not a workbench one:** the spec gives `DATA_MISMATCH_WITHIN_APPLICATION` two codes, `FD-PROTOCOL-0012` (within the application) and `FD-IDENTITY-0011` (against the issuer's records). Looking codes up by reason alone is ambiguous; `codeFor` now requires a unique match and takes the class.
+- **Limits:** investor-app role only; it registers through the playground's control API, so a non-playground target needs a Registry entry and a change to `cli.ts`. Not covered yet: the workbench as investor app against a harness issuer, discovery queries, nominee/KYC/consent actions.
 
 ## Interpretation decisions (where the spec's prose left a choice)
 

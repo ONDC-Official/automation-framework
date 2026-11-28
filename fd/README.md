@@ -20,6 +20,7 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `packages/fd-engine` | The normative interest computation, withdrawal figures and the quote's `termsDigest`, in exact arithmetic. See `packages/fd-engine/README.md`. |
 | `packages/fd-simulator` | Plays the workbench's side of an exchange. The workbench issuer (`IssuerModel`) answers from the engine; everything else from the templates. |
 | `apps/playground` | The FD playground: see below. |
+| `apps/harness` | **The independent harness**: an FD counterparty built only from the pinned spec, sharing no code with the packages above. See below. |
 | `traceability/matrix.json` | Generated: every action, error code, PRD requirement, design principle, use case and certification scenario. |
 | `tools/spec-check` | Checks the spec for internal consistency. |
 | `tools/generate` | Writes everything under `generated/` and `traceability/`. Refuses while the spec check has an error. |
@@ -54,6 +55,7 @@ npm run playground                 # https://localhost:7443 — console at /
 npm run playground:demo            # a built-in demo participant runs 23 checks against a fresh playground
 npm run playground:keygen          # a key pair for your app, as the Registry takes it
 npm run playground:sign -- --key <privateKey> --subscriber <id> --ukid <k> --body body.json
+npm run harness                    # the independent harness runs its journey against the playground on :7443
 ```
 
 | What | Where |
@@ -106,3 +108,39 @@ open, the playground's choice is named (P-1 to P-7 in `packages/fd-engine/README
 VKYC sequencing and eligibility outcomes are not modelled. An application the playground does not
 know (one made before a restart) is answered from the templates. Answers sent by the workbench as
 investor app are the spec's examples, personalised and schema-valid.
+
+## Independent harness
+
+`apps/harness` plays an investor app against an FD issuer and index, and judges every answer
+from the spec alone. It **shares no code with the workbench**: it imports only Node, `ajv` and
+`yaml`, and a test fails if it imports a workbench package or reads a generated file. Built from
+the same packages, the demo can only show that the playground agrees with itself; the harness
+can show that it agrees with the spec.
+
+What it derives from the pinned spec itself (checking the pin):
+
+- the actions, paths, modes and callbacks, from the operations' `x-fd-*` extensions;
+- schema validation, by handing the OpenAPI 3.1 document to a stock JSON Schema 2020-12 validator;
+- the interest computation, from `Compounding`'s text (it reproduces the worked example);
+- the terms digest, from `TermsDigest`'s text, reading the member list out of the prose;
+- ONDC signing, checked byte for byte against vectors made with ONDC's official SDK;
+- error codes, looked up by reason and class in the spec's catalogue;
+- expected preview figures, from the spec's own response examples.
+
+```bash
+npm run playground        # in one terminal
+npm run harness           # in another: 14 checks against https://localhost:7443
+npm run harness -- --target https://localhost:9443
+```
+
+The journey: discovery (the scheme's compounding basis), a quote whose digest, signature,
+maturity amount and effective yield recompute, create, a stale and a wrong-digest confirm that
+change nothing, confirm, a changed PAN rejected with its `fieldPath`, payment and booking at the
+quoted amount (recomputed from the deposit's own terms), accrual, both worked previews equal to
+the spec's examples and adding up, a below-minimum partial rejected, a tampered body rejected.
+Every callback and webhook is verified through the Registry and against the schema.
+
+Limits: it plays the investor app only (not an issuer), and it registers itself through the
+playground's control API, so today it runs against the playground. Pointing it at another
+participant needs a Registry entry for the harness and a small change to `cli.ts`.
+
