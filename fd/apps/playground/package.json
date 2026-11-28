@@ -8,6 +8,7 @@
     "@ondc-fd/fd-edge": "0.0.0",
     "@ondc-fd/fd-engine": "0.0.0",
     "@ondc-fd/fd-errors": "0.0.0",
+    "@ondc-fd/fd-judge": "0.0.0",
     "@ondc-fd/fd-routes": "0.0.0",
     "@ondc-fd/fd-scenarios": "0.0.0",
     "@ondc-fd/fd-schemas": "0.0.0",

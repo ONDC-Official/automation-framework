@@ -121,6 +121,9 @@ export class FdEdge {
     const path = "/" + rest.join("/").replace(/\?.*$/, "");
     const findings: Finding[] = [];
     const authorization = typeof req.headers["authorization"] === "string" ? req.headers["authorization"] : undefined;
+    // Who the message says it is from, until its signature verifies.
+    let counterparty = /keyId="([^"|]+)\|/.exec(authorization ?? "")?.[1];
+    let counterpartyVerified = false;
 
     const finish = (status: number, body: string, extra: Partial<Exchange> = {}, raw = "") => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -128,6 +131,7 @@ export class FdEdge {
       this.opts.evidence.record({
         direction: "in",
         role: role ?? segment,
+        ...(counterparty ? { counterparty, counterpartyVerified } : {}),
         action: extra.action ?? null,
         method,
         url: fullUrl,
@@ -198,6 +202,8 @@ export class FdEdge {
         throw new Rejection(code, `${verdict.failure}: ${verdict.detail}`);
       }
       const signer = { subscriberId: verdict.parts.subscriberId, uniqueKeyId: verdict.parts.uniqueKeyId, record: signerRecord! };
+      counterparty = signer.subscriberId;
+      counterpartyVerified = true;
 
       let replyContext: JsonObject;
       let storeKey: string | undefined;
@@ -432,7 +438,7 @@ export class FdEdge {
       if (!check.valid) {
         const first = firstSchemaError(check.errors);
         findings.push({ severity: "error", code: "WORKBENCH_DEFECT", message: `not sent: the workbench's message is invalid: ${first.message}`, fieldPath: first.fieldPath });
-        return this.opts.evidence.record({ direction: "out", role: fromRole, action: route.action, method: route.method, url, requestBody: JSON.stringify(body), status: null, responseBody: "", durationMs: 0, messageId, transactionId, findings });
+        return this.opts.evidence.record({ direction: "out", role: fromRole, counterparty: plan.toSubscriberId, counterpartyVerified: true, action: route.action, method: route.method, url, requestBody: JSON.stringify(body), status: null, responseBody: "", durationMs: 0, messageId, transactionId, findings });
       }
       raw = JSON.stringify(body);
     }
@@ -461,6 +467,8 @@ export class FdEdge {
     return this.opts.evidence.record({
       direction: "out",
       role: fromRole,
+      counterparty: plan.toSubscriberId,
+      counterpartyVerified: true,
       action: route.action,
       method: route.method,
       url,

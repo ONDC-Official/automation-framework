@@ -1,6 +1,6 @@
 # FD workbench — handoff notes
 
-_Last updated 28 Nov 2026, during phase 6 (scenarios, test clock, faults). Read this before you change anything in `fd/`._
+_Last updated 28 Nov 2026, during phase 7 (judge and report). Read this before you change anything in `fd/`._
 
 ## What we are building
 
@@ -28,9 +28,10 @@ A **standalone FD workbench** for the ONDC fixed-deposit protocol (`ONDC:FIS14:F
 | 3: playground (fd-wire, fd-edge, fd-simulator, fd-templates, apps/playground), 12 transport codes | `feat/fd-phase3-playground` | #1558 → phase 2 branch | Open, CI green |
 | 4: engine (computed answers) | `feat/fd-phase4-engine` | #1559 → phase 3 branch | Open |
 | 5: independent harness | `feat/fd-phase5-harness` | #1560 → phase 4 branch | Open, CI green |
-| **6: scenarios, test clock, faults** | `feat/fd-phase6-scenarios` | stacked on #1560 | In progress. See below |
+| 6: scenarios, test clock, faults | `feat/fd-phase6-scenarios` | #1561 → phase 5 branch | Open |
+| **7: judge and report** | `feat/fd-phase7-judge` | stacked on #1561 | In progress. See below |
 
-Merge in order: #1556, #1557, #1558, #1559, #1560, then phase 6. After each merge, retarget the next PR to `main`.
+Merge in order: #1556, #1557, #1558, #1559, #1560, #1561, then phase 7. After each merge, retarget the next PR to `main`.
 
 Submodule baseline (committed in #1556): every submodule on `main`; `automation-frontend` on `main-tech` (`.gitmodules` records it).
 
@@ -72,8 +73,8 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 | 3 | Playground | Done (#1558) |
 | 4 | Engine: computed answers | Done (#1559) |
 | 5 | Independent harness (a counterparty built only from the spec, sharing no code with the apps) | Done (#1560) |
-| 6 | Scenario runner, test clock, faults. The 60 certification scenarios (`upstream/scenarios.json`) are the catalogue | Not started |
-| 7 | fd-judge: evidence with personal data masked, verdicts, report | Not started |
+| 6 | Scenario runner, test clock, faults. The 60 certification scenarios (`upstream/scenarios.json`) are the catalogue | Done (#1561), 26 of 60 playable |
+| **7** | **fd-judge: evidence with personal data masked, verdicts, report** | **In progress** |
 | 8 | fd-certification: plan, Network Admin signing, `/golive` | Not started |
 | 9 | Website (frontend on `main-tech`) + session handoff (decision 3) + deploy | Not started |
 | 10 | Gateway mode for preprod/prod (decision 4). Needs spec changes, see below | Not started |
@@ -130,6 +131,17 @@ Not in phase 4 (left for the scenarios phase): executing withdrawals (`servicing
 - **Found and fixed:** the playground issuer let any investor app read any application or deposit (scenario 52). It now refuses with a new workbench code `FD-PARTICIPANT-9102 OBJECT_NOT_HELD_BY_CALLER` (P-8). Checked by disabling the holder check: scenario 52 fails and shows the leak.
 - **Open with the working group:** scenario 16 wants reserved enum values refused as ELIGIBILITY or PRODUCT; the issuer answers a reserved servicing type as not declared (PARTICIPANT, as scenario 15 wants). The spec gives no code for scenario 52's refusal.
 - **Next for coverage** (each unlocks several scenarios): executing servicing requests (5, 25–27, 31–33, 42), nomination validation (21, 22, 24, 40, 41), KYC and VKYC (1 fully, 9, 11, 59), payment failure fixture (10), lifecycle events (4, 13, 14, 44).
+
+## Phase 7 — judge and report
+
+`packages/fd-judge` (`judge`, `reportHtml`, `reportJson`, `maskExchange`), `/control/report?participant=…[&since=…]` and `/control/report.html`, `npm run scenarios -- --report file.html`. Tests: `packages/fd-judge/test/judge.test.ts` (each check made to fail on crafted evidence; masking field by field), report and masked-file tests in `apps/playground/test/scenarios.test.ts`.
+
+- **Attribution:** every Exchange now has `counterparty` (addressee of an outbound message; signer of an inbound one, or what it claimed, with `counterpartyVerified: false`, when its signature failed).
+- **Masking:** `Evidence({ redact })` masks what goes to the file; the in-memory log (live console) stays raw. Reports are always masked. Evidence files written before this phase were not masked.
+- **Business refusals are outcomes, not conformance failures:** a code whose class is not PROTOCOL, PARTICIPANT or TECHNICAL is listed under "declined for business reasons". Found by judging the independent harness as a participant: its deliberate below-minimum preview had counted as a failure.
+- **Coverage** counts every action the role is sender or receiver of (found the same way: it first used the issuer's view for both roles).
+- **SLA:** only `P95 ≤ Ns`, `Response: N seconds` and `N seconds` callback deadlines are measurable in a run; hours and days are not judged.
+- **Not done (HLD fd-judge):** persistence in Mongo, judging a named run/session (today: a participant and a `since` window), live push of the verdict to the console.
 
 ## Interpretation decisions (where the spec's prose left a choice)
 
