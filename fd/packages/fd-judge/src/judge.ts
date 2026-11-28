@@ -11,8 +11,18 @@
  *   receipts         every callback and webhook the workbench delivered is acknowledged
  *   sla              the spec's response times that a run can measure
  *   scenarios        certification scenarios run against the participant, when there are any
- *   coverage         which of the role's actions were exercised (reported, never failing)
+ *   investor-app-pack  the investor-app conformance pack, when it was run against the participant
+ *   coverage         which of the role's actions were exercised
  *   workbench        the workbench's own defects, which make the run unreliable
+ *
+ * The verdict:
+ *   FAIL          any check fails
+ *   INCOMPLETE    nothing fails, but some action the participant must take part in was not
+ *                 exercised — so nothing can be said about it yet
+ *   PASS          nothing fails and every such action was exercised
+ *   NO EVIDENCE   nothing fails and the participant exchanged nothing with the workbench
+ * The actions it must take part in are its role's, in the action groups it declares
+ * (`actionGroups`; all of them when it declares none).
  */
 import type { Exchange } from "@ondc-fd/fd-edge";
 import type { Route } from "@ondc-fd/fd-routes";
@@ -26,7 +36,7 @@ export interface CheckItem {
 }
 
 export interface Check {
-  id: "conformance" | "outcomes" | "faults" | "callbacks" | "receipts" | "sla" | "scenarios" | "coverage" | "workbench";
+  id: "conformance" | "outcomes" | "faults" | "callbacks" | "receipts" | "sla" | "scenarios" | "investor-app-pack" | "coverage" | "workbench";
   title: string;
   outcome: Outcome;
   summary: string;
@@ -41,15 +51,22 @@ export interface ScenarioOutcome {
   steps?: { name: string; ok: boolean; detail: string }[];
 }
 
+export interface PackCheck {
+  id: string;
+  name: string;
+  outcome: "pass" | "fail";
+  steps?: { name: string; ok: boolean; detail: string }[];
+}
+
 export interface Verdict {
   participant: string;
   role: "DEPOSIT_ISSUER" | "INVESTOR_APP";
-  verdict: "PASS" | "FAIL" | "NO EVIDENCE";
+  verdict: "PASS" | "INCOMPLETE" | "FAIL" | "NO EVIDENCE";
   judgedAt: string;
   window: { fromSeq: number; toSeq: number; from?: string; to?: string };
   counts: { exchanges: number; fromParticipant: number; toParticipant: number };
   checks: Check[];
-  coverage: { required: string[]; exercised: string[] };
+  coverage: { required: string[]; exercised: string[]; actionGroups: string[] };
 }
 
 export interface JudgeInput {
@@ -58,6 +75,13 @@ export interface JudgeInput {
   role: "DEPOSIT_ISSUER" | "INVESTOR_APP";
   routes: Route[];
   scenarios?: ScenarioOutcome[];
+  /** The investor-app conformance pack's checks, when it was run against the participant. */
+  investorAppChecks?: PackCheck[];
+  /**
+   * The action groups the participant declares (DISCOVERY, BOOKING, SERVICING, DOCUMENTS,
+   * GRIEVANCE). Only their actions are required for PASS. Absent or empty: every group.
+   */
+  actionGroups?: string[];
   /** How long a callback may still be on its way before it counts as missing, ms. */
   callbackGraceMs?: number;
   now?: number;
@@ -217,21 +241,42 @@ export function judge(input: JudgeInput): Verdict {
     });
   }
 
+  // ── the investor-app conformance pack ──
+  if (input.investorAppChecks && input.investorAppChecks.length > 0) {
+    const failed = input.investorAppChecks.filter((c) => c.outcome === "fail");
+    checks.push({
+      id: "investor-app-pack",
+      title: "Investor-app conformance pack",
+      outcome: failed.length ? "fail" : "pass",
+      summary: `${input.investorAppChecks.length - failed.length} of ${input.investorAppChecks.length} passed`,
+      items: failed.map((c) => ({ message: `${c.id} ${c.name}: ${c.steps?.find((x) => !x.ok)?.detail ?? "failed"}` })),
+    });
+  }
+
   // ── coverage ──
   // Every action the role takes part in: requests it sends or answers, callbacks and webhooks it sends or receives.
-  const required = routes.filter((r) => r.sender === role || r.receiver === role).map((r) => r.action).sort();
+  const groups = input.actionGroups && input.actionGroups.length > 0 ? input.actionGroups : [...new Set(routes.map((r) => r.actionGroup))].sort();
+  const required = routes.filter((r) => (r.sender === role || r.receiver === role) && groups.includes(r.actionGroup)).map((r) => r.action).sort();
   const exercised = [...new Set(mine.filter((e) => e.action && (e.direction === "out" ? e.status !== null && !e.fault && !isNack(e.responseBody) : e.findings.every((f) => f.severity !== "error"))).map((e) => e.action!))].filter((a) => required.includes(a)).sort();
-  checks.push({ id: "coverage", title: `Actions ${role === "DEPOSIT_ISSUER" ? "a deposit issuer" : "an investor app"} takes part in`, outcome: "info", summary: `${exercised.length} of ${required.length} exercised`, items: required.filter((a) => !exercised.includes(a)).map((a) => ({ action: a, message: "not exercised in this run" })) });
+  const missing = required.filter((a) => !exercised.includes(a));
+  checks.push({
+    id: "coverage",
+    title: `Actions ${role === "DEPOSIT_ISSUER" ? "a deposit issuer" : "an investor app"} takes part in (${groups.join(", ")})`,
+    outcome: missing.length ? "not-run" : "pass",
+    summary: `${exercised.length} of ${required.length} exercised${missing.length ? `; ${missing.length} not yet` : ""}`,
+    items: missing.map((a) => ({ action: a, message: "not exercised in this run" })),
+  });
 
   const failing = checks.some((c) => c.outcome === "fail");
   return {
     participant,
     role,
-    verdict: mine.length === 0 ? "NO EVIDENCE" : failing ? "FAIL" : "PASS",
+    // A failed check is evidence of its own (a scenario or pack run), so FAIL comes first.
+    verdict: failing ? "FAIL" : mine.length === 0 ? "NO EVIDENCE" : missing.length > 0 ? "INCOMPLETE" : "PASS",
     judgedAt: new Date(now).toISOString(),
     window: { fromSeq: mine[0]?.seq ?? 0, toSeq: mine.at(-1)?.seq ?? 0, ...(mine[0] ? { from: mine[0].at, to: mine.at(-1)!.at } : {}) },
     counts: { exchanges: mine.length, fromParticipant: inn.length, toParticipant: out.length },
     checks,
-    coverage: { required, exercised },
+    coverage: { required, exercised, actionGroups: groups },
   };
 }

@@ -61,7 +61,7 @@ export function reportHtml(input: ReportInput): string {
 main{max-width:980px;margin:0 auto;display:grid;gap:22px}h1,h2,h3{margin:0;line-height:1.25}h1{font-size:26px}h2{font-size:18px}h3{font-size:15px}
 code,pre{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px}code{background:var(--code);padding:1px 5px;border-radius:4px}
 .meta{color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 16px}.verdict{display:inline-block;font-weight:700;font-size:18px;padding:6px 16px;border-radius:8px}
-.verdict.PASS{background:var(--pass-soft);color:var(--pass)}.verdict.FAIL{background:var(--fail-soft);color:var(--fail)}.verdict.NO{background:var(--code);color:var(--muted)}
+.verdict.PASS{background:var(--pass-soft);color:var(--pass)}.verdict.FAIL{background:var(--fail-soft);color:var(--fail)}.verdict.INCOMPLETE{background:var(--info-soft);color:var(--info)}.verdict.NO{background:var(--code);color:var(--muted)}
 .counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.counts div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px}.counts b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 .check{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.check.fail{border-color:var(--fail)}.check header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}.check .sum{color:var(--muted)}
 .check ul{margin:8px 0 0;padding-left:18px;display:grid;gap:3px}.pill{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 8px;border-radius:99px}

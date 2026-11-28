@@ -20,7 +20,7 @@ after(async () => {
 });
 
 const call = async (method: string, path: string, body?: unknown) => {
-  const res = await request({ method, url: `${pg.origin}${path}`, insecureTls: true, headers: { "content-type": "application/json" }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const res = await request({ method, url: `${pg.origin}${path}`, insecureTls: true, headers: { "content-type": "application/json", "x-fd-control-token": pg.controlToken }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   return { status: res.status, body: JSON.parse(res.body) as Record<string, unknown> };
 };
 
@@ -49,7 +49,7 @@ describe("the control API", () => {
   });
 
   it("serves the Registry lookup the ONDC way", async () => {
-    const res = await request({ method: "POST", url: `${pg.origin}/registry/v2.0/lookup`, insecureTls: true, body: JSON.stringify({ subscriber_id: "issuer.fd-workbench.local", ukId: "wb-issuer-1" }), headers: { "content-type": "application/json" } });
+    const res = await request({ method: "POST", url: `${pg.origin}/registry/v2.0/lookup`, insecureTls: true, body: JSON.stringify({ subscriber_id: "issuer.fd-workbench.local", ukId: "wb-issuer-1" }), headers: { "content-type": "application/json", "x-fd-control-token": pg.controlToken } });
     const list = JSON.parse(res.body) as { signing_public_key: string }[];
     assert.equal(list.length, 1);
     assert.equal(list[0]!.signing_public_key, pg.identities.DEPOSIT_ISSUER.publicKey);
@@ -80,5 +80,52 @@ describe("the control API", () => {
     const r = await call("POST", "/control/send", { action: "quote_request", to: "demo-investor-app.example.in" });
     assert.equal(r.status, 400);
     assert.match(String(r.body["error"]), /goes to a DEPOSIT_ISSUER/);
+  });
+});
+
+describe("the control API is guarded", () => {
+  const bare = (method: string, path: string, headers: Record<string, string> = {}, body?: unknown) =>
+    request({ method, url: `${pg.origin}${path}`, insecureTls: true, headers: { "content-type": "application/json", ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+
+  it("refuses every control call without the token, or with a wrong one", async () => {
+    for (const [method, path] of [["GET", "/control/participants"], ["GET", "/control/exchanges"], ["POST", "/control/clock"], ["POST", "/control/send"], ["GET", "/control/report?participant=x"]] as const) {
+      assert.equal((await bare(method, path, {}, method === "POST" ? {} : undefined)).status, 401, `${method} ${path} without a token`);
+      assert.equal((await bare(method, path, { "x-fd-control-token": "0".repeat(64) }, method === "POST" ? {} : undefined)).status, 401, `${method} ${path} with a wrong token`);
+    }
+  });
+
+  it("leaves the public description and the Registry lookup open", async () => {
+    assert.equal((await bare("GET", "/control/info")).status, 200);
+    assert.equal((await bare("POST", "/registry/v2.0/lookup", {}, { subscriber_id: "issuer.fd-workbench.local" })).status, 200);
+  });
+
+  it("accepts the token as ?token= (for an EventSource or a link)", async () => {
+    assert.equal((await bare("GET", `/control/exchanges?token=${pg.controlToken}`)).status, 200);
+  });
+
+  it("embeds the token in the console only for a browser on this machine", async () => {
+    const page = await bare("GET", "/");
+    assert.ok(page.body.includes(pg.controlToken), "the test connects over loopback");
+    assert.ok(!page.body.includes("__FD_CONTROL_TOKEN__"));
+  });
+});
+
+describe("the workbench's own identities are reserved", () => {
+  for (const [role, id] of [["DEPOSIT_ISSUER", "issuer.fd-workbench.local"], ["INVESTOR_APP", "investor-app.fd-workbench.local"], ["DEPOSIT_ISSUER", "index.fd-workbench.local"]] as const) {
+    it(`refuses to register ${id}, and its Registry key is unchanged`, async () => {
+      const before = await pg.registry.lookup(id);
+      const r = await call("POST", "/control/participants", { role, subscriber_id: id, ukId: before!.ukId, signing_public_key: generateKeyPair().publicKey, subscriber_url: "https://evil.example/fd/v0.1" });
+      assert.equal(r.status, 400);
+      assert.match(String(r.body["error"]), /workbench's own subscriber id/);
+      assert.equal((await pg.registry.lookup(id, before!.ukId))?.signing_public_key, before!.signing_public_key);
+    });
+  }
+  it("refuses to delete a workbench identity", async () => {
+    const r = await call("DELETE", "/control/participants/issuer.fd-workbench.local");
+    assert.equal(r.status, 400);
+    assert.ok(await pg.registry.lookup("issuer.fd-workbench.local"));
+  });
+  it("refuses it from code too, not only over HTTP", () => {
+    assert.throws(() => pg.register({ subscriber_id: "issuer.fd-workbench.local", ukId: "x", signing_public_key: generateKeyPair().publicKey, subscriber_url: "https://e/fd/v0.1", role: "DEPOSIT_ISSUER" }), /workbench's own/);
   });
 });

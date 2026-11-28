@@ -1,6 +1,6 @@
 # FD workbench — handoff notes
 
-_Last updated 28 Nov 2026, during phase 7 (judge and report). Read this before you change anything in `fd/`._
+_Last updated 28 Nov 2026, after phase 7a (audit fixes). Read this before you change anything in `fd/`._
 
 ## What we are building
 
@@ -16,7 +16,7 @@ A **standalone FD workbench** for the ONDC fixed-deposit protocol (`ONDC:FIS14:F
 | 4 | Transport: the workbench uses **option A**, direct participant-to-participant calls found through the Registry, with discovery via the INDEX. The ONDC gateway (needed for broadcast discovery in preprod and prod) is a later phase, **P9**. The spec's CHANGELOG-v0.1.4 E-5 itself says requests "go directly to the callee's subscriber_url". |
 | 5 | Signature scheme (I35): the signature does **not** cover the path (CHANGELOG E-4). |
 | 6 | Source of truth: the pinned spec only (`fd/spec/ondc-fd-protocol.yaml`). From `~/projects/projects/fd-local-setup` only the folder `fd-workbench/fd-protocol` may be used, and only as **data** for cross-checking (see `fd/upstream/`). Nothing else in `fd-local-setup` is used. |
-| 7 | Error codes the spec does not allocate are added as **workbench codes** in `fd/spec/supplements/error-codes.yaml`, never by editing the spec. 90xx are reason codes (23); 91xx are transport codes (13). |
+| 7 | Error codes the spec does not allocate are added as **workbench codes** in `fd/spec/supplements/error-codes.yaml`, never by editing the spec. 90xx are reason codes (23); 91xx are transport codes (14). |
 | 8 | One branch and one PR per phase, each **stacked** on the previous one. |
 
 ## Branches and PRs
@@ -29,9 +29,14 @@ A **standalone FD workbench** for the ONDC fixed-deposit protocol (`ONDC:FIS14:F
 | 4: engine (computed answers) | `feat/fd-phase4-engine` | #1559 → phase 3 branch | Open |
 | 5: independent harness | `feat/fd-phase5-harness` | #1560 → phase 4 branch | Open, CI green |
 | 6: scenarios, test clock, faults | `feat/fd-phase6-scenarios` | #1561 → phase 5 branch | Open |
-| **7: judge and report** | `feat/fd-phase7-judge` | stacked on #1561 | In progress. See below |
+| 7: judge and report | `feat/fd-phase7-judge` | #1562 → phase 6 branch | Open |
+| **7a: audit fixes (hardening)** | `feat/fd-phase7a-hardening` | stacked on #1562 | See "Phase 7a" below |
 
-Merge in order: #1556, #1557, #1558, #1559, #1560, #1561, then phase 7. After each merge, retarget the next PR to `main`.
+Merge in order: #1556, #1557, #1558, #1559, #1560, #1561, #1562, then 7a. After each merge, retarget the next PR to `main`.
+
+- #1556 has no FD CI of its own (the workflow arrives in #1557). Review and merge #1556 and #1557 together.
+- #1534 (`feat/fd-workbench`, another author) is an earlier FD tracking PR, still open. It is not part of this chain and was left alone; its owner should decide whether to close it.
+- GitGuardian flagged #1558 for private keys in `packages/fd-wire/test/vectors/ondc-sdk-2.1.1.json`. They were throwaway test seeds, never real keys; 7a removed them from the file (the tests derive the key from the seed). The commit in #1558's history still has them: mark the GitGuardian incident a false positive (test vector), or rewrite #1558's history (needs the owner).
 
 Submodule baseline (committed in #1556): every submodule on `main`; `automation-frontend` on `main-tech` (`.gitmodules` records it).
 
@@ -41,11 +46,12 @@ See `fd/README.md` (layout, playground usage) and `fd/FORMAT.md` (every generate
 
 ```bash
 cd fd && npm ci
-npm run verify            # typecheck + spec:check + generate:check + tests: what CI runs
+npm run verify            # typecheck + spec:check + generate:check + tests (CI runs the tests as test:trace, then trace:ci)
 npm run generate          # after any change to the spec, the supplement, the upstream fixtures or a generator
 npm run playground        # https://localhost:7443 (console at /)
-npm run playground:demo   # 14 end-to-end checks with a demo participant
-npm run trace             # traceability coverage (@covers tags in tests); 0 so far, by design
+npm run playground:demo   # 23 end-to-end checks with a demo participant
+npm run test:trace        # the tests with every exchange logged to .trace/ (what CI runs)
+npm run trace:ci          # coverage: actions/errors from .trace/, the rest from @covers tags; fails below tools/trace/floor.json
 ```
 
 CI: `.github/workflows/fd.yml` (added in phase 2).
@@ -63,6 +69,9 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
   - all 134 figures equal the spec's examples
 - **Signing must stay byte-identical to ONDC's official SDK** (`packages/fd-wire/test/vectors/ondc-sdk-2.1.1.json`; regenerate with `tools/vectors/`).
 - **The engine must reproduce all 134 reference figures** (`packages/fd-engine/test/figures.test.ts`).
+- **The issuer never invents.** An object it does not hold is refused with `FD-PROTOCOL-9111`; the issuer and index never fall back to templates (`Simulator.handle`). Every answer is checked against the spec's schema in `packages/fd-simulator/test/issuer.test.ts`.
+- **Templates carry only what their action declares** (`tools/generate/test/generate.test.ts`).
+- **Coverage only goes up.** CI fails if measured coverage drops below `tools/trace/floor.json`. When it rises, run `npm run test:trace && npm run trace:ci -- --update-floor` and commit the floor.
 
 ## Phase plan
 
@@ -74,14 +83,15 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 | 4 | Engine: computed answers | Done (#1559) |
 | 5 | Independent harness (a counterparty built only from the spec, sharing no code with the apps) | Done (#1560) |
 | 6 | Scenario runner, test clock, faults. The 60 certification scenarios (`upstream/scenarios.json`) are the catalogue | Done (#1561), 26 of 60 playable |
-| **7** | **fd-judge: evidence with personal data masked, verdicts, report** | **In progress** |
-| 8 | fd-certification: plan, Network Admin signing, `/golive` | Not started |
+| 7 | fd-judge: evidence with personal data masked, verdicts, report | Done (#1562) |
+| 7a | Audit fixes: see below | Done, PR stacked on #1562. 29 of 60 playable |
+| 8 | fd-certification: plan, Network Admin signing, `/golive`. **Blocked on ADR 0001** (`docs/adr/0001-single-process-state.md`): a certification run needs stored runs | Not started |
 | 9 | Website (frontend on `main-tech`) + session handoff (decision 3) + deploy | Not started |
 | 10 | Gateway mode for preprod/prod (decision 4). Needs spec changes, see below | Not started |
 
 ## Phase 4 — where it stands
 
-**Steps 1–3 done (demo, unit tests, docs). 486 tests pass and the demo passes 23/23. Remaining: commit and the stacked PR.**
+**Done and committed as #1559.** (486 tests and the demo's 23 checks passed at the time.)
 
 - **`packages/fd-engine`**, written from the spec's text (`Compounding`, `ClosurePreview`, `TermsDigest`):
   - exact rational arithmetic (`ratio.ts`, BigInt), the three rounding rules, civil dates with month-end roll-back
@@ -143,6 +153,35 @@ Not in phase 4 (left for the scenarios phase): executing withdrawals (`servicing
 - **SLA:** only `P95 ≤ Ns`, `Response: N seconds` and `N seconds` callback deadlines are measurable in a run; hours and days are not judged.
 - **Not done (HLD fd-judge):** persistence in Mongo, judging a named run/session (today: a participant and a `since` window), live push of the verdict to the console.
 
+## Phase 7a — audit fixes
+
+An audit of phases 0–7 found the gaps below; 7a fixes them. 698 tests pass, the demo 23/23.
+
+| # | Gap | Fix |
+|---|---|---|
+| 1 | Private keys in the SDK test vectors (GitGuardian on #1558) | Removed; tests derive them from the seed and check each seed yields its public key. History: see "Branches". |
+| 2 | **The issuer invented answers**: `GET /quotes/QT-DOES-NOT-EXIST` (and applications, deposits, grievances, servicing requests) returned 200 with a template object | The issuer answers every operation from what it holds (P-6, P-8..P-12); unknown → `FD-PROTOCOL-9111`. Index likewise. `Simulator.handle` no longer falls back to templates for the issuer or index. 15 probe tests, and every answer is schema-checked. |
+| 3 | Anyone could re-register the workbench's own ids through `/control/participants` and swap its keys | Its ids are reserved (POST and DELETE refuse them). |
+| 4 | The judge said PASS on a participant that exercised 1 of 60 actions | New verdict INCOMPLETE; coverage counts the role's actions in its declared `actionGroups`. A failed check now gives FAIL even with no exchanges. |
+| 5 | Masking missed place of birth, address city/district, income, inline document data, non-JSON bodies | Masked. |
+| 6 | No check of an investor app; the scenario `to` path (participant issuer) never ran | Investor-app conformance pack (IA-1..IA-7, `packages/fd-scenarios/src/investor-app.ts`, `POST /control/investor-app/run`). `apps/playground/test/participants.test.ts` runs a second playground as the participant: scenarios against its issuer, the pack against its app, and a permissive app that the pack fails. |
+| 7 | The control API was unauthenticated | Token (`.playground/control-token`, header `x-fd-control-token`). |
+| 8 | Traceability: 0/60 actions, 0/61 errors, nothing enforced | Actions and errors measured from the test run's exchanges (`FD_TRACE_DIR`), tags refused for those kinds, a committed floor enforced in CI: now action 25/60, error 16/61, scenario 29/60. |
+| 9 | One process, in memory, no run model, unlike the HLD | Replay records are pruned after ttl + skew. The rest is **ADR 0001, for the owner to decide**. |
+| 10 | (Audit thought the harness read the playground's TLS key) | It did not: it makes its own certificate. The playground's TLS key is now 0600. |
+| 11 | Sender URI check was a bare prefix match (`https://a.in` admitted `https://a.in.evil`) | `uriWithin`: equal, or under it after a `/`. |
+| 12 | This file was stale | Updated. |
+
+Also found and fixed on the way:
+- **Template defect.** The generator harvested the fullest instance of each schema; for a constraint schema like `FromInvestorApp` that was a whole consent_grant body, so 18 templates carried members their action does not declare (`consents` in `eligibility_check`, `deposit`/`event` in callbacks). Harvested instances are now cut to the members their schema declares, and a test checks every template (it fails on the old ones).
+- **Scenarios 2, 7, 19 now play** (existing customer ETB; resume by token; eligibility check without consent). Scenario 2 needs a PAN the issuer holds: `knownPan` in the run body for a participant issuer.
+- `servicing_request_create` checked a reused request id against the deposit's holder instead of the caller.
+- New playground options for tests: `subscriberIds` (a second playground with its own ids), `upstreamRegistry` (it trusts the first one's Registry).
+
+Not changed, and why:
+- 91xx codes are not required of participants in the pack: the spec gives those cases no code. A refusal must still be HTTP 200 NACK, class PROTOCOL or PARTICIPANT, context echoed (the spec's `Ack`).
+- 31 scenarios still need features (executed servicing, nominations, KYC/VKYC, refunds, lifecycle events, grievance resolution). See the catalogue notes.
+
 ## Interpretation decisions (where the spec's prose left a choice)
 
 Engine (in `packages/fd-engine/src/withdrawal.ts`). These match fd-protocol's reference computation on all 134 figures:
@@ -158,13 +197,17 @@ Playground issuer (top of `packages/fd-simulator/src/issuer.ts`). These are play
 - **P-3** `taxProjection` is omitted.
 - **P-4** Payment is realised 1 second after an accepted instruction, and the deposit is booked straight after.
 - **P-5** The quote signature covers the 64 decoded digest bytes.
-- **P-6** An unknown application falls back to template answers.
+- **P-6** The issuer answers only for what it holds: an unknown object is refused with `FD-PROTOCOL-9111 UNKNOWN_OBJECT`. The worked deposit also holds the spec's interest certificate and accrual event, shown once business time reaches them.
 - **P-7** A preview is valid for 30 minutes.
-- **P-8** An application and its deposit are held by the investor app that signed `application_create`; a read or action on them signed by anyone else is refused with `FD-PARTICIPANT-9102` (certification scenario 52). The worked journey's pre-loaded deposit has no holder, so any investor app may read and preview it.
+- **P-8** Every object is held by the investor app that made it (application, quote, consent, servicing request, grievance); anyone else gets `FD-PARTICIPANT-9102` (scenario 52). The worked deposit has no holder.
+- **P-9** `application_resume`: next action by state; `quote_request` plus a `RE_QUOTE` action once the quote has expired.
+- **P-10** KYC standing and ETB rest on the issuer's records: the worked journey holder's PAN, and PANs on deposits it booked.
+- **P-11** The index lists only this issuer (scheme, rate card, capability profile; computed discovery).
+- **P-12** Servicing requests are acknowledged and held, not executed; a second withdrawal in flight → `FD-SERVICING-0004`.
 
 ## To raise with the FD working group (nothing done about these in the spec)
 
-1. **36 workbench error codes** (`spec/supplements/error-codes.yaml`): 23 rejection reasons have no code, and 13 required rejections have neither a code nor a reason (the 13th, `FD-PARTICIPANT-9102 OBJECT_NOT_HELD_BY_CALLER`, added in phase 6 for scenario 52).
+1. **37 workbench error codes** (`spec/supplements/error-codes.yaml`): 23 rejection reasons have no code, and 14 required rejections have neither a code nor a reason (`FD-PARTICIPANT-9102 OBJECT_NOT_HELD_BY_CALLER`, phase 6, scenario 52; `FD-PROTOCOL-9111 UNKNOWN_OBJECT`, phase 7a: the spec has no not-found code).
 2. **Gateway.** None of the 35 operations is routable by the last URL segment, the 13 GETs have no context, and broadcast discovery is SYNC with no callback (`reports/spec-check.md`, rules GW-*). This needs the changelog's R-1 (asynchronous discovery) before P10.
 3. **Recommended spec changes the changelog lists but never made**: R-1 (asynchronous discovery), R-2 (signed preview digest), R-3 (asynchronous `consent_grant`). Plus PROP-001, still "proposed".
 4. **Webhook delivery paths are not in the YAML.** We use `/<action>`, from CHANGELOG E-5.

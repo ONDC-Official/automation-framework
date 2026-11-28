@@ -213,6 +213,11 @@ transportCodes:
     name: MESSAGE_TOO_LARGE
     retryable: false
     meaning: The body exceeds 8 MiB (8,388,608 bytes), the limit on any FD message (Document). Send large documents by `url`.
+  FD-PROTOCOL-9111:
+    class: PROTOCOL
+    name: UNKNOWN_OBJECT
+    retryable: false
+    meaning: The path or correlation names an object — an application, quote, deposit, consent, servicing request, grievance, document, scheme, rate card or participant — that the recipient does not hold. The spec has no not-found code; a recipient must not answer for an object it does not hold.
   FD-PARTICIPANT-9101:
     class: PARTICIPANT
     name: SUBSCRIBER_NOT_REGISTERED

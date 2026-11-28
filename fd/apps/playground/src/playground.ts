@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
@@ -5,8 +6,8 @@ import { createServer as createHttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FdEdge, Evidence, FD_BASE_PATH, MemoryRegistry, readBody, SEGMENT_OF } from "@ondc-fd/fd-edge";
-import type { Exchange, Identity, JsonObject } from "@ondc-fd/fd-edge";
+import { FdEdge, Evidence, FD_BASE_PATH, HttpRegistry, MemoryRegistry, readBody, SEGMENT_OF } from "@ondc-fd/fd-edge";
+import type { Exchange, Identity, JsonObject, Registry, RegistryRecord } from "@ondc-fd/fd-edge";
 import { ErrorCodes, loadErrorCatalogue } from "@ondc-fd/fd-errors";
 import type { Role, RouteTable } from "@ondc-fd/fd-routes";
 import { loadRouteTable } from "@ondc-fd/fd-routes";
@@ -14,12 +15,12 @@ import { FdValidator, loadSchemaBundle } from "@ondc-fd/fd-schemas";
 import { IssuerModel, Simulator, TestClock } from "@ondc-fd/fd-simulator";
 import { loadTemplates } from "@ondc-fd/fd-templates";
 import { istTimestamp, publicKeyObject } from "@ondc-fd/fd-wire";
-import { coverageCounts, loadCatalogue, playable, runScenarios } from "@ondc-fd/fd-scenarios";
+import { coverageCounts, loadCatalogue, playable, runInvestorAppChecks, runScenarios } from "@ondc-fd/fd-scenarios";
 import { scenarioTarget } from "./scenarios.ts";
 import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
-import type { ScenarioOutcome } from "@ondc-fd/fd-judge";
+import type { PackCheck, ScenarioOutcome } from "@ondc-fd/fd-judge";
 import type { Participant, StateDir } from "./state.ts";
-import { ensureDir, ensureTls, loadKeys, loadParticipants, saveParticipants } from "./state.ts";
+import { ensureDir, ensureTls, loadControlToken, loadKeys, loadParticipants, saveParticipants } from "./state.ts";
 
 export const WORKBENCH_IDS: Record<Role, { subscriberId: string; uniqueKeyId: string; type: string }> = {
   DEPOSIT_ISSUER: { subscriberId: "issuer.fd-workbench.local", uniqueKeyId: "wb-issuer-1", type: "BPP" },
@@ -44,6 +45,16 @@ export interface PlaygroundOptions {
   realisationDelayMs?: number;
   /** Accept self-signed certificates when calling counterparties. Default true: the playground is local. */
   insecureOutboundTls?: boolean;
+  /**
+   * Other subscriber ids for the workbench's roles. Only for running a second playground as a
+   * participant against the first (tests); a workbench keeps WORKBENCH_IDS.
+   */
+  subscriberIds?: Partial<Record<Role, string>>;
+  /**
+   * Another Registry's lookup URL, consulted when a subscriber is not in this playground's own.
+   * Lets a second playground act as a participant that trusts the first one's Registry.
+   */
+  upstreamRegistry?: string;
 }
 
 export interface Playground {
@@ -59,8 +70,23 @@ export interface Playground {
   identities: Record<Role, Identity>;
   routes: RouteTable;
   certPath?: string;
+  /** Required on every /control/* call but GET /control/info. Kept in <state>/control-token. */
+  controlToken: string;
   register(p: Participant): void;
   close(): Promise<void>;
+}
+
+export class ReservedIdError extends Error {}
+
+const isLoopback = (req: IncomingMessage) => {
+  const a = req.socket.remoteAddress ?? "";
+  return a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1";
+};
+
+function tokenMatches(given: string, expected: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 const json = (res: ServerResponse, status: number, value: unknown) => {
@@ -80,6 +106,8 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
   const evidence = new Evidence({ file: join(state.dir, "evidence.jsonl"), redact: maskExchange });
   /** The last scenario run against each issuer, for its report. */
   const scenarioRuns = new Map<string, ScenarioOutcome[]>();
+  /** The last investor-app conformance pack run against each investor app, for its report. */
+  const packRuns = new Map<string, PackCheck[]>();
   const registry = new MemoryRegistry();
 
   const tls = opts.insecureHttp ? undefined : ensureTls(state);
@@ -97,7 +125,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
 
   const identityOf = (role: Role): Identity => ({
     role,
-    subscriberId: WORKBENCH_IDS[role].subscriberId,
+    subscriberId: opts.subscriberIds?.[role] ?? WORKBENCH_IDS[role].subscriberId,
     uniqueKeyId: WORKBENCH_IDS[role].uniqueKeyId,
     privateKey: keys[role].privateKey,
     publicKey: keys[role].publicKey,
@@ -114,12 +142,20 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
   for (const id of Object.values(identities)) {
     registry.put({ subscriber_id: id.subscriberId, ukId: id.uniqueKeyId, signing_public_key: id.publicKey, subscriber_url: id.uri, type: WORKBENCH_IDS[id.role].type, domain: "ONDC:FIS14:FD", status: "SUBSCRIBED" });
   }
-  let participants = loadParticipants(state);
+  // The workbench's own subscriber ids are reserved: no participant may register, replace or delete them.
+  const reserved = new Set(Object.values(identities).map((i) => i.subscriberId));
+  let participants = loadParticipants(state).filter((p) => !reserved.has(p.subscriber_id));
   for (const p of participants) registry.put(p);
+  const controlToken = loadControlToken(state);
 
-  edge = new FdEdge({ routes, validator, codes, registry, identities, handler: simulator, evidence, insecureOutboundTls: opts.insecureOutboundTls ?? true });
+  const upstream = opts.upstreamRegistry ? new HttpRegistry(opts.upstreamRegistry, { ttlMs: 0, insecureTls: opts.insecureOutboundTls ?? true }) : undefined;
+  const lookups: Registry = upstream
+    ? { lookup: async (id: string, uk?: string): Promise<RegistryRecord | undefined> => (await registry.lookup(id, uk)) ?? upstream.lookup(id, uk) }
+    : registry;
+  edge = new FdEdge({ routes, validator, codes, registry: lookups, identities, handler: simulator, evidence, insecureOutboundTls: opts.insecureOutboundTls ?? true });
 
   const register = (p: Participant) => {
+    if (reserved.has(p.subscriber_id)) throw new ReservedIdError(`${p.subscriber_id} is the workbench's own subscriber id`);
     publicKeyObject(p.signing_public_key); // throws on a malformed key
     participants = [...participants.filter((x) => x.subscriber_id !== p.subscriber_id), p];
     saveParticipants(state, participants);
@@ -152,8 +188,10 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
       return;
     }
     if (path === "/" || path === "/index.html") {
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end(readFileSync(UI, "utf8"));
+      // The control token is embedded only for a browser on this machine; anyone else types it in.
+      const html = readFileSync(UI, "utf8").replace("__FD_CONTROL_TOKEN__", isLoopback(req) ? controlToken : "");
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(html);
       return;
     }
     json(res, 404, { error: `nothing at ${path}` });
@@ -161,6 +199,11 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
 
   async function control(req: IncomingMessage, res: ServerResponse, sub: string, url: URL): Promise<void> {
     const method = req.method ?? "GET";
+    // Everything but the public description needs the control token: header, or ?token= for an EventSource or a link.
+    if (!(method === "GET" && sub === "/info")) {
+      const given = typeof req.headers["x-fd-control-token"] === "string" ? req.headers["x-fd-control-token"] : (url.searchParams.get("token") ?? "");
+      if (!tokenMatches(given, controlToken)) return json(res, 401, { error: "the control API needs the playground's control token (X-FD-Control-Token header, or ?token=)" });
+    }
     const bodyOf = async () => JSON.parse((await readBody(req, 16 << 20)).toString("utf8") || "{}") as JsonObject;
     if (method === "GET" && sub === "/info") {
       json(res, 200, {
@@ -182,7 +225,13 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
         for (const k of ["subscriber_id", "ukId", "signing_public_key", "subscriber_url"]) {
           if (typeof b[k] !== "string" || (b[k] as string).trim() === "") return json(res, 400, { error: `${k} is required` });
         }
+        const groups = b["actionGroups"];
+        const known = new Set(routes.routes.map((r) => r.actionGroup));
+        if (groups !== undefined && (!Array.isArray(groups) || groups.some((g) => typeof g !== "string" || !known.has(g)))) {
+          return json(res, 400, { error: `actionGroups must be a list of ${[...known].sort().join(", ")}` });
+        }
         const p: Participant = {
+          ...(Array.isArray(groups) && groups.length > 0 ? { actionGroups: [...new Set(groups as string[])].sort() } : {}),
           subscriber_id: String(b["subscriber_id"]),
           ukId: String(b["ukId"]),
           signing_public_key: String(b["signing_public_key"]),
@@ -195,6 +244,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
         try {
           register(p);
         } catch (e) {
+          if (e instanceof ReservedIdError) return json(res, 400, { error: e.message });
           return json(res, 400, { error: `signing_public_key: ${(e as Error).message}` });
         }
         const warning = p.subscriber_url!.startsWith("https://") ? undefined : "subscriber_url is not https://: every bap_uri / bpp_uri must be HTTPS, so messages naming it will fail the schema";
@@ -204,6 +254,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     const del = /^\/participants\/([^/]+)$/.exec(sub);
     if (del && method === "DELETE") {
       const id = decodeURIComponent(del[1]!);
+      if (reserved.has(id)) return json(res, 400, { error: `${id} is the workbench's own subscriber id` });
       participants = participants.filter((p) => p.subscriber_id !== id);
       saveParticipants(state, participants);
       registry.remove(id);
@@ -260,17 +311,34 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
       return json(res, 200, { coverage: coverageCounts(), playable: playable(), scenarios: loadCatalogue() });
     }
     if (method === "POST" && sub === "/scenarios/run") {
-      // {"numbers": [17, 34], "to": "<issuer subscriber_id>"}; both optional (default: every playable scenario, the playground's own issuer).
+      // {"numbers": [17, 34], "to": "<issuer subscriber_id>", "knownPan": "<PAN it holds>"}; all optional (default: every playable scenario, the playground's own issuer).
       const b = await bodyOf();
       const numbers = Array.isArray(b["numbers"]) ? (b["numbers"] as unknown[]).map(Number) : undefined;
       try {
-        const target = scenarioTarget({ edge: edge!, evidence, simulator, codes, registry, clock, identities, participants: () => participants }, typeof b["to"] === "string" ? (b["to"] as string) : undefined);
+        const target = scenarioTarget({ edge: edge!, evidence, simulator, codes, registry, clock, identities, participants: () => participants, ...(issuer.workedPan ? { knownPan: issuer.workedPan } : {}) }, typeof b["to"] === "string" ? (b["to"] as string) : undefined);
+        // A participant issuer names a PAN it holds a relationship for, for scenario 2.
+        if (typeof b["knownPan"] === "string" && target.issuer.subscriberId !== identities.DEPOSIT_ISSUER.subscriberId) target.knownPan = b["knownPan"] as string;
         const results = await runScenarios(target, numbers);
         scenarioRuns.set(target.issuer.subscriberId, results);
         return json(res, 200, { issuer: target.issuer, results });
       } catch (e) {
         return json(res, 400, { error: (e as Error).message });
       }
+    }
+    if (method === "POST" && sub === "/investor-app/run") {
+      // {"to": "<investor app subscriber_id>"}: the workbench, as issuer, sends webhooks to it. Default: the playground's own investor app.
+      const b = await bodyOf();
+      const own = identities.INVESTOR_APP;
+      let app = { subscriberId: own.subscriberId, uri: own.uri };
+      if (typeof b["to"] === "string" && b["to"] !== own.subscriberId) {
+        const found = participants.find((x) => x.subscriber_id === b["to"]);
+        if (!found) return json(res, 400, { error: `no registered participant ${String(b["to"])}` });
+        if (found.role !== "INVESTOR_APP") return json(res, 400, { error: `${String(b["to"])} is registered as ${found.role}; the pack runs against an investor app` });
+        app = { subscriberId: found.subscriber_id, uri: found.subscriber_url! };
+      }
+      const results = await runInvestorAppChecks({ edge: edge!, evidence, simulator, codes, app, insecureTls: opts.insecureOutboundTls ?? true });
+      packRuns.set(app.subscriberId, results);
+      return json(res, 200, { investorApp: app, results });
     }
     if (method === "GET" && (sub === "/report" || sub === "/report.html")) {
       // ?participant=<subscriber_id>[&since=<seq>]: the judge's verdict on what that participant exchanged with the workbench.
@@ -282,7 +350,10 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
       const since = Number(url.searchParams.get("since") ?? 0);
       const exchanges = evidence.since(since);
       const scenarios = scenarioRuns.get(participant);
-      const verdict = judge({ exchanges, participant, role, routes: routes.routes, ...(scenarios ? { scenarios } : {}) });
+      const investorAppChecks = packRuns.get(participant);
+      const asked = url.searchParams.get("groups");
+      const actionGroups = asked ? asked.split(",").map((g) => g.trim()).filter(Boolean) : registered?.actionGroups;
+      const verdict = judge({ exchanges, participant, role, routes: routes.routes, ...(actionGroups ? { actionGroups } : {}), ...(scenarios ? { scenarios } : {}), ...(investorAppChecks ? { investorAppChecks } : {}) });
       const input = { verdict, exchanges, ...(scenarios ? { scenarios } : {}), specVersion: routes.spec.version };
       if (sub === "/report.html") {
         res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -331,6 +402,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     identities,
     routes,
     ...(tls ? { certPath: tls.certPath } : {}),
+    controlToken,
     register,
     close: () =>
       new Promise<void>((resolve) => {

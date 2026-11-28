@@ -1,4 +1,5 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import type { Finding } from "./types.ts";
 
 /**
@@ -59,6 +60,7 @@ export class Evidence {
     this.items.push(item);
     if (this.items.length > this.limit) this.items.shift();
     if (this.file) appendFileSync(this.file, JSON.stringify(this.redact ? this.redact(item) : item) + "\n");
+    traceExchange(item);
     for (const l of this.listeners) l(item);
     return item;
   }
@@ -71,4 +73,33 @@ export class Evidence {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
+}
+
+/**
+ * Evidence-based traceability. With FD_TRACE_DIR set (the test run in CI), every exchange adds
+ * one line to <dir>/exchanges-<pid>.jsonl: its action, direction, whether it conformed (it was
+ * delivered, carried no deliberate fault, and the edge found nothing wrong with it) and the
+ * error codes it carried where a refusal goes (a NACK's error, message.error). No body, URL or identifier is written. `npm run trace --
+ * --evidence <dir>` turns these into action and error coverage.
+ */
+function traceExchange(e: Exchange): void {
+  const dir = process.env["FD_TRACE_DIR"];
+  if (!dir || !e.action) return;
+  // A refusal is where the spec puts one: a NACK's `error`, or `message.error` on a callback or answer.
+  const codes = new Set<string>();
+  const codeAt = (text: string, path: string[]) => {
+    try {
+      let v: unknown = JSON.parse(text);
+      for (const k of path) v = v !== null && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined;
+      if (typeof v === "string") codes.add(v);
+    } catch {
+      /* not JSON */
+    }
+  };
+  codeAt(e.responseBody, ["error", "code"]);
+  codeAt(e.responseBody, ["message", "error", "code"]);
+  codeAt(e.requestBody, ["message", "error", "code"]);
+  const conforming = e.status !== null && !e.fault && e.findings.every((f) => f.severity !== "error");
+  mkdirSync(dir, { recursive: true });
+  appendFileSync(join(dir, `exchanges-${process.pid}.jsonl`), JSON.stringify({ action: e.action, direction: e.direction, conforming, codes: [...codes].sort() }) + "\n");
 }

@@ -18,7 +18,9 @@ const sodium = require("libsodium-wrappers");
     const header = await sdk.createAuthorizationHeader({ body: c.body, privateKey, subscriberId: "fd.example.in", subscriberUniqueKeyId: "k1", created: c.created, expires: c.expires });
     const valid = await sdk.isHeaderValid({ header, body: c.body, publicKey });
     if (!valid) throw new Error("SDK does not verify its own header");
-    vectors.push({ ...c, privateKey, publicKey, subscriberId: "fd.example.in", uniqueKeyId: "k1", signingString, authorization: header });
+    // The private key is not written out: it is seedHex || publicKey, which the tests derive.
+    vectors.push({ ...c, publicKey, subscriberId: "fd.example.in", uniqueKeyId: "k1", signingString, authorization: header });
   }
-  process.stdout.write(JSON.stringify({ generator: "ondc-crypto-sdk-nodejs@2.1.1 + libsodium-wrappers@0.7.15", vectors }, null, 2) + "\n");
+  const note = "Private keys are not stored: each is the libsodium secret key seedHex || publicKey, derived by the tests. The seeds are public test values.";
+  process.stdout.write(JSON.stringify({ generator: "ondc-crypto-sdk-nodejs@2.1.1 + libsodium-wrappers@0.7.15", note, vectors }, null, 2) + "\n");
 })();

@@ -74,7 +74,7 @@ if (command === "scenarios") {
   const pg = await startPlayground({ stateDir, port: 0, callbackDelayMs: 100, realisationDelayMs: 300 });
   const codes = new ErrorCodes(loadErrorCatalogue(undefined, pg.routes.spec.sha256));
   const only = values.only ? values.only.split(",").map((n) => Number(n.trim())) : undefined;
-  const results = await runScenarios(scenarioTarget({ edge: pg.edge, evidence: pg.evidence, simulator: pg.simulator, codes, registry: pg.registry, clock: pg.clock, identities: pg.identities, participants: () => [] }), only);
+  const results = await runScenarios(scenarioTarget({ edge: pg.edge, evidence: pg.evidence, simulator: pg.simulator, codes, registry: pg.registry, clock: pg.clock, identities: pg.identities, participants: () => [], ...(pg.issuer.workedPan ? { knownPan: pg.issuer.workedPan } : {}) }), only);
   const mark = { pass: "PASS", fail: "FAIL", skipped: "skip" } as const;
   for (const r of results) {
     if (r.outcome === "skipped" && !only) continue;
@@ -113,6 +113,10 @@ if (command === "start") {
   console.log(`  registry  ${pg.origin}/registry/v2.0/lookup`);
   if (pg.certPath) console.log(`  TLS       self-signed: ${pg.certPath}`);
   console.log(`  evidence  ${join(stateDir, "evidence.jsonl")}`);
+  console.log(`  control   token in ${join(stateDir, "control-token")} (X-FD-Control-Token); the console on this machine has it already`);
+  if (!["127.0.0.1", "::1", "localhost"].includes(values.host ?? "127.0.0.1")) {
+    console.log(`  WARNING   bound to ${values.host}: the FD paths and the Registry lookup are reachable from the network; /control/* still needs the token`);
+  }
   const stop = async () => {
     await pg.close();
     process.exit(0);

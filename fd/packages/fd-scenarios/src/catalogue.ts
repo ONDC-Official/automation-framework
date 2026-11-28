@@ -24,18 +24,20 @@ export interface ScenarioInfo {
   note: string;
   /** Moves the issuer's business clock: runs only against the playground's own issuer. */
   needsClock?: boolean;
+  /** Needs a PAN the issuer under test knows (RunTarget.knownPan); skipped without one. */
+  needsKnownPan?: boolean;
   /** Tests the workbench's own investor app rather than the issuer under test. */
   againstInvestorApp?: boolean;
 }
 
 const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">> = {
   1: { coverage: "partial", note: "Quote, create, KYC initiation, party details, confirm, payment, booked. The KYC outcome itself (hosted flow, on_kyc_status) is not modelled: kyc_initiate is simply accepted." },
-  2: { coverage: "needs-feature", note: "Eligibility outcomes (ETB_CONFIRMED and the abbreviated journey) are not modelled." },
+  2: { coverage: "partial", needsKnownPan: true, note: "ELIGIBILITY_CHECK consent, eligibility_check on a PAN the issuer holds → ETB_CONFIRMED, then confirm and fund with no party or KYC step, booked as quoted. Pre-fill (prefillAvailable, prefilledParties) is not checked." },
   3: { coverage: "automated", note: "A two-year quarterly-payout deposit is booked; its payout schedule has eight lines that recompute by the normative rules and its maturity amount is the principal." },
   4: { coverage: "needs-feature", note: "Maturity processing and auto-renewal (child deposit with parentDepositId) are not modelled." },
-  5: { coverage: "needs-feature", note: "Withdrawals are previewed but not executed: servicing_request_create still answers from templates." },
+  5: { coverage: "needs-feature", note: "Withdrawals are previewed but not executed: servicing_request_create is acknowledged and held (P-12), not carried out." },
   6: { coverage: "partial", needsClock: true, note: "The quote expires (test clock), confirm is refused with FD-PRODUCT-0007 and the application moves to QUOTE_EXPIRED; a re-quote carries previousQuoteId. Re-binding the same application to the new quote is not modelled." },
-  7: { coverage: "needs-feature", note: "Abandonment and application_resume are not modelled." },
+  7: { coverage: "partial", note: "Create, kyc_initiate, then application_resume with the resumeToken alone returns the same application (id, version, state), a nextAction that is an x-fd-action, and refuses another token. KYC_PENDING itself is not modelled (kyc_initiate is accepted), and that the app resumes on another device is internal to the app." },
   8: { coverage: "needs-feature", note: "Document review and on_action_required (RESUBMIT_DOCUMENT) are not modelled." },
   9: { coverage: "needs-feature", note: "Issuer-hosted KYC and its server leg (on_kyc_status) are not modelled." },
   10: { coverage: "needs-feature", note: "Payment failure on the rails is not modelled: the playground realises every accepted payment (P-4)." },
@@ -47,7 +49,7 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
   16: { coverage: "needs-feature", note: "A reserved enum value (e.g. servicing type LIEN_MARK) is refused today as not declared (PARTICIPANT); the scenario wants ELIGIBILITY or PRODUCT. To settle with the working group." },
   17: { coverage: "automated", note: "A body changed after signing is refused with FD-PROTOCOL-9103." },
   18: { coverage: "automated", note: "A message past timestamp + ttl is refused with FD-PROTOCOL-9105." },
-  19: { coverage: "needs-feature", note: "Consent checks on eligibility_check are not modelled: it is accepted." },
+  19: { coverage: "automated", note: "eligibility_check with no consent, and with a consent for another purpose, is refused with a CONSENT class error and changes nothing; with an ELIGIBILITY_CHECK consent naming the issuer it is answered." },
   20: { coverage: "needs-feature", note: "Booking terms are fixed by the quote in the playground, so a booking at another rate cannot be attempted through the protocol yet." },
   21: { coverage: "needs-feature", note: "The issuer does not validate nominations (appointeeForMinorNominee) yet." },
   22: { coverage: "needs-feature", note: "The issuer does not validate nominations or mark minors and appointees yet." },
@@ -85,9 +87,9 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
   54: { coverage: "automated", note: "A rejected SYNC preview: HTTP 200 with a NACK carrying the FD Error, not a 4xx." },
   55: { coverage: "out-of-scope", note: "Needs the ONDC gateway (phase 10)." },
   56: { coverage: "automated", note: "grievance_update sent by an issuer is refused: an action without on_ comes from the investor app." },
-  57: { coverage: "needs-feature", note: "Grievances are answered from templates; resolution and the investor app's acceptance are not modelled." },
+  57: { coverage: "needs-feature", note: "Grievances are raised, held and updated (P-6), but the issuer never resolves one (on_grievance_status RESOLVED) or acts on the investor app's acceptance." },
   58: { coverage: "automated", note: "sla_escalation is delivered to the issuer's subscriber_url and receipted." },
-  59: { coverage: "needs-feature", note: "KYC status and VKYC sequencing are not modelled." },
+  59: { coverage: "needs-feature", note: "kyc_status_read answers from the issuer's records (P-10), but VKYC sequencing after a HELD standing (on_kyc_status, ActionRequired COMPLETE_VKYC) is not modelled." },
   60: { coverage: "partial", note: "A body over 8 MiB is refused with FD-PROTOCOL-9110. Sending a document by url with urlExpiresAt, and the gateway's 413, are not exercised." },
 };
 

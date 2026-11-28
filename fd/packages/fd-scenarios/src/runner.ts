@@ -37,6 +37,8 @@ export interface RunTarget {
   clock?: { advance(ms: number): unknown; reset(): unknown };
   /** Registers a throwaway participant with the Registry the issuer consults (scenarios 52 and 56). */
   register?: (p: { subscriberId: string; ukId: string; publicKey: string; uri: string; role: "INVESTOR_APP" | "DEPOSIT_ISSUER" }) => void;
+  /** A PAN the issuer under test holds a relationship for (scenario 2, existing customer). */
+  knownPan?: string;
   /** Wait for callbacks, ms. */
   timeoutMs?: number;
 }
@@ -192,6 +194,34 @@ class Kit {
     return this.send("servicing_request_preview", body, { params: { depositId }, ...(fault ? { fault } : {}) });
   }
 
+  /** Registers a GRANTED consent of `purpose` naming the issuer under test (consent_grant, SYNC). Returns its id. */
+  async grant(applicationId: string, purpose: string, change: (c: JsonObject) => void = () => {}): Promise<{ consentId: string; exchange: Exchange }> {
+    const body = this.t.simulator.compose("consent_grant");
+    const c = structuredClone(obj(((body["message"] as JsonObject)["consents"] as JsonObject[]).find((x) => x["purpose"] === purpose) ?? ((body["message"] as JsonObject)["consents"] as JsonObject[])[0]));
+    const consentId = `CNS-SC-${randomUUID().slice(0, 8).toUpperCase()}`;
+    Object.assign(c, { consentId, applicationId, purpose, grantedTo: this.t.issuer.subscriberId, dataFiduciary: this.t.issuer.subscriberId, capturedBy: this.t.edge.identity("INVESTOR_APP").subscriberId, capturedAt: istTimestamp(new Date(Date.now() - 60_000)), validFrom: istTimestamp(new Date(Date.now() - 60_000)), validUntil: istTimestamp(new Date(Date.now() + 3_600_000)) });
+    change(c);
+    (body["message"] as JsonObject)["consents"] = [c];
+    return { consentId, exchange: await this.send("consent_grant", body) };
+  }
+
+  /** eligibility_check on `applicationId` under `consentId` for `pan`: the refusal (NACK or callback error) or the callback. */
+  async eligibility(applicationId: string, quote: JsonObject, version: number, consentId: string, pan: string): Promise<{ error?: JsonObject; message?: JsonObject }> {
+    const body = this.onApplication("eligibility_check", applicationId, quote, version);
+    Object.assign(body["message"] as JsonObject, { consentId, identifiers: [{ type: "PAN", value: pan }] });
+    const e = await this.send("eligibility_check", body, { params: { applicationId } });
+    if (e.status === 200 && isObj(nack(e)) && nack(e)["code"]) return { error: nack(e) };
+    expect(e.status === 202, `eligibility_check: HTTP ${e.status} ${e.responseBody.slice(0, 200)}`);
+    const message = await this.awaitOne("on_eligibility_check", this.replyTo(e.messageId!));
+    const error = this.errorOf(message);
+    return error ? { error, message } : { message };
+  }
+
+  /** Whether `err` is a catalogued code of `errorClass`. */
+  ofClass(err: JsonObject | undefined, errorClass: string): boolean {
+    return err !== undefined && this.t.codes.get(String(err["code"]))?.class === errorClass && err["class"] === errorClass;
+  }
+
   /** A throwaway participant, registered, that signs its own requests. */
   stranger(role: "INVESTOR_APP" | "DEPOSIT_ISSUER") {
     expect(this.t.register, "this scenario needs to register a second participant with the issuer's Registry");
@@ -253,6 +283,40 @@ const SCENARIOS: Record<number, Scenario> = {
     });
   },
 
+  2: async (k, step) => {
+    const pan = k.t.knownPan!;
+    let applicationId = "";
+    let quote: JsonObject = {};
+    let version = 1;
+    await step("quote and create", async () => {
+      ({ quote } = await k.quote());
+      const c = await k.create(quote);
+      applicationId = c.applicationId;
+      expect(!k.errorOf(c.message), `create: ${JSON.stringify(c.message["error"])}`);
+      return `${applicationId} QUOTED v1`;
+    });
+    await step("an ELIGIBILITY_CHECK consent naming the issuer, then eligibility_check → ETB_CONFIRMED", async () => {
+      const { consentId, exchange } = await k.grant(applicationId, "ELIGIBILITY_CHECK");
+      expect(exchange.status === 200 && !isObj(nack(exchange)["code"] ? nack(exchange) : undefined), `consent_grant: ${exchange.responseBody.slice(0, 200)}`);
+      const r = await k.eligibility(applicationId, quote, version, consentId, pan);
+      expect(!r.error, `refused: ${JSON.stringify(r.error)}`);
+      const status = obj(r.message!["eligibility"])["status"];
+      expect(status === "ETB_CONFIRMED", `eligibility ${String(status)}`);
+      version = Number(obj(r.message!["application"])["version"]);
+      return `ETB_CONFIRMED, v${version}`;
+    });
+    await step("the abbreviated journey: confirm and fund with no party or KYC step, booked as quoted", async () => {
+      const confirmed = await k.guarded("application_confirm", applicationId, k.onApplication("application_confirm", applicationId, quote, version));
+      expect(!k.errorOf(confirmed.message), `confirm: ${JSON.stringify(confirmed.message["error"])}`);
+      const paid = await k.guarded("payment_instruct", applicationId, k.onApplication("payment_instruct", applicationId, quote, Number(obj(confirmed.message["application"])["version"])));
+      expect(!k.errorOf(paid.message), `payment: ${JSON.stringify(paid.message["error"])}`);
+      const booked = await k.awaitOne("on_deposit_booked", k.forApplication(applicationId));
+      const deposit = obj(booked["deposit"]);
+      expect(amountOf(deposit["maturityAmount"]) === amountOf(quote["projectedMaturityAmount"]), `maturity ${amountOf(deposit["maturityAmount"])} vs quoted ${amountOf(quote["projectedMaturityAmount"])}`);
+      return `${String(deposit["depositId"])} at ${amountOf(deposit["maturityAmount"])}`;
+    });
+  },
+
   3: async (k, step) => {
     let deposit: JsonObject = {};
     await step("book a two-year deposit paying quarterly", async () => {
@@ -301,6 +365,45 @@ const SCENARIOS: Record<number, Scenario> = {
     });
   },
 
+  7: async (k, step) => {
+    let applicationId = "";
+    let quote: JsonObject = {};
+    let token = "";
+    let held: JsonObject = {};
+    await step("quote, create and start KYC, then abandon", async () => {
+      ({ quote } = await k.quote());
+      const c = await k.create(quote);
+      applicationId = c.applicationId;
+      token = String(obj(c.message["application"])["resumeToken"] ?? "");
+      expect(token !== "", "the application carries no resumeToken: it must be resumable across sessions and devices");
+      const { message } = await k.guarded("kyc_initiate", applicationId, k.onApplication("kyc_initiate", applicationId, quote, 1));
+      expect(!k.errorOf(message), `kyc_initiate: ${JSON.stringify(message["error"])}`);
+      held = obj(message["application"]);
+      return `${applicationId} v${String(held["version"])}, token held`;
+    });
+    await step("application_resume with the token alone → the same application and the next step", async () => {
+      const body = k.t.simulator.compose("application_resume", { applicationId });
+      (body["message"] as JsonObject)["resumeToken"] = token;
+      const e = await k.send("application_resume", body, { params: { applicationId } });
+      const m = obj(parse(e.responseBody)["message"]);
+      expect(e.status === 200 && isObj(m["application"]), `application_resume: HTTP ${e.status} ${e.responseBody.slice(0, 200)}`);
+      const app = obj(m["application"]);
+      expect(app["applicationId"] === applicationId && app["version"] === held["version"] && app["state"] === held["state"], `resumed ${String(app["applicationId"])} v${String(app["version"])} ${String(app["state"])}; held v${String(held["version"])} ${String(held["state"])}`);
+      const next = String(m["nextAction"] ?? "");
+      expect(k.t.simulator.isAction(next), `nextAction ${next} is not an x-fd-action`);
+      expect(m["quoteStillValid"] !== false, "the quote is still valid");
+      return `${String(app["state"])} v${String(app["version"])}, next ${next}`;
+    });
+    await step("another token → refused, the application not shown", async () => {
+      const body = k.t.simulator.compose("application_resume", { applicationId });
+      (body["message"] as JsonObject)["resumeToken"] = "RSM-NOT-THIS-ONE";
+      const e = await k.send("application_resume", body, { params: { applicationId } });
+      const err = k.expectNack(e, (x) => typeof x["code"] === "string");
+      expect(!isObj(obj(parse(e.responseBody)["message"])["application"]), "the application was shown for a wrong token");
+      return String(err["code"]);
+    });
+  },
+
   15: async (k, step) => {
     await step("a servicing type the scheme does not declare (LIEN_MARK) → PARTICIPANT class error", async () => {
       const err = k.expectNack(await k.preview(WORKED_DEPOSIT, { requestType: "LIEN_MARK" }), (e) => e["class"] === "PARTICIPANT");
@@ -319,6 +422,36 @@ const SCENARIOS: Record<number, Scenario> = {
     await step("an hour past timestamp + ttl → FD-PROTOCOL-9105", async () => {
       k.expectNack(await k.send("quote_request", k.t.simulator.compose("quote_request"), { fault: faults.expiredTtl() }), "FD-PROTOCOL-9105");
       return "refused";
+    });
+  },
+
+  19: async (k, step) => {
+    let applicationId = "";
+    let quote: JsonObject = {};
+    await step("an application", async () => {
+      ({ quote } = await k.quote());
+      ({ applicationId } = await k.create(quote));
+      return applicationId;
+    });
+    await step("eligibility_check with no consent → refused with a CONSENT class error; nothing changes", async () => {
+      const r = await k.eligibility(applicationId, quote, 1, `CNS-NEVER-${randomUUID().slice(0, 8)}`, "ZZZPZ9999Z");
+      expect(k.ofClass(r.error, "CONSENT"), `expected a CONSENT class error, got ${JSON.stringify(r.error ?? r.message?.["eligibility"])}`);
+      const app = await k.read(applicationId);
+      expect(app["version"] === 1 && !isObj(app["eligibility"]), `version ${String(app["version"])}, eligibility ${JSON.stringify(app["eligibility"])}`);
+      return `${String(r.error!["code"])}; still v1`;
+    });
+    await step("a consent for another purpose → refused the same way", async () => {
+      const { consentId, exchange } = await k.grant(applicationId, "DEPOSIT_BOOKING");
+      expect(exchange.status === 200, `consent_grant: HTTP ${exchange.status}`);
+      const r = await k.eligibility(applicationId, quote, 1, consentId, "ZZZPZ9999Z");
+      expect(k.ofClass(r.error, "CONSENT"), `expected a CONSENT class error, got ${JSON.stringify(r.error ?? r.message?.["eligibility"])}`);
+      return String(r.error!["code"]);
+    });
+    await step("with an ELIGIBILITY_CHECK consent naming the issuer → answered", async () => {
+      const { consentId } = await k.grant(applicationId, "ELIGIBILITY_CHECK");
+      const r = await k.eligibility(applicationId, quote, 1, consentId, "ZZZPZ9999Z");
+      expect(!r.error, `refused: ${JSON.stringify(r.error)}`);
+      return String(obj(r.message!["eligibility"])["status"]);
     });
   },
 
@@ -656,6 +789,10 @@ export async function runScenarios(target: RunTarget, numbers?: number[]): Promi
     const play = SCENARIOS[s.number];
     if (!play) {
       results.push({ ...base(s), outcome: "skipped", reason: s.coverage === "out-of-scope" ? "needs the ONDC gateway" : s.coverage === "investor-app" ? "needs a person to confirm the investor app's behaviour" : "not modelled yet", steps: [] });
+      continue;
+    }
+    if (s.needsKnownPan && !target.knownPan) {
+      results.push({ ...base(s), outcome: "skipped", reason: "needs a PAN the issuer under test holds a relationship for (knownPan)", steps: [] });
       continue;
     }
     if (s.needsClock && !target.clock) {

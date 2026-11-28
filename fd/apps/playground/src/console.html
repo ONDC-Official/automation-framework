@@ -82,7 +82,16 @@
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const api = async (path, opts) => { const r = await fetch(path, opts); return r.json(); };
+// The control token: embedded when this browser is on the playground's machine, otherwise asked for once.
+const embedded = "__FD_CONTROL_TOKEN__";
+let token = embedded || sessionStorage.getItem("fd-control-token") || "";
+if (!token) { token = (prompt("The playground's control token (in <state>/control-token):") || "").trim(); sessionStorage.setItem("fd-control-token", token); }
+const api = async (path, opts = {}) => {
+  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), "x-fd-control-token": token } });
+  if (r.status === 401) { sessionStorage.removeItem("fd-control-token"); alert("The control token was refused. Reload and enter it again."); }
+  return r.json();
+};
+const withToken = (path) => path + (path.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 let actions = [], participants = [], exchanges = [];
 
@@ -152,7 +161,7 @@ function show(seq) {
 async function start() {
   await loadInfo(); await loadActions(); await loadParticipants();
   exchanges = await api("/control/exchanges"); renderLog();
-  const es = new EventSource("/control/events");
+  const es = new EventSource(withToken("/control/events"));
   es.onmessage = (m) => { exchanges.push(JSON.parse(m.data)); renderLog(); };
 }
 start();

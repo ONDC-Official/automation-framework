@@ -126,7 +126,9 @@ describe("the harness's own computations", () => {
   });
 
   it("signs byte for byte as ONDC's official SDK does", () => {
-    const { vectors } = JSON.parse(readFileSync(new URL("../../../packages/fd-wire/test/vectors/ondc-sdk-2.1.1.json", import.meta.url), "utf8")) as { vectors: Record<string, string>[] };
+    const parsed = JSON.parse(readFileSync(new URL("../../../packages/fd-wire/test/vectors/ondc-sdk-2.1.1.json", import.meta.url), "utf8")) as { vectors: Record<string, string>[] };
+    // The file stores no private key; libsodium's secret key is the seed followed by the public key.
+    const vectors: Record<string, string>[] = parsed.vectors.map((v) => ({ ...v, privateKey: Buffer.concat([Buffer.from(v["seedHex"]!, "hex"), Buffer.from(v["publicKey"]!, "base64")]).toString("base64") }));
     assert.ok(vectors.length > 0);
     for (const v of vectors) {
       assert.equal(signingString(v["created"]!, v["expires"]!, v["body"]!), v["signingString"]);
@@ -172,7 +174,9 @@ describe("the harness against a fresh playground, over HTTPS only", () => {
   });
 
   it("passes every check of the investor-app journey", async () => {
-    const results = await runJourney(await playgroundTarget(origin, true), spec);
+    // The test made the playground's state directory, so it may read the token the playground wrote there.
+    const token = readFileSync(join(state, "control-token"), "utf8").trim();
+    const results = await runJourney(await playgroundTarget(origin, true, token), spec);
     const failed = results.filter((r) => !r.ok);
     assert.deepEqual(failed, [], failed.map((f) => `${f.name}: ${f.detail}`).join("\n"));
     assert.equal(results.length, 14);

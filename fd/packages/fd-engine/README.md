@@ -49,7 +49,22 @@ issuer a choice, the playground makes these. They are playground behaviour, not 
 - **P-5** `Quote.signature` is Ed25519 over the 64 bytes that `termsDigest.value` encodes. The
   spec's wording ("the raw bytes of termsDigest.value") is ambiguous, and its example signature
   is a placeholder that cannot be checked.
-- **P-6** An application the playground does not know (made before a restart) is answered from
-  the templates rather than refused.
+- **P-6** The issuer answers only for what it holds. An application, quote, deposit, consent,
+  servicing request, grievance, document, scheme, rate card or participant it does not hold is
+  refused with `FD-PROTOCOL-9111 UNKNOWN_OBJECT` (the spec has no not-found code); nothing is
+  invented for an unknown id.
 - **P-7** A preview is valid for 30 minutes.
-- **P-8** An application and its deposit are held by the investor app that signed `application_create`; a read or action on them signed by anyone else is refused with `FD-PARTICIPANT-9102` (certification scenario 52). The worked journey's pre-loaded deposit has no holder, so any investor app may read and preview it.
+- **P-8** An object is held by the investor app that made it (signed its `application_create`,
+  `quote_request`, `consent_grant`, `servicing_request_create` or `grievance_raise`); a read or
+  action on it signed by anyone else is refused with `FD-PARTICIPANT-9102` (certification
+  scenario 52). The worked journey's pre-loaded deposit has no holder, so any investor app may
+  read and preview it.
+- **P-9** `application_resume` names the next action by the application's state, and
+  `quote_request` with a `RE_QUOTE` action once the quote has expired.
+- **P-10** KYC standing and the existing-customer check rest on the issuer's own records: a PAN
+  is known when it is the worked journey holder's or a party's on a deposit this issuer booked.
+- **P-11** The index lists only this issuer's own scheme, rate card and capability profile.
+- **P-12** A servicing request is acknowledged and held, not executed; a second withdrawal while
+  one is in flight is refused (`FD-SERVICING-0004`).
+
+The full text of each is at the top of `packages/fd-simulator/src/issuer.ts`.

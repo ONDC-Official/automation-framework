@@ -87,7 +87,10 @@ action, with `context.action` and the envelope's mode, role and reply linkage se
 fullest valid sub-object the worked examples hold for each schema slot (`assembled`). Strings a
 schema constrains by `pattern` and no harvested value covers take a fixed sample
 (`PATTERN_SAMPLES`), each tested against its pattern. Every template validates against the
-schema bundle, or generation fails. The playground personalises them per request; their
+schema bundle, or generation fails. A harvested sub-object is cut down to the members its own
+schema declares, so a constraint schema such as `FromInvestorApp`, which validates a whole body,
+does not carry another action's `message` into this one; a test checks that no template carries a
+message member its action does not declare. The playground personalises them per request; their
 business figures are the examples', not computed.
 
 ## Traceability matrix — `traceability/matrix.json`, format `fd-traceability/1`
@@ -104,6 +107,15 @@ Items a test can cite with `@covers <id>`:
 | `scenario` | `scenario:N` | the protocol docs' testing guide (via `upstream/scenarios.json`) |
 
 `citedBy` lists the actions whose `x-fd-requirements` / `x-fd-use-cases` name the item. The
-generator refuses a spec that cites an id the PRD does not define. `npm run trace` reports
-coverage and fails on an unknown tag; `--require <kinds>` fails while any item of those kinds
-is uncovered.
+generator refuses a spec that cites an id the PRD does not define.
+
+Coverage (`tools/trace`) comes from two sources. **Actions and error codes are measured**, not
+claimed: run the tests with `FD_TRACE_DIR` set (`npm run test:trace`) and every exchange adds a line
+to `<dir>/exchanges-<pid>.jsonl`, `{action, direction, conforming, codes}`, with no body, URL or
+identifier. An action is covered by a conforming exchange of it (delivered, no deliberate fault,
+nothing found wrong); an error code by being carried as a refusal (a NACK's `error`, or
+`message.error`). A `@covers` tag for an action or error is refused. **Scenarios, requirements,
+principles and use cases** are cited by `@covers <id>` tags, and an unknown tag fails the run.
+`--floor tools/trace/floor.json` fails when any kind is covered less than the committed floor says
+(raise it with `--update-floor`); `--require <kinds>` fails while any item of those kinds is
+uncovered.

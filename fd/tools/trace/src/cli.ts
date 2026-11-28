@@ -1,15 +1,22 @@
 /**
- * Traceability coverage. A test cites what it covers with a `@covers <id>` tag in a comment,
- * where `<id>` is a matrix item (`action:quote_request`, `error:FD-PRODUCT-0007`,
- * `requirement:FD-PRD-09`, `scenario:6` …). This reports, per kind, which items no test
- * covers, and fails on any unknown tag — a misspelt tag would otherwise cover nothing silently.
+ * Traceability coverage, from two sources:
  *
- *   node tools/trace/src/cli.ts [--require action,error] [--out reports]
+ *   evidence  (actions and error codes) — what the tests actually did on the wire. Run the tests
+ *             with FD_TRACE_DIR=<dir>; every exchange is logged there (fd-edge Evidence). An
+ *             action is covered when a conforming exchange of it happened (delivered, no
+ *             deliberate fault, nothing found wrong); an error code when it was carried as a
+ *             refusal (a NACK's error, or message.error). These kinds cannot be claimed by tag.
+ *   @covers   (scenarios, requirements, principles, use cases) — a test cites what it asserts
+ *             with a `@covers <id>` comment (`scenario:6`, `requirement:FD-PRD-09` …). Unknown
+ *             tags fail the run: a misspelt tag would otherwise cover nothing silently.
  *
- * `--require` fails the run unless every item of the named kinds is covered. Phases switch it
- * on for the kinds they own.
+ *   node tools/trace/src/cli.ts [--evidence dir] [--floor file] [--update-floor] [--require kinds] [--out reports]
+ *
+ * `--floor` fails the run when any kind is covered less than the committed floor says, so
+ * coverage can only go up (raise it with `--update-floor` when it does). `--require` fails
+ * unless every item of the named kinds is covered.
  */
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -21,7 +28,7 @@ interface Item {
 }
 
 const { values } = parseArgs({
-  options: { root: { type: "string", default: "." }, require: { type: "string" }, out: { type: "string" } },
+  options: { root: { type: "string", default: "." }, require: { type: "string" }, out: { type: "string" }, evidence: { type: "string" }, floor: { type: "string" }, "update-floor": { type: "boolean" } },
 });
 const root = resolve(values.root ?? ".");
 const matrix = JSON.parse(readFileSync(join(root, "traceability/matrix.json"), "utf8")) as { items: Item[] };
@@ -39,15 +46,39 @@ function testFiles(dir: string): string[] {
   return out;
 }
 
+/** Kinds measured from evidence only. */
+const MEASURED = new Set(["action", "error"]);
 const covered = new Map<string, Set<string>>();
 const unknown: string[] = [];
+const claimed: string[] = [];
 for (const file of testFiles(root)) {
   const text = readFileSync(file, "utf8");
   for (const m of text.matchAll(TAG)) {
     const id = m[1]!;
     if (!known.has(id)) unknown.push(`${relative(root, file)}: ${id}`);
+    else if (MEASURED.has(known.get(id)!.kind)) claimed.push(`${relative(root, file)}: ${id}`);
     else covered.set(id, (covered.get(id) ?? new Set()).add(relative(root, file)));
   }
+}
+
+if (values.evidence) {
+  const dir = resolve(root, values.evidence);
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".jsonl")) : [];
+  if (files.length === 0) {
+    console.error(`--evidence ${values.evidence}: no exchange logs (run the tests with FD_TRACE_DIR=${values.evidence})`);
+    process.exit(1);
+  }
+  let lines = 0;
+  for (const f of files) {
+    for (const line of readFileSync(join(dir, f), "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      lines++;
+      const x = JSON.parse(line) as { action: string; conforming: boolean; codes: string[] };
+      if (x.conforming && known.has(`action:${x.action}`)) covered.set(`action:${x.action}`, (covered.get(`action:${x.action}`) ?? new Set()).add("evidence"));
+      for (const c of x.codes) if (known.has(`error:${c}`)) covered.set(`error:${c}`, (covered.get(`error:${c}`) ?? new Set()).add("evidence"));
+    }
+  }
+  console.log(`evidence: ${lines} exchanges in ${files.length} logs`);
 }
 
 const kinds = [...new Set(matrix.items.map((i) => i.kind))];
@@ -76,6 +107,27 @@ let failed = false;
 if (unknown.length > 0) {
   console.error(`unknown @covers tags:\n  ${unknown.join("\n  ")}`);
   failed = true;
+}
+if (claimed.length > 0) {
+  console.error(`actions and error codes are measured from evidence, not claimed by tag:\n  ${claimed.join("\n  ")}`);
+  failed = true;
+}
+const counts = Object.fromEntries(kinds.map((k) => [k, matrix.items.filter((i) => i.kind === k && covered.has(i.id)).length]));
+if (values.floor) {
+  const floorFile = resolve(root, values.floor);
+  if (values["update-floor"]) {
+    writeFileSync(floorFile, JSON.stringify({ note: "Coverage may not fall below these. actions and errors are measured from the test run's exchanges (npm run test:trace); the rest from @covers tags. Raise with: npm run trace:ci -- --update-floor", ...counts }, null, 2) + "\n");
+    console.log(`floor written: ${values.floor}`);
+  } else {
+    const floor = JSON.parse(readFileSync(floorFile, "utf8")) as Record<string, unknown>;
+    for (const k of kinds) {
+      const min = Number(floor[k] ?? 0);
+      if (counts[k]! < min) {
+        console.error(`${k}: ${counts[k]} covered, below the floor of ${min}`);
+        failed = true;
+      } else if (counts[k]! > min) console.log(`${k}: ${counts[k]} covered, above the floor of ${min}: raise it (--update-floor)`);
+    }
+  }
 }
 for (const k of (values.require ?? "").split(",").filter(Boolean)) {
   if (!kinds.includes(k)) {

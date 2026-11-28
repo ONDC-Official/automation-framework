@@ -29,8 +29,8 @@ describe("the judge", () => {
     assert.equal(v.counts.exchanges, 0);
   });
 
-  it("passes a clean exchange and fails one whose answer the edge found wrong", () => {
-    assert.equal(verdictOf([ex({})]).verdict, "PASS");
+  it("calls one clean exchange INCOMPLETE, and fails one whose answer the edge found wrong", () => {
+    assert.equal(verdictOf([ex({})]).verdict, "INCOMPLETE", "one action exercised proves nothing about the rest");
     const v = verdictOf([ex({ findings: [{ severity: "error", code: "ANSWER_SCHEMA", message: "the answer breaks the schema", fieldPath: "/message/quote" }] })]);
     assert.equal(v.verdict, "FAIL");
     assert.match(check(v, "conformance").items[0]!.message, /ANSWER_SCHEMA.*\/message\/quote/);
@@ -45,7 +45,7 @@ describe("the judge", () => {
     const v = verdictOf([ex({ direction: "in", role: "DEPOSIT_ISSUER", action: "servicing_request_preview", responseBody: ack("NACK", "FD-SERVICING-0007"), findings: [{ severity: "error", code: "FD-SERVICING-0007", message: "withdrawal below minimum", fieldPath: "/message/amount" }] })], { role: "INVESTOR_APP" });
     assert.equal(check(v, "conformance").outcome, "pass");
     assert.equal(check(v, "outcomes").items.length, 1);
-    assert.equal(v.verdict, "PASS");
+    assert.equal(v.verdict, "INCOMPLETE", "not FAIL: a business refusal is an outcome");
   });
 
   it("counts every action an investor app takes part in: requests it sends, callbacks it receives", () => {
@@ -56,7 +56,7 @@ describe("the judge", () => {
   it("expects a deliberately faulty message to be refused, and fails a participant that accepts it", () => {
     const refused = verdictOf([ex({ fault: "ttl expired", responseBody: ack("NACK", "FD-PROTOCOL-9105") })]);
     assert.equal(check(refused, "faults").outcome, "pass");
-    assert.equal(refused.verdict, "PASS", "a refusal the workbench provoked is not a conformance problem");
+    assert.equal(refused.verdict, "INCOMPLETE", "not FAIL: a refusal the workbench provoked is not a conformance problem");
     const accepted = verdictOf([ex({ fault: "body changed after signing", responseBody: JSON.stringify({ message: { quote: {} } }) })]);
     assert.equal(check(accepted, "faults").outcome, "fail");
     assert.match(check(accepted, "faults").items[0]!.message, /ACCEPTED/);
@@ -101,10 +101,42 @@ describe("the judge", () => {
     const v = verdictOf([ex({})], { scenarios: [{ number: 17, text: "Tampered body", coverage: "automated", outcome: "fail", steps: [{ name: "refused", ok: false, detail: "accepted" }] }, { number: 55, text: "gateway", coverage: "out-of-scope", outcome: "skipped" }] });
     assert.equal(check(v, "scenarios").outcome, "fail");
     assert.match(check(v, "scenarios").summary, /0 of 1 passed; 1 not playable/);
-    assert.equal(check(v, "coverage").outcome, "info");
+    assert.equal(check(v, "coverage").outcome, "not-run");
     assert.ok(v.coverage.required.includes("quote_request") && v.coverage.required.includes("on_application_create"));
     assert.ok(!v.coverage.required.includes("discovery_schemes_query"), "discovery goes from the investor app to the index; an issuer takes no part in it");
     assert.ok(v.coverage.required.includes("sla_escalation"), "an issuer receives sla_escalation");
+  });
+
+  it("passes only when every action the declared groups require was exercised", () => {
+    const groups = ["GRIEVANCE"];
+    const required = verdictOf([ex({})], { actionGroups: groups }).coverage.required;
+    assert.deepEqual(required, ["grievance_raise", "grievance_read", "grievance_update", "on_grievance_raise", "on_grievance_status", "on_grievance_update", "on_sla_escalation", "sla_escalation"]);
+    const route = (a: string) => routes.find((r) => r.action === a)!;
+    // The issuer receives what the investor app sends (outbound from the workbench) and sends the on_* messages (inbound).
+    // A webhook the workbench delivers (sla_escalation) must be acknowledged, as every receipt must.
+    const evidence = required.map((a) =>
+      route(a).sender === "DEPOSIT_ISSUER"
+        ? ex({ direction: "in", role: "INVESTOR_APP", action: a, responseBody: ack("ACK") })
+        : ex({ action: a, status: 200, responseBody: route(a).kind === "operation" ? "{}" : ack("ACK") }),
+    );
+    const v = verdictOf(evidence, { actionGroups: groups });
+    assert.deepEqual(v.coverage.exercised, required);
+    assert.equal(check(v, "coverage").outcome, "pass");
+    assert.equal(v.verdict, "PASS");
+    const short = verdictOf(evidence.slice(1), { actionGroups: groups });
+    assert.equal(short.verdict, "INCOMPLETE");
+    assert.deepEqual(check(short, "coverage").items.map((i) => i.action), [required[0]]);
+  });
+
+  it("puts FAIL above INCOMPLETE", () => {
+    const v = verdictOf([ex({ findings: [{ severity: "error", code: "ANSWER_SCHEMA", message: "x" }] })]);
+    assert.equal(v.verdict, "FAIL");
+  });
+
+  it("requires every group when the participant declares none", () => {
+    const all = verdictOf([ex({})]).coverage;
+    assert.deepEqual(all.actionGroups, ["BOOKING", "DISCOVERY", "DOCUMENTS", "GRIEVANCE", "SERVICING"]);
+    assert.equal(all.required.length, routes.filter((r) => r.sender === "DEPOSIT_ISSUER" || r.receiver === "DEPOSIT_ISSUER").length);
   });
 
   it("calls the run unreliable when the workbench itself was at fault", () => {
@@ -135,7 +167,7 @@ describe("masking personal data", () => {
     assert.equal(m.contact.mobile, "XXXXXXXXXX3210");
     assert.equal(m.contact.email, "k**********@example.in");
     assert.equal(m.address[0]!.line1, "[masked]");
-    assert.equal(m.address[0]!.city, "Chennai");
+    assert.equal(m.address[0]!.city, "[masked]", "a city on an address is masked");
     assert.equal(m.address[0]!.pincode, "60XXXX");
     assert.equal(m.taxResidency[0]!.taxIdentificationNumber, "XXXXXX234K");
   });
@@ -145,10 +177,32 @@ describe("masking personal data", () => {
     assert.deepEqual(maskJson({ scheme: { schemeId: "S1", name: "Regular Fixed Deposit" } }), { scheme: { schemeId: "S1", name: "Regular Fixed Deposit" } });
   });
 
-  it("leaves text that is not JSON alone, and never leaks the original", () => {
-    assert.equal(maskText("not json"), "not json");
+  it("keeps no body that is not JSON — only its size and hash — and never leaks the original", () => {
+    const raw = "PAN ABCPI1234K, mobile 9876543210";
+    const kept = maskText(raw);
+    assert.ok(!kept.includes("ABCPI1234K") && !kept.includes("9876543210"), kept);
+    assert.match(kept, /^\[not JSON: 33 bytes, sha256 [0-9a-f]{64}; not kept/);
     const out = maskText(JSON.stringify({ message: { parties: [party] } }));
     for (const secret of ["ABCPI1234K", "9876543210", "kamala.iyer", "1964-03-11", "Kamala Iyer", "Nungambakkam"]) assert.ok(!out.includes(secret), secret);
+  });
+
+  it("masks an inline document's data, a place of birth and an estimated income", () => {
+    const m = maskJson({
+      message: {
+        documents: [{ documentId: "D1", type: "PAN", format: "JPEG", source: "INVESTOR", isDataInline: true, data: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD" }],
+        fatcaCrsDeclaration: { placeOfBirth: "Chennai", countryOfBirth: "IN" },
+        taxDeclaration: { estimatedTotalIncome: { amount: "340000.00", currency: "INR", minorUnits: 2 } },
+      },
+    });
+    assert.equal(m.message.documents[0]!.data, "[masked: inline document, 24 bytes]");
+    assert.equal(m.message.documents[0]!.type, "PAN", "the document's type is kept");
+    assert.equal(m.message.fatcaCrsDeclaration.placeOfBirth, "[masked]");
+    assert.equal(m.message.fatcaCrsDeclaration.countryOfBirth, "IN");
+    assert.equal(m.message.taxDeclaration.estimatedTotalIncome as unknown, "[masked]");
+  });
+
+  it("leaves a city that is not on an address — the context's location code — alone", () => {
+    assert.deepEqual(maskJson({ context: { location: { country: { code: "IND" }, city: { code: "*" } } } }), { context: { location: { country: { code: "IND" }, city: { code: "*" } } } });
   });
 
   it("the report escapes what it shows and carries only masked bodies", () => {
@@ -156,5 +210,27 @@ describe("masking personal data", () => {
     const html = reportHtml({ verdict: verdictOf([e]), exchanges: [e] });
     assert.ok(!html.includes("<script>alert(1)"), "unescaped markup");
     assert.ok(!html.includes("ABCPI1234K") && html.includes("XXXXXX234K"));
+  });
+});
+
+describe("the investor-app conformance pack in the verdict", () => {
+  const pack = (outcome: "pass" | "fail") => [
+    { id: "IA-1", name: "receipted", outcome: "pass" as const, steps: [{ name: "ACK", ok: true, detail: "ACK" }] },
+    { id: "IA-2", name: "tampered body refused", outcome, steps: [{ name: "NACK", ok: outcome === "pass", detail: outcome === "pass" ? "NACK" : "a tampered body was accepted (ACK)" }] },
+  ];
+  it("is absent when the pack was not run", () => {
+    assert.equal(check(verdictOf([], { role: "INVESTOR_APP" }), "investor-app-pack"), undefined);
+  });
+  it("passes when every check passed", () => {
+    const c = check(verdictOf([], { role: "INVESTOR_APP", investorAppChecks: pack("pass") }), "investor-app-pack");
+    assert.equal(c.outcome, "pass");
+    assert.equal(c.summary, "2 of 2 passed");
+  });
+  it("fails the verdict, naming the failed check and why", () => {
+    const v = verdictOf([], { role: "INVESTOR_APP", investorAppChecks: pack("fail") });
+    const c = check(v, "investor-app-pack");
+    assert.equal(c.outcome, "fail");
+    assert.match(c.items[0]!.message, /^IA-2 tampered body refused: a tampered body was accepted/);
+    assert.equal(v.verdict, "FAIL");
   });
 });

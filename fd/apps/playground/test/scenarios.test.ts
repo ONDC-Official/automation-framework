@@ -22,7 +22,7 @@ const stateDir = mkdtempSync(join(tmpdir(), "fd-scenarios-test-"));
 before(async () => {
   pg = await startPlayground({ stateDir, port: 0, callbackDelayMs: 30, realisationDelayMs: 100 });
   const codes = new ErrorCodes(loadErrorCatalogue(undefined, pg.routes.spec.sha256));
-  results = await runScenarios(scenarioTarget({ edge: pg.edge, evidence: pg.evidence, simulator: pg.simulator, codes, registry: pg.registry, clock: pg.clock, identities: pg.identities, participants: () => [] }));
+  results = await runScenarios(scenarioTarget({ edge: pg.edge, evidence: pg.evidence, simulator: pg.simulator, codes, registry: pg.registry, clock: pg.clock, identities: pg.identities, participants: () => [], ...(pg.issuer.workedPan ? { knownPan: pg.issuer.workedPan } : {}) }));
 });
 after(async () => {
   await pg.close();
@@ -37,11 +37,14 @@ const passes = (n: number) => () => {
 
 describe("certification scenarios against the playground's own issuer", () => {
   it("scenario 1: happy path, KYC before funding, booked", passes(1)); // @covers scenario:1
+  it("scenario 2: existing customer, ETB_CONFIRMED, abbreviated journey, booked", passes(2)); // @covers scenario:2
   it("scenario 3: non-cumulative deposit with a quarterly payout schedule", passes(3)); // @covers scenario:3
   it("scenario 6: quote expires mid-journey, re-quote with previousQuoteId", passes(6)); // @covers scenario:6
+  it("scenario 7: abandoned at KYC, resumed by token alone", passes(7)); // @covers scenario:7
   it("scenario 15: action outside the declaration is a PARTICIPANT error", passes(15)); // @covers scenario:15
   it("scenario 17: tampered body refused", passes(17)); // @covers scenario:17
   it("scenario 18: expired ttl refused", passes(18)); // @covers scenario:18
+  it("scenario 19: eligibility check without consent refused", passes(19)); // @covers scenario:19
   it("scenario 23: five nominees refused, never truncated", passes(23)); // @covers scenario:23
   it("scenario 28: withdrawal below the minimum refused with a fieldPath", passes(28)); // @covers scenario:28
   it("scenario 34: confirm against a stale version after the quote expired", passes(34)); // @covers scenario:34
@@ -65,7 +68,7 @@ describe("certification scenarios against the playground's own issuer", () => {
 
   it("ran every playable scenario and skipped the rest with a reason", () => {
     assert.equal(results.length, 60);
-    assert.equal(results.filter((r) => r.outcome !== "skipped").length, 26);
+    assert.equal(results.filter((r) => r.outcome !== "skipped").length, 29);
     for (const r of results.filter((x) => x.outcome === "skipped")) assert.ok(r.reason, `scenario ${r.number}`);
   });
 
@@ -81,7 +84,7 @@ describe("certification scenarios against the playground's own issuer", () => {
 
 describe("the scenario and clock control API", () => {
   const call = async (method: string, path: string, body?: unknown) => {
-    const r = await request({ method, url: `${pg.origin}${path}`, insecureTls: true, headers: { "content-type": "application/json" }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const r = await request({ method, url: `${pg.origin}${path}`, insecureTls: true, headers: { "content-type": "application/json", "x-fd-control-token": pg.controlToken }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     return { status: r.status, body: JSON.parse(r.body) as Record<string, unknown> };
   };
 
@@ -89,7 +92,7 @@ describe("the scenario and clock control API", () => {
     const { status, body } = await call("GET", "/control/scenarios");
     assert.equal(status, 200);
     assert.equal((body["scenarios"] as unknown[]).length, 60);
-    assert.equal((body["playable"] as number[]).length, 26);
+    assert.equal((body["playable"] as number[]).length, 29);
   });
 
   it("moves the business clock forward and back to real time", async () => {
@@ -108,14 +111,16 @@ describe("the scenario and clock control API", () => {
 });
 
 describe("the judge's report, from the playground", () => {
-  const get = (path: string) => request({ method: "GET", url: `${pg.origin}${path}`, insecureTls: true });
+  const get = (path: string) => request({ method: "GET", url: `${pg.origin}${path}`, insecureTls: true, headers: { "x-fd-control-token": pg.controlToken } });
 
   it("judges the issuer the scenarios ran against: PASS, with the scenarios and every check", async () => {
-    await request({ method: "POST", url: `${pg.origin}/control/scenarios/run`, insecureTls: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ numbers: [17, 37, 52] }) });
+    await request({ method: "POST", url: `${pg.origin}/control/scenarios/run`, insecureTls: true, headers: { "content-type": "application/json", "x-fd-control-token": pg.controlToken }, body: JSON.stringify({ numbers: [17, 37, 52] }) });
     const r = await get(`/control/report?participant=${pg.identities.DEPOSIT_ISSUER.subscriberId}`);
     assert.equal(r.status, 200);
-    const { verdict } = JSON.parse(r.body) as { verdict: { verdict: string; checks: { id: string; outcome: string }[] } };
-    assert.equal(verdict.verdict, "PASS", JSON.stringify(verdict.checks.filter((c) => c.outcome === "fail")));
+    const { verdict } = JSON.parse(r.body) as { verdict: { verdict: string; checks: { id: string; outcome: string }[]; coverage: { required: string[]; exercised: string[] } } };
+    // Three scenarios exercise only part of what an issuer takes part in: nothing fails, so INCOMPLETE.
+    assert.equal(verdict.verdict, "INCOMPLETE", JSON.stringify(verdict.checks.filter((c) => c.outcome === "fail")));
+    assert.ok(verdict.coverage.exercised.length > 0 && verdict.coverage.exercised.length < verdict.coverage.required.length);
     assert.deepEqual(verdict.checks.map((c) => c.id).sort(), ["callbacks", "conformance", "coverage", "faults", "outcomes", "receipts", "scenarios", "sla", "workbench"]);
   });
 

@@ -50,14 +50,8 @@ export class Simulator implements InboundHandler {
     const { route } = msg;
     if (route.kind !== "operation") return { kind: "received" };
     const issuer = this.opts.issuer;
-    if (issuer && msg.receiver.role === "DEPOSIT_ISSUER") {
-      const computed = issuer.handle(msg);
-      if (computed) return computed;
-    }
-    if (issuer && msg.receiver.role === "INDEX") {
-      const answered = this.fromIndex(msg, issuer);
-      if (answered) return answered;
-    }
+    // With an issuer model, the issuer and the index answer only from what the model holds (P-6, P-11).
+    if (issuer && (msg.receiver.role === "DEPOSIT_ISSUER" || msg.receiver.role === "INDEX")) return issuer.handle(msg);
     const entry = this.opts.templates.templates[route.action];
     const { ids, applicationVersion } = this.idsOf(msg);
 
@@ -85,21 +79,9 @@ export class Simulator implements InboundHandler {
     };
   }
 
-  /** The index serves the playground issuer's own scheme and rate card, so discovery and quotes agree. */
-  private fromIndex(msg: InboundMessage, issuer: IssuerModel): InboundOutcome | undefined {
-    const t = this.opts.templates.templates[msg.route.action]?.response;
-    if (!t) return undefined;
-    const body = personalize(t.body, { ids: {}, advanceVersion: false });
-    const m = body["message"] as JsonObject;
-    if (msg.route.action === "discovery_scheme_read" && msg.params["schemeId"] === issuer.scheme["schemeId"]) {
-      m["scheme"] = structuredClone(issuer.scheme);
-      return { kind: "sync", body };
-    }
-    if (msg.route.action === "discovery_ratecard_read" && msg.params["rateCardId"] === issuer.rateCard["rateCardId"]) {
-      m["rateCard"] = structuredClone(issuer.rateCard);
-      return { kind: "sync", body };
-    }
-    return undefined;
+  /** Whether `action` is an x-fd-action of the route table. */
+  isAction(action: string): boolean {
+    return this.opts.routes.routes.some((r) => r.action === action);
   }
 
   /** A body for the workbench to send for `action`, from its template, with `ids` substituted. */

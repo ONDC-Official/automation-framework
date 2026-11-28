@@ -36,7 +36,7 @@ jobs:
         run: git diff --exit-code -- reports/spec-check.md reports/spec-check.json
       - name: Generated contract is current
         run: npm run generate:check
-      - name: Tests
-        run: npm test
-      - name: Traceability (fails on unknown @covers tags)
-        run: npm run trace
+      - name: Tests (exchanges logged for traceability)
+        run: npm run test:trace
+      - name: Traceability (fails on unknown or claimed tags, and below the committed floor)
+        run: npm run trace:ci

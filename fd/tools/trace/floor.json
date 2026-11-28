@@ -1,0 +1,9 @@
+{
+  "note": "Coverage may not fall below these. actions and errors are measured from the test run's exchanges (npm run test:trace); the rest from @covers tags. Raise with: npm run trace:ci -- --update-floor",
+  "action": 25,
+  "error": 16,
+  "requirement": 0,
+  "principle": 0,
+  "useCase": 0,
+  "scenario": 29
+}

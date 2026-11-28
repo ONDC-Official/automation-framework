@@ -111,7 +111,7 @@ class Assembler {
       // which rightly has no bpp_id, does not stand in for every context.
       const size = JSON.stringify(value).length;
       const held = this.harvested.get(name);
-      if ((held === undefined || size > JSON.stringify(held).length) && this.valid(defPtr, value)) this.harvested.set(name, clone(value));
+      if ((held === undefined || size > JSON.stringify(held).length) && this.valid(defPtr, value)) this.harvested.set(name, this.project(defPtr, clone(value)));
       this.harvest(defPtr, value, depth + 1);
     }
     for (const key of ["allOf"] as const) {
@@ -127,6 +127,25 @@ class Assembler {
       for (const [k, v] of Object.entries(value)) if (k in (n["properties"] as Obj)) this.harvest(`${ptr}/properties/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`, v, depth + 1);
     }
     if (Array.isArray(value) && isObj(n["items"])) value.forEach((v) => this.harvest(`${ptr}/items`, v, depth + 1));
+  }
+
+  /**
+   * `value` cut down to the members the schema at `ptr` declares. A constraint schema such as
+   * FromInvestorApp declares only `fdEnvelope`, yet validates a whole body; without this, the
+   * rest of that body (another action's `message`) would be merged into every template using it.
+   * Only plain object schemas (properties, no composition) are cut, recursively through them.
+   */
+  project(ptr: string, value: unknown, depth = 0): unknown {
+    if (depth > MAX_DEPTH || !isObj(value)) return value;
+    const n = this.node(ptr);
+    const composed = ["$ref", "allOf", "oneOf", "anyOf", "if", "patternProperties"].some((k) => k in n) || n["additionalProperties"] !== undefined;
+    if (composed || !isObj(n["properties"])) return value;
+    const props = n["properties"] as Obj;
+    const out: Obj = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (k in props) out[k] = this.project(`${ptr}/properties/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`, v, depth + 1);
+    }
+    return out;
   }
 
   build(ptr: string, name: string | undefined, depth = 0): unknown {
