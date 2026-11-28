@@ -7,7 +7,7 @@
 # workbench until the FD working group allocates real ones.
 #
 # Rules (enforced by tools/spec-check, rules SUP-*):
-# - Codes sit in the 9xxx range of each class, which the spec has not used, so an allocation
+# - Reason codes sit in the 90xx range of each class (transport codes, below, in 91xx), which the spec has not used, so an allocation
 #   upstream can never collide with one of these.
 # - Each reason here is one the spec leaves uncatalogued; a reason the spec catalogues is never
 #   re-coded.
@@ -152,3 +152,74 @@ codes:
     reason: FIELD_CONSTRAINT_VIOLATED
     retryable: false
     meaning: A value breaks a FieldConstraint the recipient declared on its capability profile. `fieldPath` names the field. Reject once, never retry (Error schema).
+
+# ──────────────────────────────────────────────────────────────────────────────────────────
+# TRANSPORT CODES — rejections the spec requires but gives no code and no RejectionReason.
+#
+# ErrorClass says PROTOCOL covers "malformed, unsigned, version-mismatched, non-idempotent
+# replay, expired ttl", and Context.ttl says a message received after its window "is rejected
+# with a PROTOCOL class error" — but the catalogue allocates no code for any of them. With the
+# gateway out of the path (option A) the recipient must raise these itself. They carry no
+# `reason` (Error.reason is optional); `name` labels them. 91xx range. Rule SUP-05.
+# ──────────────────────────────────────────────────────────────────────────────────────────
+transportCodes:
+  FD-PROTOCOL-9101:
+    class: PROTOCOL
+    name: BODY_NOT_JSON
+    retryable: false
+    meaning: The request body is not a JSON object.
+  FD-PROTOCOL-9102:
+    class: PROTOCOL
+    name: SCHEMA_VIOLATION
+    retryable: false
+    meaning: The body does not validate against the action's schema in the pinned spec. `fieldPath` names the first offending field.
+  FD-PROTOCOL-9103:
+    class: PROTOCOL
+    name: SIGNATURE_INVALID
+    retryable: false
+    meaning: The Authorization header is missing, malformed, outside its created/expires window, or its Ed25519 signature does not verify over the BLAKE-512 digest of the body.
+  FD-PROTOCOL-9104:
+    class: PROTOCOL
+    name: ACTION_PATH_MISMATCH
+    retryable: false
+    meaning: '`context.action` is not the action of the path the message was sent to (CHANGELOG-v0.1.4 E-2).'
+  FD-PROTOCOL-9105:
+    class: PROTOCOL
+    name: MESSAGE_EXPIRED
+    retryable: false
+    meaning: The message was received outside `context.timestamp` + `context.ttl` (Context.ttl).
+  FD-PROTOCOL-9106:
+    class: PROTOCOL
+    name: VERSION_UNSUPPORTED
+    retryable: false
+    meaning: '`context.version` is not the release this recipient implements.'
+  FD-PROTOCOL-9107:
+    class: PROTOCOL
+    name: RECIPIENT_MISMATCH
+    retryable: false
+    meaning: The message is not addressed to this participant — `bpp_id` on a request, `bap_id` on an `on_*` message, names another subscriber.
+  FD-PROTOCOL-9108:
+    class: PROTOCOL
+    name: SENDER_MISMATCH
+    retryable: false
+    meaning: The authenticated signer is not the context's sender — `bap_id` on a request, `bpp_id` on an `on_*` message — or the sender's URI does not agree with its Registry `subscriber_url`.
+  FD-PROTOCOL-9109:
+    class: PROTOCOL
+    name: MESSAGE_ID_REUSED
+    retryable: false
+    meaning: This `message_id` was already used by this sender for this action with a different body. A true retry, with the same body, receives the original response instead.
+  FD-PROTOCOL-9110:
+    class: PROTOCOL
+    name: MESSAGE_TOO_LARGE
+    retryable: false
+    meaning: The body exceeds 8 MiB (8,388,608 bytes), the limit on any FD message (Document). Send large documents by `url`.
+  FD-PARTICIPANT-9101:
+    class: PARTICIPANT
+    name: SUBSCRIBER_NOT_REGISTERED
+    retryable: false
+    meaning: The Registry has no subscriber and key for the signature's keyId.
+  FD-TECHNICAL-9101:
+    class: TECHNICAL
+    name: INTERNAL_ERROR
+    retryable: true
+    meaning: The recipient failed internally. Retry with the same `message_id` after `retryAfter`.

@@ -12,8 +12,9 @@ export const CATALOGUE_RULES: RuleDoc[] = [
   { rule: "CAT-05", category: "catalogue", checks: "A reason is not catalogued under two codes in a way that makes the code ambiguous for one class." },
   { rule: "SUP-01", category: "catalogue", checks: "The workbench error-code supplement names the pinned spec's SHA-256, so it is re-reviewed whenever the spec changes." },
   { rule: "SUP-02", category: "catalogue", checks: "Each supplement entry meets CAT-01 and CAT-02, and carries a `meaning`." },
-  { rule: "SUP-03", category: "catalogue", checks: "A supplement code is in its class's 9xxx range, does not clash with a spec code, and is for a reason the spec leaves uncatalogued." },
+  { rule: "SUP-03", category: "catalogue", checks: "A supplement reason code is in its class's 90xx range, does not clash with a spec code, and is for a reason the spec leaves uncatalogued." },
   { rule: "SUP-04", category: "catalogue", checks: "The supplement codes each reason at most once." },
+  { rule: "SUP-05", category: "catalogue", checks: "Each transport code (no RejectionReason) is in its class's 91xx range, has a unique UPPER_SNAKE `name` that is not a RejectionReason, carries no `reason`, clashes with no other code, and satisfies the Error schema." },
   { rule: "ENM-01", category: "enums", checks: "`x-fd-active-values` and `x-fd-reserved-values` are disjoint, lie inside the enum and together cover it." },
   { rule: "ENM-02", category: "enums", checks: "`x-fd-value-scope` keys are active values and its roles are PartyRole values." },
 ];
@@ -117,13 +118,48 @@ export function checkCatalogue(doc: JsonObject, supplement?: ErrorCodeSupplement
       if (!r) continue;
       if (isObj(raw) && (typeof raw["meaning"] !== "string" || raw["meaning"].trim() === "")) add("SUP-02", "catalogue", at, `${code} has no meaning`);
       const number = CODE_RE.exec(code)?.[2];
-      if (number !== undefined && !number.startsWith("9")) add("SUP-03", "catalogue", at, `${code} is outside the 9xxx range kept for workbench codes`);
+      if (number !== undefined && !number.startsWith("90")) add("SUP-03", "catalogue", at, `${code} is outside the 90xx range kept for workbench reason codes`);
       if (isObj(catalogue) && catalogue[code] !== undefined) add("SUP-03", "catalogue", at, `${code} clashes with a code in the spec's catalogue`);
       if (reasonCodes.has(r.reason)) {
         add("SUP-03", "catalogue", at, `${code}: the spec already catalogues ${r.reason} as ${reasonCodes.get(r.reason)!.join(", ")}; delete this entry`);
       }
       if (supplied.has(r.reason)) add("SUP-04", "catalogue", at, `${r.reason} is coded twice in the supplement: ${supplied.get(r.reason)} and ${code}`);
       else supplied.set(r.reason, code);
+    }
+
+    // Transport codes: no RejectionReason, a `name` instead. 91xx.
+    const transport = s["transportCodes"];
+    if (transport !== undefined && !isObj(transport)) add("SUP-05", "catalogue", sAt, "`transportCodes` is not a mapping");
+    const names = new Map<string, string>();
+    for (const [code, raw] of Object.entries(isObj(transport) ? transport : {})) {
+      const at = `${sAt}#/transportCodes/${code}`;
+      if (!isObj(raw)) {
+        add("SUP-05", "catalogue", at, `${code} is not an object`);
+        continue;
+      }
+      const m = CODE_RE.exec(code);
+      const cls = String(raw["class"]);
+      const name = String(raw["name"]);
+      if (!m) add("SUP-05", "catalogue", at, `${code} does not match ^FD-[A-Z]+-[0-9]{4}$`);
+      else {
+        if (m[1] !== cls) add("SUP-05", "catalogue", at, `${code} is in the ${m[1]} range but its class is ${cls}`);
+        if (!m[2]!.startsWith("91")) add("SUP-05", "catalogue", at, `${code} is outside the 91xx range kept for transport codes`);
+      }
+      if (!classes.has(cls)) add("SUP-05", "catalogue", at, `${code}: class ${cls} is not an ErrorClass`);
+      if (raw["reason"] !== undefined) add("SUP-05", "catalogue", at, `${code}: a transport code carries no reason; put a reasoned code under \`codes\``);
+      if (!/^[A-Z][A-Z0-9_]*$/.test(name)) add("SUP-05", "catalogue", at, `${code}: name ${name} is not UPPER_SNAKE_CASE`);
+      if (reasons.has(name)) add("SUP-05", "catalogue", at, `${code}: name ${name} is a RejectionReason; code it under \`codes\` with that reason`);
+      if (names.has(name)) add("SUP-05", "catalogue", at, `${code}: name ${name} is also used by ${names.get(name)}`);
+      else names.set(name, code);
+      if (typeof raw["retryable"] !== "boolean") add("SUP-05", "catalogue", at, `${code}: retryable is not a boolean`);
+      if (typeof raw["meaning"] !== "string" || raw["meaning"].trim() === "") add("SUP-05", "catalogue", at, `${code} has no meaning`);
+      if ((isObj(catalogue) && catalogue[code] !== undefined) || (isObj(codes) && codes[code] !== undefined)) {
+        add("SUP-05", "catalogue", at, `${code} clashes with another code`);
+      }
+      const asError: JsonObject = { code, class: cls, message: name, obligedParty: "N-01 INVESTOR_APP", retryable: raw["retryable"] ?? false };
+      if (raw["retryable"] === true) asError["retryAfter"] = "PT30S";
+      const errors = validator.validate("/components/schemas/Error", asError);
+      if (errors.length > 0) add("SUP-05", "catalogue", at, `${code} breaks the Error schema's rules: ${describeErrors(errors)}`);
     }
   }
   const missing = uncatalogued.filter((r) => !supplied.has(r));

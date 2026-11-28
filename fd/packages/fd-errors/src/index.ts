@@ -7,10 +7,13 @@ export const CATALOGUE_PATH = fileURLToPath(new URL("../generated/errors.json", 
 export interface ErrorCode {
   code: string;
   class: string;
-  reason: string;
+  /** The RejectionReason the code is for; null for a transport code, which has none. */
+  reason: string | null;
+  /** The reason, or a transport code's own name (e.g. SIGNATURE_INVALID). Unique. */
+  name: string;
   retryable: boolean;
   meaning: string;
-  /** `spec`: the spec's own catalogue. `workbench`: provisional, from spec/supplements/error-codes.yaml. */
+  /** `spec`: the spec's own catalogue. `workbench`: provisional, from spec/supplements/error-codes.yaml (reason codes and transport codes). */
   source: "spec" | "workbench";
 }
 
@@ -35,12 +38,14 @@ export function loadErrorCatalogue(path = CATALOGUE_PATH, expectedSpecSha256?: s
 export class ErrorCodes {
   private readonly byCode = new Map<string, ErrorCode>();
   private readonly byReason = new Map<string, ErrorCode[]>();
+  private readonly byName = new Map<string, ErrorCode[]>();
 
   constructor(catalogue: ErrorCatalogue = loadErrorCatalogue()) {
     for (const c of catalogue.codes) {
       if (this.byCode.has(c.code)) throw new ErrorCatalogueError(`duplicate code ${c.code}`);
       this.byCode.set(c.code, c);
-      this.byReason.set(c.reason, [...(this.byReason.get(c.reason) ?? []), c]);
+      if (c.reason !== null) this.byReason.set(c.reason, [...(this.byReason.get(c.reason) ?? []), c]);
+      this.byName.set(c.name, [...(this.byName.get(c.name) ?? []), c]);
     }
   }
 
@@ -59,6 +64,13 @@ export class ErrorCodes {
     if (pick.length === 1) return pick[0]!;
     if (pick.length === 0) throw new ErrorCatalogueError(`no code for ${reason}${errorClass ? ` in class ${errorClass}` : ""}`);
     throw new ErrorCatalogueError(`${reason} has codes in several classes (${pick.map((c) => c.code).join(", ")}); name the class`);
+  }
+
+  /** A transport code by its name, e.g. `SIGNATURE_INVALID`. */
+  transport(name: string): ErrorCode {
+    const c = (this.byName.get(name) ?? []).filter((x) => x.reason === null);
+    if (c.length !== 1) throw new ErrorCatalogueError(`no transport code named ${name}`);
+    return c[0]!;
   }
 
   all(): ErrorCode[] {

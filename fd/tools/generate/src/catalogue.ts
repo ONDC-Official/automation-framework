@@ -12,7 +12,16 @@ function entry(code: string, raw: unknown, source: ErrorCode["source"]): ErrorCo
   if (typeof cls !== "string" || typeof reason !== "string" || typeof retryable !== "boolean" || typeof meaning !== "string") {
     throw new GenerateError(`${code}: class, reason, retryable and meaning must all be present`);
   }
-  return { code, class: cls, reason, retryable, meaning, source };
+  return { code, class: cls, reason, name: reason, retryable, meaning, source };
+}
+
+function transportEntry(code: string, raw: unknown): ErrorCode {
+  if (!isObj(raw)) throw new GenerateError(`${code}: not an object`);
+  const { class: cls, name, retryable, meaning } = raw;
+  if (typeof cls !== "string" || typeof name !== "string" || typeof retryable !== "boolean" || typeof meaning !== "string") {
+    throw new GenerateError(`${code}: class, name, retryable and meaning must all be present`);
+  }
+  return { code, class: cls, reason: null, name, retryable, meaning, source: "workbench" };
 }
 
 /**
@@ -34,6 +43,13 @@ export function buildErrorCatalogue(spec: LoadedSpec, supplement: JsonObject): E
     const e = entry(c, raw, "workbench");
     if (codes.some((x) => x.code === c)) throw new GenerateError(`${c} is in both the spec and the supplement`);
     if (specReasons.has(e.reason)) throw new GenerateError(`${c}: the spec already codes ${e.reason}`);
+    codes.push(e);
+  }
+  const transport = supplement["transportCodes"];
+  for (const [c, raw] of Object.entries(isObj(transport) ? transport : {})) {
+    const e = transportEntry(c, raw);
+    if (codes.some((x) => x.code === c)) throw new GenerateError(`${c} is defined twice`);
+    if (codes.some((x) => x.name === e.name)) throw new GenerateError(`name ${e.name} is used twice`);
     codes.push(e);
   }
   codes.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));

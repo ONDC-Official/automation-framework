@@ -6,9 +6,20 @@ const catalogue = loadErrorCatalogue();
 const codes = new ErrorCodes(catalogue);
 
 describe("the error catalogue", () => {
-  it("holds the spec's 24 codes and the workbench's 23", () => {
+  it("holds the spec's 24 codes, the workbench's 23 reason codes and 12 transport codes", () => {
     assert.equal(catalogue.codes.filter((c) => c.source === "spec").length, 24);
-    assert.equal(catalogue.codes.filter((c) => c.source === "workbench").length, 23);
+    assert.equal(catalogue.codes.filter((c) => c.source === "workbench" && c.reason !== null).length, 23);
+    assert.equal(catalogue.codes.filter((c) => c.reason === null).length, 12);
+  });
+  it("finds a transport code by name, and never by reason", () => {
+    assert.equal(codes.transport("SIGNATURE_INVALID").code, "FD-PROTOCOL-9103");
+    assert.equal(codes.transport("INTERNAL_ERROR").retryable, true);
+    assert.throws(() => codes.transport("QUOTE_EXPIRED"), ErrorCatalogueError);
+    assert.throws(() => codes.forReason("SIGNATURE_INVALID"), ErrorCatalogueError);
+  });
+  it("gives every code a unique name", () => {
+    const names = catalogue.codes.map((c) => c.name);
+    assert.equal(new Set(names).size - 1, names.length - 2, "only DATA_MISMATCH_WITHIN_APPLICATION, coded in two classes, repeats");
   });
   it("is sorted by code, with no duplicates", () => {
     const list = catalogue.codes.map((c) => c.code);
