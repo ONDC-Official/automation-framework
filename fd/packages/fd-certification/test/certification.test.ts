@@ -97,7 +97,7 @@ describe("the declaration", () => {
 /** A finished run whose verdict exercised `actions`, with `scenarios` passed and no failed check. */
 function run(id: string, over: Partial<Run> = {}, actions: string[] = [], failed?: string): Run {
   const verdict = { participant: "bank.example.in", role: "DEPOSIT_ISSUER", verdict: failed ? "FAIL" : "PASS", checks: failed ? [{ id: "conformance", title: "Messages and answers follow the spec", outcome: "fail", summary: "1 problem", items: [{ message: failed }] }] : [], coverage: { required: [], exercised: actions, actionGroups: [] } } as unknown as Verdict;
-  return { runId: id, participant: "bank.example.in", role: "DEPOSIT_ISSUER", status: "FINISHED", startedAt: NOW.toISOString(), fromSeq: 0, toSeq: 10, specSha256: current.specSha256, tableHash: current.tableHash, declarationVersion: "3", verdict, ...over };
+  return { runId: id, participant: "bank.example.in", role: "DEPOSIT_ISSUER", status: "FINISHED", startedAt: NOW.toISOString(), fromSeq: 0, toSeq: 10, specSha256: current.specSha256, tableHash: current.tableHash, declarationVersion: "3", verdict, exchanges: 10, evidenceSha256: "e".repeat(64), ...over };
 }
 
 describe("the decision", () => {
@@ -164,6 +164,23 @@ describe("the decision", () => {
     assert.equal(statusOf(c, current, undefined).status, "LAPSED");
   });
 
+  it("lapses when the declaration changes without a new version, or its declarationEffectiveTo passes", () => {
+    const c = make([full]);
+    const same = statusOf(c, current, { ...decl, legalName: "Another Bank Ltd" });
+    assert.deepEqual([same.status, same.reason], ["LAPSED", "declaration 3 has changed without a new version"]);
+    const bounded = { ...decl, declarationEffectiveTo: "2026-12-31T23:59:59.000+05:30" };
+    const cb = decide({ plan, declaration: bounded, runs: [full], runIds: ["RUN-A"], waivers: [], current, key, now: NOW });
+    assert.equal(statusOf(cb, current, bounded, NOW).status, "VALID");
+    assert.equal(statusOf(cb, current, bounded, new Date("2027-01-01T00:00:00.000Z")).status, "LAPSED");
+  });
+
+  it("cites each run with its window and evidence digest, and refuses a finished run without one", () => {
+    const c = make([full]);
+    assert.deepEqual(c.runs, [{ runId: "RUN-A", fromSeq: 0, toSeq: 10, exchanges: 10, evidenceSha256: "e".repeat(64) }]);
+    const { evidenceSha256: _d, ...noDigest } = full;
+    assert.match(make([noDigest as Run]).reasons.join(), /no evidence digest/);
+  });
+
   it("go-live follows the latest certificate, and only a verifying VALID one allows it", () => {
     const valid = make([full]);
     const refused = decide({ plan, declaration: decl, runs: [], runIds: [], waivers: [], current, key, now: new Date(NOW.getTime() + 1000) });
@@ -171,7 +188,7 @@ describe("the decision", () => {
     assert.equal(goLive("bank.example.in", [{ certificate: valid, appeals: [] }], key.publicKey, current, decl).allowed, true);
     const later = goLive("bank.example.in", [{ certificate: valid, appeals: [] }, { certificate: refused, appeals: [] }], key.publicKey, current, decl);
     assert.deepEqual([later.allowed, later.status], [false, "REFUSED"]);
-    const forged = goLive("bank.example.in", [{ certificate: { ...valid, findings: [] , reasons: [], runs: ["RUN-X"] }, appeals: [] }], key.publicKey, current, decl);
+    const forged = goLive("bank.example.in", [{ certificate: { ...valid, findings: [], reasons: [], runs: [] }, appeals: [] }], key.publicKey, current, decl);
     assert.match(forged.reason, /signature/);
   });
 });

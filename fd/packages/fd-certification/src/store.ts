@@ -31,9 +31,19 @@ export interface Run {
   /** The coverage journey's steps (sweep), when one was run. */
   sweep?: { name: string; ok: boolean; detail: string }[];
   verdict?: Verdict;
-  /** Exchanges in the window, and the masked evidence file they were written to. */
+  /** Exchanges in the window, the masked evidence file they were written to, and its SHA-256. */
   exchanges?: number;
   evidenceFile?: string;
+  evidenceSha256?: string;
+}
+
+/** A run as a certificate cites it: enough to find its evidence and tell if it was changed. */
+export interface CitedRun {
+  runId: string;
+  fromSeq: number;
+  toSeq: number;
+  exchanges: number;
+  evidenceSha256: string;
 }
 
 export interface Waiver {
@@ -68,8 +78,9 @@ export interface Certificate {
   version: string;
   specSha256: string;
   tableHash: string;
-  declaration: { version: string; effectiveFrom: string; actionGroups: string[] };
-  runs: string[];
+  /** `digest`: SHA-256 hex of the declaration's JCS, so a change without a new version is seen. */
+  declaration: { version: string; effectiveFrom: string; effectiveTo?: string; actionGroups: string[]; digest: string };
+  runs: CitedRun[];
   coverage: { required: string[]; exercised: string[] };
   items: CertificateItem[];
   findings: string[];

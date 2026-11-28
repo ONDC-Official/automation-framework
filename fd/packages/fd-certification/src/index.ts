@@ -1,4 +1,4 @@
-export { decide, goLive, signatureValid, signedBytes, statusOf, WaiverError } from "./certify.ts";
+export { declarationDigest, decide, goLive, signatureValid, signedBytes, statusOf, WaiverError } from "./certify.ts";
 export type { Current, GoLive, Status } from "./certify.ts";
 export { declarationProblems } from "./declaration.ts";
 export type { CertifiedRole, Declaration } from "./declaration.ts";
@@ -9,4 +9,4 @@ export type { Plan, PlanItem, Requirement } from "./plan.ts";
 export { Certification, CertificationError } from "./service.ts";
 export type { CertificationOptions } from "./service.ts";
 export { FileCertificateStore, FileRunStore } from "./store.ts";
-export type { Appeal, Certificate, CertificateItem, CertificateStore, Run, RunStatus, RunStore, StoredCertificate, Waiver } from "./store.ts";
+export type { Appeal, CitedRun, Certificate, CertificateItem, CertificateStore, Run, RunStatus, RunStore, StoredCertificate, Waiver } from "./store.ts";

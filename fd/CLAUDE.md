@@ -200,6 +200,14 @@ Found and fixed on the way:
 - **The pack's** pinned `message_id` delivery was recorded as a fault. A new `OutboundPlan.edit` (a conforming edit, still schema-checked, recorded as `edit`) carries it. The pack now sends any webhook the app declares, with faults that don't depend on the body.
 - The coverage sweep reports a refusal by its code, and previews mid-life (the issuer rightly refused a "premature" withdrawal on the maturity date).
 
+Audit of phase 8 (before phase 9), fixed:
+- A certificate now cites each run with its window and the SHA-256 of its masked evidence; `verify` reports `evidenceIntact` and which run's evidence changed.
+- It carries the declaration's JCS digest: the same version with other content lapses it (the spec: declarations are versioned, never retroactive).
+- It lapses once `declarationEffectiveTo` passes.
+- A test for refusing a run whose start the bounded log no longer holds.
+
+Known limits, by design for now: appeals and waivers are recorded by the Network Admin (control token), since participants have no login until phase 9; there is one Network Admin key and no rotation (a rotated key would make older certificates fail to verify, so rotation needs a published key history first); there is no revocation.
+
 Not done: the FD pages (phase 9) and a console view for runs and certificates; Mongo-backed stores; the HLD's `/control/sessions` (a run is per participant for now).
 
 ## Interpretation decisions (where the spec's prose left a choice)

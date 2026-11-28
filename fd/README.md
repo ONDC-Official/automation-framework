@@ -285,12 +285,15 @@ signed: Ed25519 over the RFC 8785 JCS of the certificate without its signature.
 ```bash
 curl -k https://localhost:7443/cert/key                    # the Network Admin public key and keyId
 curl -k https://localhost:7443/cert/<certificateId>        # the certificate and its appeals
-curl -k https://localhost:7443/cert/<certificateId>/verify # signatureValid, status VALID | REFUSED | LAPSED
+curl -k https://localhost:7443/cert/<certificateId>/verify # signatureValid, status VALID | REFUSED | LAPSED, evidenceIntact
 curl -k https://localhost:7443/golive/<subscriberId>       # {allowed, status, certificateId, reason}
 ```
 
-A VALID certificate **lapses** when the spec, the route table or the participant's declaration
-version changes. Go-live follows the participant's **latest** certificate: a newer refusal
+A certificate cites each run with its evidence window and the SHA-256 of its masked evidence, and
+the declaration by its SHA-256 (JCS); `verify` reports `evidenceIntact: false` if a cited run's
+evidence has since changed. A VALID certificate **lapses** when the spec or the route table
+changes, when the declaration changes (a new version, or the same version with other content), or
+once its `declarationEffectiveTo` has passed. Go-live follows the participant's **latest** certificate: a newer refusal
 supersedes an older pass. An appeal (`POST /cert/<id>/appeals {reason, by}`, resolved with `…/appeals/<appealId>/resolve
 {decision: UPHELD | DISMISSED, by, note}`) is recorded against a decision and changes nothing by
 itself: an upheld one is followed by a new decision, with a waiver where that is the remedy.

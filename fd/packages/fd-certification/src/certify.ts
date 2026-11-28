@@ -14,14 +14,19 @@
  * declaration version changes. Go-live follows the participant's latest certificate: a newer
  * REFUSED decision supersedes an older VALID one, because it describes the participant as it is now.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { jcs } from "@ondc-fd/fd-engine";
 import { signBytes, verifyBytes } from "@ondc-fd/fd-wire";
 import type { Declaration } from "./declaration.ts";
 import { keyIdOf } from "./keys.ts";
 import type { NetworkAdminKey } from "./keys.ts";
 import type { Plan } from "./plan.ts";
-import type { Certificate, CertificateItem, Run, StoredCertificate, Waiver } from "./store.ts";
+import type { Certificate, CertificateItem, CitedRun, Run, StoredCertificate, Waiver } from "./store.ts";
+
+/** SHA-256 hex of the declaration's JCS. */
+export function declarationDigest(d: Declaration): string {
+  return createHash("sha256").update(jcs(d), "utf8").digest("hex");
+}
 
 export interface Current {
   specVersion: string;
@@ -67,6 +72,7 @@ export function decide(input: { plan: Plan; declaration: Declaration; runs: Run[
     if (r.status !== "FINISHED") reasons.push(`run ${id} is ${r.status}, not FINISHED`);
     if (r.specSha256 !== current.specSha256 || r.tableHash !== current.tableHash) reasons.push(`run ${id} was made under another spec or route table`);
     if (r.declarationVersion !== declaration.declarationVersion) reasons.push(`run ${id} was made under declaration ${r.declarationVersion}; the current one is ${declaration.declarationVersion}`);
+    if (r.status === "FINISHED" && !r.evidenceSha256) reasons.push(`run ${id} has no evidence digest`);
     for (const c of r.verdict?.checks ?? []) {
       if (c.outcome === "fail") findings.push(`${id} · ${c.title}: ${c.items[0]?.message ?? c.summary}`);
     }
@@ -96,8 +102,17 @@ export function decide(input: { plan: Plan; declaration: Declaration; runs: Run[
     version: current.specVersion,
     specSha256: current.specSha256,
     tableHash: current.tableHash,
-    declaration: { version: declaration.declarationVersion, effectiveFrom: declaration.declarationEffectiveFrom, actionGroups: plan.actionGroups },
-    runs: [...input.runIds],
+    declaration: {
+      version: declaration.declarationVersion,
+      effectiveFrom: declaration.declarationEffectiveFrom,
+      ...(typeof declaration["declarationEffectiveTo"] === "string" ? { effectiveTo: declaration["declarationEffectiveTo"] as string } : {}),
+      actionGroups: plan.actionGroups,
+      digest: declarationDigest(declaration),
+    },
+    runs: input.runIds.map((id): CitedRun => {
+      const r = used.find((x) => x.runId === id);
+      return { runId: id, fromSeq: r?.fromSeq ?? 0, toSeq: r?.toSeq ?? 0, exchanges: r?.exchanges ?? 0, evidenceSha256: r?.evidenceSha256 ?? "" };
+    }),
     coverage: { required, exercised: exercised.filter((a) => required.includes(a)) },
     items,
     findings,
@@ -141,13 +156,20 @@ export function signatureValid(c: Certificate, publicKey: string): boolean {
 
 export type Status = "VALID" | "REFUSED" | "LAPSED";
 
-/** What a certificate means now: REFUSED stays so; VALID lapses on a spec, table or declaration change. */
-export function statusOf(c: Certificate, current: Current, declaration: Declaration | undefined): { status: Status; reason?: string } {
+/**
+ * What a certificate means now: REFUSED stays so; VALID lapses on a spec, table or declaration
+ * change (a new version, or the same version with other content), or once the declaration's
+ * declarationEffectiveTo has passed.
+ */
+export function statusOf(c: Certificate, current: Current, declaration: Declaration | undefined, now: Date = new Date()): { status: Status; reason?: string } {
   if (c.verdict === "REFUSED") return { status: "REFUSED", reason: c.reasons.join("; ") };
   if (c.specSha256 !== current.specSha256) return { status: "LAPSED", reason: "the spec has changed since it was issued" };
   if (c.tableHash !== current.tableHash) return { status: "LAPSED", reason: "the route table has changed since it was issued" };
   if (!declaration) return { status: "LAPSED", reason: "the participant no longer has a capability declaration" };
   if (declaration.declarationVersion !== c.declaration.version) return { status: "LAPSED", reason: `the declaration is now version ${declaration.declarationVersion}; the certificate is for ${c.declaration.version}` };
+  if (declarationDigest(declaration) !== c.declaration.digest) return { status: "LAPSED", reason: `declaration ${c.declaration.version} has changed without a new version` };
+  const to = typeof declaration["declarationEffectiveTo"] === "string" ? Date.parse(declaration["declarationEffectiveTo"] as string) : undefined;
+  if (to !== undefined && to <= now.getTime()) return { status: "LAPSED", reason: `the declaration ended at ${String(declaration["declarationEffectiveTo"])}` };
   return { status: "VALID" };
 }
 
@@ -161,11 +183,11 @@ export interface GoLive {
 }
 
 /** Whether `subscriberId` may go live: its latest certificate verifies and is VALID now. */
-export function goLive(subscriberId: string, certs: StoredCertificate[], publicKey: string, current: Current, declaration: Declaration | undefined): GoLive {
+export function goLive(subscriberId: string, certs: StoredCertificate[], publicKey: string, current: Current, declaration: Declaration | undefined, now: Date = new Date()): GoLive {
   const latest = certs.filter((x) => x.certificate.subscriberId === subscriberId).sort((a, b) => a.certificate.issuedAt.localeCompare(b.certificate.issuedAt)).at(-1)?.certificate;
   if (!latest) return { subscriberId, allowed: false, status: "NONE", reason: "no certificate has been issued" };
   const at = { certificateId: latest.certificateId, issuedAt: latest.issuedAt };
   if (!signatureValid(latest, publicKey)) return { subscriberId, allowed: false, status: "REFUSED", ...at, reason: "the certificate's signature does not verify" };
-  const s = statusOf(latest, current, declaration);
+  const s = statusOf(latest, current, declaration, now);
   return { subscriberId, allowed: s.status === "VALID", status: s.status, ...at, reason: s.status === "VALID" ? "certified" : (s.reason ?? s.status) };
 }

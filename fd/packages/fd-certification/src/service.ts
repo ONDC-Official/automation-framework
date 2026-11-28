@@ -3,6 +3,8 @@
  * plan, the decision, verification, appeals and go-live. Playing runs (scenarios, the pack, the
  * sweep) and judging them is the caller's (the playground's); this service only records and decides.
  */
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Verdict, PackCheck, ScenarioOutcome } from "@ondc-fd/fd-judge";
 import type { RouteTable } from "@ondc-fd/fd-routes";
@@ -18,6 +20,10 @@ import { buildPlan } from "./plan.ts";
 import type { Plan } from "./plan.ts";
 import { FileCertificateStore, FileRunStore } from "./store.ts";
 import type { Appeal, CertificateStore, Run, RunStore, StoredCertificate, Waiver } from "./store.ts";
+
+function sha256File(file: string): string {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
 
 export class CertificationError extends Error {
   readonly status: number;
@@ -102,7 +108,7 @@ export class Certification {
 
   finishRun(runId: string, result: { toSeq: number; verdict: Verdict; exchanges: number; evidenceFile: string }): Run {
     const run = this.running(runId);
-    Object.assign(run, { status: "FINISHED", finishedAt: this.now().toISOString(), ...result });
+    Object.assign(run, { status: "FINISHED", finishedAt: this.now().toISOString(), ...result, evidenceSha256: sha256File(result.evidenceFile) });
     this.runs.put(run);
     return run;
   }
@@ -136,16 +142,26 @@ export class Certification {
     return stored;
   }
 
-  verify(certificateId: string): { certificate: StoredCertificate["certificate"]; appeals: Appeal[]; signatureValid: boolean; status: Status; reason?: string; publicKey: string } {
+  /**
+   * The certificate, whether its signature verifies, what it means now, and whether the evidence
+   * of each run it cites is still the evidence it was decided on (`evidenceIntact`; a run whose
+   * evidence file is missing or changed is listed).
+   */
+  verify(certificateId: string): { certificate: StoredCertificate["certificate"]; appeals: Appeal[]; signatureValid: boolean; status: Status; reason?: string; evidenceIntact: boolean; evidenceProblems: string[]; publicKey: string } {
     const stored = this.certificates.get(certificateId);
     if (!stored) throw new CertificationError(`no certificate ${certificateId}`, 404);
     const ok = signatureValid(stored.certificate, this.key.publicKey);
-    const s = statusOf(stored.certificate, this.current, this.o.participant(stored.certificate.subscriberId)?.declaration);
-    return { certificate: stored.certificate, appeals: stored.appeals, signatureValid: ok, status: ok ? s.status : "REFUSED", ...(ok ? (s.reason ? { reason: s.reason } : {}) : { reason: "the signature does not verify" }), publicKey: this.key.publicKey };
+    const s = statusOf(stored.certificate, this.current, this.o.participant(stored.certificate.subscriberId)?.declaration, this.now());
+    const evidenceProblems = stored.certificate.runs.flatMap((cited) => {
+      const file = this.runs.get(cited.runId)?.evidenceFile;
+      if (!file || !existsSync(file)) return [`${cited.runId}: its evidence file is missing`];
+      return sha256File(file) === cited.evidenceSha256 ? [] : [`${cited.runId}: its evidence has changed since the decision`];
+    });
+    return { certificate: stored.certificate, appeals: stored.appeals, signatureValid: ok, status: ok ? s.status : "REFUSED", ...(ok ? (s.reason ? { reason: s.reason } : {}) : { reason: "the signature does not verify" }), evidenceIntact: evidenceProblems.length === 0, evidenceProblems, publicKey: this.key.publicKey };
   }
 
   goLive(subscriberId: string): GoLive {
-    return goLive(subscriberId, this.certificates.list(subscriberId), this.key.publicKey, this.current, this.o.participant(subscriberId)?.declaration);
+    return goLive(subscriberId, this.certificates.list(subscriberId), this.key.publicKey, this.current, this.o.participant(subscriberId)?.declaration, this.now());
   }
 
   /** An appeal against a decision. It changes nothing by itself: an upheld appeal is followed by a new decision. */

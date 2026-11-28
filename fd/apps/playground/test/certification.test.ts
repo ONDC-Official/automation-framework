@@ -8,7 +8,7 @@
  * and then what must not pass: an unfinished run, a tampered certificate, a changed declaration.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -103,6 +103,15 @@ describe("a participant issuer: plan, full run, VALID certificate, go-live", () 
     assert.equal((await call("DELETE", `/control/runs/${String(r.body["runId"])}`)).body["status"], "STOPPED");
   });
 
+  it("refuses to finish a run whose start the bounded evidence log no longer holds", async () => {
+    const r = await call("POST", "/control/runs", { participant: id() });
+    for (let i = 0; i < 2001; i++) wb.evidence.record({ direction: "in", role: "DEPOSIT_ISSUER", action: null, method: "GET", url: "/", requestBody: "", status: 404, responseBody: "", durationMs: 0, findings: [] });
+    const f = await call("POST", `/control/runs/${String(r.body["runId"])}/finish`);
+    assert.equal(f.status, 409);
+    assert.match(String(f.body["error"]), /no longer holds the start of the run/);
+    await call("DELETE", `/control/runs/${String(r.body["runId"])}`);
+  });
+
   it("a full run (plan scenarios + coverage sweep) gives a VALID certificate, signed by the Network Admin", async () => {
     const r = await call("POST", "/control/runs", { participant: id(), play: { scenarios: true, sweep: true }, knownPan: np.issuer.workedPan, finish: true });
     assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 400));
@@ -126,6 +135,20 @@ describe("a participant issuer: plan, full run, VALID certificate, go-live", () 
     const { signature, ...rest } = (await pub(`/cert/${certificateId}`)).body["certificate"] as JsonObject;
     assert.ok(verifyBytes(Buffer.from(jcs(rest), "utf8"), String(signature), String(key["publicKey"])));
     assert.equal(verifyBytes(Buffer.from(jcs({ ...rest, verdict: "REFUSED" }), "utf8"), String(signature), String(key["publicKey"])), false);
+  });
+
+  it("verification sees evidence changed after the decision", async () => {
+    const cert = (await pub(`/cert/${certificateId}`)).body["certificate"] as JsonObject;
+    const runId = String(((cert["runs"] as JsonObject[])[0]!)["runId"]);
+    const file = String((await call("GET", `/control/runs/${runId}`)).body["evidenceFile"]);
+    const original = readFileSync(file, "utf8");
+    assert.equal((await pub(`/cert/${certificateId}/verify`)).body["evidenceIntact"], true);
+    writeFileSync(file, original.replace(/\n$/, "") + "\n{}\n");
+    const v = (await pub(`/cert/${certificateId}/verify`)).body;
+    assert.equal(v["evidenceIntact"], false);
+    assert.match((v["evidenceProblems"] as string[]).join(), /changed since the decision/);
+    writeFileSync(file, original);
+    assert.equal((await pub(`/cert/${certificateId}/verify`)).body["evidenceIntact"], true);
   });
 
   it("passes the go-live check", async () => {
