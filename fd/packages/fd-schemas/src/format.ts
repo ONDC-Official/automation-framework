@@ -14,7 +14,11 @@ type JsonValue = null | boolean | number | string | JsonValue[] | { [k: string]:
 export interface SchemaBundle {
   $schema: string;
   $id: string;
-  format: string;
+  /**
+   * The bundle's own format id. Not `format`: the bundle is a JSON Schema document, and at
+   * its root `format` would be read as the string-format keyword.
+   */
+  bundleFormat: string;
   spec: { version: string; sha256: string };
   /** sha256 hex of `canonicalJson` of the bundle without this field. */
   bundleHash: string;

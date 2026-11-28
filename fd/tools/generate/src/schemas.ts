@@ -59,7 +59,7 @@ export function buildSchemaBundle(spec: LoadedSpec): SchemaBundle {
   const partial = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: SCHEMA_BUNDLE_ID,
-    format: SCHEMA_BUNDLE_FORMAT,
+    bundleFormat: SCHEMA_BUNDLE_FORMAT,
     spec: { version: String(getAt(doc, "/info/version")), sha256: spec.sha256 },
     $defs,
     actions,

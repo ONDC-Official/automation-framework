@@ -1,7 +1,7 @@
 {
   "counts": {
     "action": 60,
-    "error": 47,
+    "error": 59,
     "principle": 14,
     "requirement": 178,
     "scenario": 60,
@@ -627,6 +627,14 @@
     },
     {
       "citedBy": [],
+      "id": "error:FD-PARTICIPANT-9101",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PARTICIPANT SUBSCRIBER_NOT_REGISTERED (transport)"
+    },
+    {
+      "citedBy": [],
       "id": "error:FD-PAYMENT-9001",
       "kind": "error",
       "phase": null,
@@ -779,6 +787,86 @@
     },
     {
       "citedBy": [],
+      "id": "error:FD-PROTOCOL-9101",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL BODY_NOT_JSON (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9102",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL SCHEMA_VIOLATION (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9103",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL SIGNATURE_INVALID (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9104",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL ACTION_PATH_MISMATCH (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9105",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL MESSAGE_EXPIRED (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9106",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL VERSION_UNSUPPORTED (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9107",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL RECIPIENT_MISMATCH (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9108",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL SENDER_MISMATCH (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9109",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL MESSAGE_ID_REUSED (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9110",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL MESSAGE_TOO_LARGE (transport)"
+    },
+    {
+      "citedBy": [],
       "id": "error:FD-SERVICING-0001",
       "kind": "error",
       "phase": null,
@@ -864,6 +952,14 @@
       "phase": null,
       "source": "spec",
       "title": "SERVICING SERVICING_NOT_PERMITTED_IN_STATE"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-TECHNICAL-9101",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "TECHNICAL INTERNAL_ERROR (transport)"
     },
     {
       "citedBy": [],
