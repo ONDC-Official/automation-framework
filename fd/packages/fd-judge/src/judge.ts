@@ -186,7 +186,8 @@ export function judge(input: JudgeInput): Verdict {
   let receipted = 0;
   for (const e of out) {
     const r = e.action ? byAction.get(e.action) : undefined;
-    if (!r || (r.kind !== "callback" && r.kind !== "webhook")) continue;
+    // A deliberately faulty one is the faults check's: refusing it is right.
+    if (!r || (r.kind !== "callback" && r.kind !== "webhook") || e.fault) continue;
     if (e.status === 200 && isAck(e.responseBody)) receipted++;
     else unreceipted.push({ seq: e.seq, action: e.action, message: e.status === null ? `not delivered: ${e.error ?? "no answer"}` : `HTTP ${e.status}${isNack(e.responseBody) ? `, NACK ${String(obj(parse(e.responseBody)["error"])["code"])}` : ", no ACK"}` });
   }

@@ -32,6 +32,8 @@ export interface Exchange {
   replayOf?: number;
   /** The deliberate deviation this outbound message carried, if any. */
   fault?: string;
+  /** A conforming edit the workbench made to this message (OutboundPlan.edit), if any. */
+  edit?: string;
   findings: Finding[];
   error?: string;
 }

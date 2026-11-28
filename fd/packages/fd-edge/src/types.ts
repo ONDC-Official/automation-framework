@@ -65,6 +65,11 @@ export interface OutboundPlan {
   delayMs?: number;
   /** A deliberate deviation, for scenarios that test how the counterparty rejects it. */
   fault?: OutboundFault;
+  /**
+   * An edit that keeps the message conforming (a pinned message_id, say): applied to the built
+   * body before the workbench's own schema check, which still runs. Recorded as `edit`, never as a fault.
+   */
+  edit?: { label: string; apply: (body: JsonObject) => void };
 }
 
 /**

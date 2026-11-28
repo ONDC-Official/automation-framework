@@ -5,6 +5,7 @@
   "description": "The FD playground: the workbench as issuer, index and investor app on one HTTPS origin, a Registry stub, a console, and a demo participant.",
   "type": "module",
   "dependencies": {
+    "@ondc-fd/fd-certification": "0.0.0",
     "@ondc-fd/fd-edge": "0.0.0",
     "@ondc-fd/fd-engine": "0.0.0",
     "@ondc-fd/fd-errors": "0.0.0",

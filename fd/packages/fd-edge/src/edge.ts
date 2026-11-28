@@ -469,6 +469,7 @@ export class FdEdge {
       const env = isObj(body["fdEnvelope"]) ? (body["fdEnvelope"] as JsonObject) : (body["fdEnvelope"] = {});
       if (route.kind === "callback") env["inReplyTo"] = plan.inReplyTo!.messageId;
       else delete env["inReplyTo"];
+      plan.edit?.apply(body);
       plan.fault?.beforeSigning?.(body);
       const sentCtx = isObj(body["context"]) ? (body["context"] as JsonObject) : {};
       messageId = typeof sentCtx["message_id"] === "string" ? (sentCtx["message_id"] as string) : undefined;
@@ -520,6 +521,7 @@ export class FdEdge {
       ...(transactionId ? { transactionId } : {}),
       ...(plan.inReplyTo ? { inReplyTo: plan.inReplyTo.messageId } : {}),
       ...(plan.fault ? { fault: plan.fault.label } : {}),
+      ...(plan.edit ? { edit: plan.edit.label } : {}),
       findings,
       ...(error ? { error } : {}),
     });

@@ -234,3 +234,19 @@ describe("the investor-app conformance pack in the verdict", () => {
     assert.equal(v.verdict, "FAIL");
   });
 });
+
+describe("deliberate faults and conforming edits, on webhooks the workbench delivers", () => {
+  const webhook = (over: Partial<Exchange>) => ex({ direction: "out", role: "DEPOSIT_ISSUER", action: "on_lifecycle_event", status: 200, responseBody: ack("ACK"), ...over });
+  const asApp = (exchanges: Exchange[]) => verdictOf(exchanges, { role: "INVESTOR_APP" });
+  it("a correct NACK to a broken webhook is not a missing receipt", () => {
+    const v = asApp([webhook({ seq: 1 }), webhook({ seq: 2, fault: "context.ttl changed after signing", responseBody: ack("NACK", "FD-PROTOCOL-9103") })]);
+    assert.equal(check(v, "receipts").outcome, "pass");
+    assert.equal(check(v, "faults").outcome, "pass");
+  });
+  it("an edited but conforming webhook is not a fault, and it must be receipted", () => {
+    const v = asApp([webhook({ seq: 1, edit: "message_id pinned" })]);
+    assert.equal(check(v, "faults").outcome, "not-run");
+    assert.equal(check(v, "receipts").outcome, "pass");
+    assert.equal(check(asApp([webhook({ seq: 1, edit: "message_id pinned", responseBody: ack("NACK", "FD-PROTOCOL-9102") })]), "receipts").outcome, "fail");
+  });
+});
