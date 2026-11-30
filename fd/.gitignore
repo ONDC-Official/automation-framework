@@ -4,3 +4,4 @@ node_modules/
 .playground/
 .trace/
 .participant/
+.playground-local/
