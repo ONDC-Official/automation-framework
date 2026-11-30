@@ -42,23 +42,23 @@ export const refusals: Check = ({ flow, e, kind, step, body }) => {
       if (!expected) return { findings };
       const answer = parse(e.responseBody);
       const code = obj(answer["error"])["code"] ?? obj(obj(answer["message"])["error"])["code"];
-      if (code === expected) return { findings, success: true };
+      if (code === expected) return { findings, success: true, applied: true };
       // An accepted async request is refused on its callback, which is the workbench's own: nothing to judge here.
       if (code === undefined && isObj(obj(answer["message"])["ack"]) && step.pair) return { findings };
       findings.push(`${step.key}: the flow expects this request to be refused with ${expected}; it was ${code === undefined ? "accepted" : `refused with ${String(code)}`}`);
-      return { findings };
+      return { findings, applied: true };
     }
     case "ack": {
       if (obj(obj(body["message"])["ack"])["status"] !== "NACK") return { findings };
       refused(step, callbackOf(flow, step), obj(body["error"]), undefined, "/error");
-      return { findings, success: true };
+      return { findings, success: true, applied: true };
     }
     case "answer": {
       const m = obj(body["message"]);
       const error = isObj(body["error"]) ? body["error"] : isObj(m["error"]) ? m["error"] : undefined;
       if (error) refused(step, undefined, error, m["application"], isObj(body["error"]) ? "/error" : "/message/error");
       else accepted(step, undefined);
-      return { findings };
+      return { findings, applied: error !== undefined || expectedRefusal(step) !== undefined };
     }
     case "callback": {
       const m = obj(body["message"]);
@@ -67,7 +67,7 @@ export const refusals: Check = ({ flow, e, kind, step, body }) => {
         if (isObj(m["error"])) refused(request, step, m["error"], m["application"], "/message/error");
         else accepted(request, step);
       }
-      return { findings };
+      return { findings, applied: request !== undefined && (isObj(m["error"]) || expectedRefusal(request, step) !== undefined) };
     }
   }
 };

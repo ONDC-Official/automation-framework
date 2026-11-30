@@ -11,5 +11,5 @@ export const states: Check = ({ kind, step, body }) => {
   const refundState = obj(m["refund"])["state"];
   if (want?.state && state !== want.state) findings.push(`${step.key}: the flow expects the application ${want.state}; the issuer states ${String(state)}`);
   if (want?.refundState && refundState !== want.refundState) findings.push(`${step.key}: the flow expects the refund ${want.refundState}; the issuer states ${String(refundState)}`);
-  return { findings };
+  return { findings, applied: Boolean(want?.state || want?.refundState) };
 };

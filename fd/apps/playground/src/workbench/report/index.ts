@@ -27,6 +27,8 @@ import type { Report } from "./html.ts";
 import { generateCustomHTMLReport } from "./html.ts";
 import type { JMessage } from "./journey/index.ts";
 import { judgeJourney } from "./journey/index.ts";
+import { continuity } from "./continuity.ts";
+import { CHECKS } from "../checks/index.ts";
 
 export interface ReportDeps {
   engine: WorkbenchEngine;
@@ -80,57 +82,98 @@ export async function generateReport(d: ReportDeps, sessionId: string, request: 
 
 async function reportFlow(d: ReportDeps, s: SessionCache, flowId: string): Promise<Report["flowErrors"][string]> {
   const rec = await d.engine.flowRecord(s, flowId);
-  if (!rec) return { valid_flow: false, errors: [esc(`${flowId} has no transaction in this session: it was not run`)], messages: {} };
+  if (!rec) {
+    // As the report service words a flow with no payloads: its first step was never found.
+    const first = s.flowConfigs?.[flowId]?.sequence[0]?.type ?? "the first step";
+    return { valid_flow: false, errors: [esc(`Error: Expected '${first}' after 'start', but found 'undefined'.`)], messages: {} };
+  }
   const payloads = await fetchPayloads(d, rec.t.apiList.map((a) => a.payloadId));
 
+  // Flow sequence errors, in the report service's words. Every step of an FD flow is mandatory.
   const errors: string[] = [];
-  for (const step of rec.map.sequence) if (step.status !== "COMPLETE") errors.push(`${step.actionId} (${step.actionType}) was not completed: the flow stopped with it ${step.status}`);
-  for (const step of rec.map.missedSteps) errors.push(`${step.actionId} (${step.actionType}) was missed`);
+  const steps = rec.map.sequence;
+  for (const m of rec.map.missedSteps) {
+    const at = steps.findIndex((x) => x.actionId === m.actionId);
+    const prev = at > 0 ? steps[at - 1]!.actionType : "start";
+    const found = steps.slice(at + 1).find((x) => x.status === "COMPLETE")?.actionType ?? "undefined";
+    errors.push(`Error: Expected '${m.actionType}' after '${prev}', but found '${found}'.`);
+  }
+  const missing = steps.filter((x) => x.status !== "COMPLETE").map((x) => x.actionId);
+  if (missing.length) errors.push(`Error: flow '${flowId}' is missing ${missing.length} mandatory step(s): ${missing.join(", ")}. These must all be exercised for this flow to be valid.`);
+  const unreadable = [...new Set(rec.t.apiList.filter((a) => !payloads.has(a.payloadId)).map((a) => a.action))];
+  if (unreadable.length && d.db) errors.push(`Error: flow '${flowId}' ran ${unreadable.length} mandatory step(s) whose payloads are missing from the workbench payload DB: ${unreadable.join(", ")}. They cannot be validated until the payloads are available.`);
 
-  const messages: Record<string, string> = {};
+  // Per message: L0+L1, the sync answer, continuity, the step's L2 (live), and the journey (issuer under test).
   const counters: Record<string, number> = {};
   const journey: JMessage[] = [];
   const lastRequest = new Map<string, JMessage>();
+  const keyed: { key: string; entry: ApiData; route: Route | undefined; p: StoredPayload | undefined }[] = [];
   for (const entry of rec.t.apiList) {
     const n = (counters[entry.action] = (counters[entry.action] ?? 0) + 1);
     const key = `${entry.action}_${n}`;
     const route = d.routes.find((r) => r.action === entry.action);
     const p = payloads.get(entry.payloadId);
-    messages[key] = JSON.stringify(await judgeMessage(d, route, entry, p));
+    keyed.push({ key, entry, route, p });
     if (route && p) journey.push(...journeyMessages(key, route, entry, p, lastRequest));
   }
-  // The journey judges the issuer under test; the workbench's own issuer is not judged.
-  if (s.npType === "BPP") errors.push(...judgeJourney(journey));
+  const journeyLines = s.npType === "BPP" ? judgeJourney(journey, flowId) : new Map();
+  const messages: Record<string, string> = {};
+  const prior: JsonObject[] = [];
+  for (const { key, entry, route, p } of keyed) {
+    const r = await judgeMessage(d, route, entry, p, flowId, prior);
+    const j = journeyLines.get(key);
+    if (j) {
+      r.passed.push(...j.passed.map(esc));
+      r.failed.push(...j.failed.map(esc));
+    }
+    messages[key] = JSON.stringify(r);
+    const ctx = p && isObj(p.jsonRequest) ? obj(p.jsonRequest["context"]) : {};
+    if (Object.keys(ctx).length) prior.push(ctx);
+  }
   return { valid_flow: errors.length === 0, errors: errors.map(esc), messages };
 }
 
-/** One message's checks: `{ response, passed, failed }`, the report service's TestResult. */
-async function judgeMessage(d: ReportDeps, route: Route | undefined, entry: ApiData, p: StoredPayload | undefined) {
+const L01 = "L0+L1 (schema + JVAL business rules)";
+const ruleOf = (name: string) => CHECKS.find((c) => c.name === name);
+
+/** One message's checks: `{ response, passed, failed }`, the report service's TestResult, in its wording. */
+async function judgeMessage(d: ReportDeps, route: Route | undefined, entry: ApiData, p: StoredPayload | undefined, flowId: string, prior: JsonObject[]) {
   const passed: string[] = [];
   const failed: string[] = [];
   const answer = p?.jsonResponse?.response ?? entry.response;
-  if (!route) failed.push(`${entry.action} is not an FD action`);
-  else if (!p) failed.push("The payload could not be read from automation-db");
+  if (!route) failed.push(`'${entry.action}' was not checked: it is not an FD action`);
+  else if (!p) failed.push(`'${entry.action}' was not checked: its payload is missing from the workbench payload DB`);
   else {
     const body = isObj(p.jsonRequest) && isObj(p.jsonRequest["context"]) ? (p.jsonRequest as JsonObject) : undefined;
     if (route.requestSchema && body) {
+      const problems: string[] = [];
       const v = d.validator.request(route.action, body);
-      if (v.valid) passed.push(`Request: valid against the ${route.action} schema (L0)`);
-      else failed.push(...schemaLines(v.errors).map((l) => `Request schema: ${l}`));
-      const rules = await d.rules(route.action);
-      const broken = runTests(rules, body);
-      for (const f of broken) failed.push(`Request rule ${f.name}: ${f.pointer} ${describeRule(f.rule)} (L1)`);
-      if (rules.length && !broken.length) passed.push(`Request: passes the ${rules.length} ${route.action} rule${rules.length > 1 ? "s" : ""} of FD's build (L1)`);
+      if (!v.valid) problems.push(...schemaLines(v.errors));
+      const seen = new Set(problems.map((l) => l.slice(0, l.indexOf(":"))));
+      for (const f of runTests(await d.rules(route.action), body)) if (!seen.has(f.pointer)) problems.push(`${f.pointer}: ${f.name}: ${describeRule(f.rule)}`);
+      if (problems.length) failed.push(...problems.map((x) => `${L01}: ${x}`));
+      else passed.push(`${L01}: ${route.action} passed schema + L1 validation`);
+      // The report service's continuity checks; FD: the timestamp for requests only, not a deliberate replay.
+      const c = continuity(obj(body["context"]), prior, { timestamp: route.kind === "operation" && !entry.messageId.endsWith("#replay") });
+      passed.push(...c.passed);
+      failed.push(...c.failed);
     }
     if (route.responseSchema && p.httpStatus === 200 && isObj(answer) && answer["error"] === undefined) {
       const v = d.validator.response(route.action, answer);
-      if (v.valid) passed.push(`Answer: valid against the ${route.action} answer schema (L0)`);
-      else failed.push(...schemaLines(v.errors).map((l) => `Answer schema: ${l}`));
+      if (!v.valid) failed.push(`Issue with sync response: ${schemaLines(v.errors).join(", ")}`);
     }
   }
-  if (entry.judged) {
-    if (entry.judged.findings.length) failed.push(...entry.judged.findings.map((f) => `The flow's check (L2): ${f}`));
-    else passed.push("The flow's check (L2): as the flow expects");
+  // The step's L2, as judged live (judge.ts), labelled by its check's rule id.
+  const j = entry.judged;
+  if (j) {
+    j.findings.forEach((f, i) => {
+      const rule = ruleOf(j.rules?.[i] ?? "");
+      failed.push(`[${flowId}] ${rule?.id ?? "FD-L2"}: ${f}`);
+    });
+    for (const name of j.passed ?? []) {
+      const rule = ruleOf(name);
+      if (rule) passed.push(`[${flowId}] ${rule.id}: ${rule.title}`);
+    }
   }
   return { response: display(answer, p?.httpStatus), passed: passed.map(esc), failed: failed.map(esc) };
 }

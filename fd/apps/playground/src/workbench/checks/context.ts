@@ -26,10 +26,11 @@ export interface Message {
 }
 
 /**
- * One kind of L2 check. Returns why the step is an ERROR (one line each, `<step>: <problem>`), and
- * `success: true` when the message settles the step as a SUCCESS on its own (an expected refusal).
+ * One kind of L2 check. Returns why the step is an ERROR (one line each, `<step>: <problem>`),
+ * `success: true` when the message settles the step as a SUCCESS on its own (an expected refusal),
+ * and `applied: true` when it had something to judge on this message (the report lists it as passed).
  */
-export type Check = (m: Message) => { findings: string[]; success?: boolean };
+export type Check = (m: Message) => { findings: string[]; success?: boolean; applied?: boolean };
 
 /** The refusal the flow expects for the request `request` (and its callback `callback`). */
 export function expectedRefusal(request: FlowStep | undefined, callback?: FlowStep): string | undefined {

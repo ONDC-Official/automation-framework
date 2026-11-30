@@ -442,6 +442,15 @@
       "source": "workbench"
     },
     {
+      "class": "PROTOCOL",
+      "code": "FD-PROTOCOL-9112",
+      "meaning": "The workbench session asks to stop at the first failed step (\"stop after first NACK\", a website session setting), and this flow already has one. Start the flow again. Raised only by the workbench, never by a participant.",
+      "name": "FLOW_STOPPED_AFTER_NACK",
+      "reason": null,
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
       "class": "SERVICING",
       "code": "FD-SERVICING-0001",
       "meaning": "The withdrawal cites no preview, an unknown one, or one past its `validUntil`. Preview again and cite the new `previewId`.",

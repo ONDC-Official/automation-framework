@@ -218,6 +218,11 @@ transportCodes:
     name: UNKNOWN_OBJECT
     retryable: false
     meaning: The path or correlation names an object — an application, quote, deposit, consent, servicing request, grievance, document, scheme, rate card or participant — that the recipient does not hold. The spec has no not-found code; a recipient must not answer for an object it does not hold.
+  FD-PROTOCOL-9112:
+    class: PROTOCOL
+    name: FLOW_STOPPED_AFTER_NACK
+    retryable: false
+    meaning: The workbench session asks to stop at the first failed step ("stop after first NACK", a website session setting), and this flow already has one. Start the flow again. Raised only by the workbench, never by a participant.
   FD-PARTICIPANT-9101:
     class: PARTICIPANT
     name: SUBSCRIBER_NOT_REGISTERED

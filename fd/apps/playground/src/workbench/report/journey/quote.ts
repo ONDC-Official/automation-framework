@@ -7,7 +7,7 @@ const MIN_QUOTE_VALIDITY_MS = 30 * 60 * 1000;
 
 export const quote: JourneyCheck = (m, l) => {
   const q = msgOf(m.body)["quote"];
-  if (m.action !== "quote_request" || m.kind !== "answer" || !isObj(q) || !m.request) return [];
+  if (m.action !== "quote_request" || m.kind !== "answer" || !isObj(q) || !m.request) return null;
   const ptr = "/message/quote";
   const out: string[] = [];
   const from = Date.parse(String(q["validFrom"]));

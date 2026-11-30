@@ -15,10 +15,14 @@ import { buildFlowMap } from "./mapper.ts";
 export interface Judgement {
   /** The step the message completes. */
   step: string;
-  /** SUCCESS or ERROR for that step, decided by the flow (overrides ACK/NACK). */
-  subStatus: "SUCCESS" | "ERROR";
+  /** SUCCESS or ERROR for that step, decided by the flow (overrides ACK/NACK); absent: the mock's own rule decides. */
+  subStatus?: "SUCCESS" | "ERROR";
   /** Why it is an ERROR, one line each. */
   findings: string[];
+  /** For each finding, the check kind that made it (checks/index.ts), in the same order. */
+  rules?: string[];
+  /** The check kinds that settled the step as a SUCCESS on their own (an expected refusal). */
+  passed?: string[];
 }
 
 /**
@@ -48,12 +52,18 @@ export function judge(flow: FlowConfig, t: TransactionCache, e: Exchange, partic
 
   const m: Message = { flow, t, e, participant, kind, step, body };
   const findings: string[] = [];
+  const rules: string[] = [];
+  const passed: string[] = [];
   let success = false;
-  for (const { check } of CHECKS) {
+  for (const { name, check } of CHECKS) {
     const r = check(m);
     findings.push(...r.findings);
+    rules.push(...r.findings.map(() => name));
+    if (r.success === true || (r.applied === true && r.findings.length === 0)) passed.push(name);
     success ||= r.success === true;
   }
-  if (findings.length) return { step: step.key, subStatus: "ERROR", findings };
-  return success ? { step: step.key, subStatus: "SUCCESS", findings } : undefined;
+  if (findings.length) return { step: step.key, subStatus: "ERROR", findings, rules };
+  if (success) return { step: step.key, subStatus: "SUCCESS", findings, passed };
+  // Checks that applied and passed: listed in the report; the step's status is the mock's own rule.
+  return passed.length ? { step: step.key, findings, passed } : undefined;
 }

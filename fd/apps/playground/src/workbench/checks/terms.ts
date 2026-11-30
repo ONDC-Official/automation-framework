@@ -32,5 +32,5 @@ export const terms: Check = ({ t, kind, step, body }) => {
     else if (echoed !== obj(quote["termsDigest"])["value"]) findings.push(`${step.key}: ${where}/quoteDigest is not the termsDigest of quote ${String(quote["quoteId"])}`);
   }
   if (!checked && step.scenario?.termsMatchQuote === true) findings.push(`${step.key}: the message carries no quote or quoteDigest to check against the quote's terms`);
-  return { findings };
+  return { findings, applied: checked > 0 || step.scenario?.termsMatchQuote === true };
 };

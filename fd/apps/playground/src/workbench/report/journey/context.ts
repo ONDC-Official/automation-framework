@@ -55,8 +55,8 @@ export interface Ledger {
   refundPendingAt: Map<string, number>;
 }
 
-/** Findings for one message, each `<problem> (<field path>)`. */
-export type JourneyCheck = (m: JMessage, l: Ledger) => string[];
+/** Findings for one message, each `<problem> (<field path>)`; null when the check does not apply to it. */
+export type JourneyCheck = (m: JMessage, l: Ledger) => string[] | null;
 
 export const newLedger = (): Ledger => ({ applications: new Map(), versionsSeen: new Map(), quotes: new Map(), payments: new Map(), refunds: new Map(), consents: new Map(), cancels: [], refundPendingAt: new Map() });
 

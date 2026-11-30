@@ -21,7 +21,7 @@ export interface ApiData {
   response: unknown;
   timestamp: string;
   /** The flow's own check of this message (judge.ts), when the flow says something about it: overrides ACK/NACK. */
-  judged?: { subStatus: "SUCCESS" | "ERROR"; findings: string[] };
+  judged?: { subStatus?: "SUCCESS" | "ERROR"; findings: string[]; rules?: string[]; passed?: string[] };
 }
 
 export interface TransactionCache {

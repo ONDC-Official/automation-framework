@@ -36,6 +36,24 @@ export interface RegistryRecord {
   status?: string;
 }
 
+/**
+ * A deployment's own checks on inbound messages, beyond the edge's: the workbench's session
+ * settings (signature checks on or off, protocol rules, time and history checks), as the
+ * Beckn workbench applies them to a session's messages. Undefined: the edge's checks only.
+ */
+export interface InboundPolicy {
+  /** Whether the signature of this message is checked. `claimed` is the keyId's subscriber, `context` the body's (absent for a GET). */
+  checkSignature?(m: { receiver: Identity; claimed: string | undefined; context: JsonObject | undefined }): boolean | Promise<boolean>;
+  /** After the edge's own checks pass, before the simulator decides: a rejection by transport-code name, or undefined. */
+  check?(m: { receiver: Identity; route: Route; body: JsonObject; context: JsonObject; signerId: string }): Promise<PolicyRejection | undefined>;
+}
+export interface PolicyRejection {
+  /** A transport code's name in the error catalogue (SCHEMA_VIOLATION, MESSAGE_EXPIRED, FLOW_STOPPED_AFTER_NACK…). */
+  transport: string;
+  message: string;
+  fieldPath?: string;
+}
+
 /** What the edge hands the simulator for an inbound message that passed every check. */
 export interface InboundMessage {
   receiver: Identity;

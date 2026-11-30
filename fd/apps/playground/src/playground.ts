@@ -27,6 +27,9 @@ import { workbenchRoute, API_BASE, API_SEGMENT, FD_DOMAIN, FD_VERSION } from "./
 import { ruleSource, validatePayload } from "./workbench/validate.ts";
 import { StateKeeper } from "./workbench/keeper.ts";
 import { generateReport } from "./workbench/report/index.ts";
+import { sessionPolicy } from "./workbench/settings.ts";
+import type { InboundPolicy } from "@ondc-fd/fd-edge";
+import type { JvalTest } from "./workbench/jval.ts";
 import { scenarioTarget } from "./scenarios.ts";
 import type { PlaygroundParts } from "./scenarios.ts";
 import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
@@ -178,7 +181,9 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
   const lookups: Registry = upstream
     ? { lookup: async (id: string, uk?: string): Promise<RegistryRecord | undefined> => (await registry.lookup(id, uk)) ?? upstream.lookup(id, uk) }
     : registry;
-  edge = new FdEdge({ routes, validator, codes, registry: lookups, identities, handler: simulator, evidence, insecureOutboundTls: opts.insecureOutboundTls ?? true });
+  // FD on the website: a session's messages follow its validation settings (workbench/settings.ts).
+  const policy: InboundPolicy | undefined = opts.workbench ? sessionPolicy((): WorkbenchEngine | undefined => workbench, (action: string): Promise<JvalTest[]> => validationRules(action)) : undefined;
+  edge = new FdEdge({ routes, validator, codes, registry: lookups, identities, handler: simulator, evidence, insecureOutboundTls: opts.insecureOutboundTls ?? true, ...(policy ? { policy } : {}) });
 
   const certification = new Certification({
     dir: join(state.dir, "certification"),

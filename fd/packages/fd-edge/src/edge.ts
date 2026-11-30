@@ -8,7 +8,7 @@ import { authorizationHeader, bodyDigest, istTimestamp, messageValidity, verifyA
 import type { Evidence, Exchange } from "./evidence.ts";
 import { BodyTooLargeError, readBody, request } from "./http.ts";
 import type { Registry } from "./registry.ts";
-import type { Finding, Identity, InboundHandler, InboundOutcome, JsonObject, OutboundPlan, RegistryRecord } from "./types.ts";
+import type { Finding, Identity, InboundHandler, InboundOutcome, InboundPolicy, JsonObject, OutboundPlan, RegistryRecord } from "./types.ts";
 import { DOMAIN, MAX_BODY_BYTES, ROLE_SEGMENTS } from "./types.ts";
 
 export interface EdgeOptions {
@@ -25,6 +25,8 @@ export interface EdgeOptions {
   skewSeconds?: number;
   /** `ttl` the workbench puts on the messages it sends. */
   ttl?: string;
+  /** A deployment's own checks on inbound messages (the workbench's session settings). */
+  policy?: InboundPolicy;
   now?: () => Date;
 }
 
@@ -235,7 +237,8 @@ export class FdEdge {
     let validUntilMs = 0;
     let settle: (s: Stored | undefined) => void = () => undefined;
     try {
-      // Signature, over the raw bytes as received.
+      // Signature, over the raw bytes as received. A session may turn the check off (header validation).
+      const checkSignature = this.opts.policy?.checkSignature ? await this.opts.policy.checkSignature({ receiver: identity, claimed: counterparty, context: ctx }) : true;
       const verdict = await verifyAuthorization({
         header: authorization,
         body: raw,
@@ -246,13 +249,23 @@ export class FdEdge {
           return signerRecord?.signing_public_key;
         },
       });
-      if (!verdict.ok) {
+      let signer: { subscriberId: string; uniqueKeyId: string; record: RegistryRecord };
+      if (verdict.ok) {
+        signer = { subscriberId: verdict.parts.subscriberId, uniqueKeyId: verdict.parts.uniqueKeyId, record: signerRecord! };
+        counterpartyVerified = true;
+      } else if (!checkSignature) {
+        // Not checked: the sender is who the keyId, or else the context, says it is.
+        const isOnMsg = route.action.startsWith("on_");
+        const claimedId = counterparty ?? (ctx ? String(ctx[isOnMsg ? "bpp_id" : "bap_id"] ?? "") : "");
+        if (!claimedId) throw new Rejection(this.opts.codes.transport("SIGNATURE_INVALID"), `${verdict.failure}: ${verdict.detail}; and no sender is named`);
+        const known = await this.opts.registry.lookup(claimedId).catch(() => undefined);
+        signer = { subscriberId: claimedId, uniqueKeyId: known?.ukId ?? "", record: known ?? { subscriber_id: claimedId, ukId: "", signing_public_key: "" } };
+        findings.push({ severity: "info", code: "SIGNATURE_NOT_CHECKED", message: `header validation is off for this session; the signature was not checked (${verdict.failure})` });
+      } else {
         const code = verdict.failure === "UNKNOWN_KEY" ? this.opts.codes.transport("SUBSCRIBER_NOT_REGISTERED") : this.opts.codes.transport("SIGNATURE_INVALID");
         throw new Rejection(code, `${verdict.failure}: ${verdict.detail}`);
       }
-      const signer = { subscriberId: verdict.parts.subscriberId, uniqueKeyId: verdict.parts.uniqueKeyId, record: signerRecord! };
       counterparty = signer.subscriberId;
-      counterpartyVerified = true;
 
       let replyContext: JsonObject;
       let storeKey: string | undefined;
@@ -316,6 +329,9 @@ export class FdEdge {
         if (inFlight && inFlight.digest !== digest) {
           throw new Rejection(this.opts.codes.transport("MESSAGE_ID_REUSED"), `message_id ${String(c["message_id"])} is being processed with a different body`, "/context/message_id");
         }
+        // The deployment's own checks (session settings: protocol rules, time, history).
+        const refused = this.opts.policy?.check ? await this.opts.policy.check({ receiver: identity, route, body: body!, context: c, signerId: signer.subscriberId }) : undefined;
+        if (refused) throw new Rejection(this.opts.codes.transport(refused.transport), refused.message, refused.fieldPath);
       }
       if (storeKey) {
         const done = new Promise<Stored | undefined>((r) => (settle = r));

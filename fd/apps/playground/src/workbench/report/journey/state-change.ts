@@ -9,7 +9,7 @@ import { at, fundsRealised, msgOf, TERMINAL_STATES } from "./context.ts";
 
 export const stateChange: JourneyCheck = (m, l) => {
   const app = msgOf(m.body)["application"];
-  if (m.action !== "on_application_state_change" || !isObj(app)) return [];
+  if (m.action !== "on_application_state_change" || !isObj(app)) return null;
   const ptr = "/message/application";
   const out: string[] = [];
   const before = typeof app["applicationId"] === "string" ? l.applications.get(app["applicationId"]) : undefined;

@@ -36,6 +36,8 @@ import type { Directives } from "./directives.ts";
 import { issuerScript, loadDirectives, setUpBefore, unplayable, withFlowDirectives } from "./directives.ts";
 import { judge } from "./judge.ts";
 import { isObj, obj, parse } from "./json.ts";
+import type { SessionSettings } from "./settings.ts";
+import { settingsOf } from "./settings.ts";
 
 /** The website's session record (Redis `<sessionId>`), as the website's backend writes it. */
 export interface SessionCache {
@@ -73,6 +75,8 @@ export interface EngineOptions {
   routes: Route[];
   /** The flows' directives, fixed (tests). Otherwise read from FD's build in automation-db (`db`). */
   directives?: Directives;
+  /** The clock for idle transactions (tests). */
+  now?: () => number;
 }
 
 const FLOW_STATUS_TTL = 5 * 60 * 60;
@@ -93,6 +97,8 @@ const pathOf = (url: string) => {
 /** How long the directives read from automation-db are used before they are read again (a new `fd:load`). */
 const DIRECTIVES_TTL_MS = 60 * 1000;
 const EXPECTATION_MS = 5 * 60 * 1000;
+/** How long a transaction's records are kept once it goes quiet: the life of the workbench's state in Redis (keeper.ts). */
+export const MAX_IDLE_MS = 30 * 24 * 3600 * 1000;
 
 export class WorkbenchEngine {
   private readonly o: EngineOptions;
@@ -115,11 +121,14 @@ export class WorkbenchEngine {
   private readonly waiting = new Map<string, { sessionId: string; tx: string; sub: string }>();
   /** Scenario set-ups already done (transaction|step). */
   private readonly prepared = new Set<string>();
+  /** transaction → when it last saw a message or a step; a transaction idle for MAX_IDLE_MS is forgotten. */
+  private readonly touched = new Map<string, number>();
   private readonly queue = new Map<string, Promise<unknown>>();
   private directivesCache?: { at: number; value: Promise<Directives> };
 
   /** What the engine remembers beyond Redis's records, as plain JSON (format 2), kept across a restart. */
   snapshot(): JsonObject {
+    this.prune();
     return structuredClone({
       format: 2,
       sessions: [...this.sessions],
@@ -129,7 +138,33 @@ export class WorkbenchEngine {
       carry: [...this.carry],
       lastSent: [...this.lastSent],
       prepared: [...this.prepared],
+      touched: [...this.touched],
     }) as unknown as JsonObject;
+  }
+
+  private now(): number {
+    return this.o.now ? this.o.now() : Date.now();
+  }
+  private touch(tx: string): void {
+    this.touched.set(tx, this.now());
+  }
+
+  /**
+   * Forgets what the engine holds for transactions idle longer than MAX_IDLE_MS, the same 30 days
+   * the workbench keeps its state in Redis: what the investor app learnt, the steps it last sent,
+   * scenario set-ups, and the links from applications and deposits to the flow.
+   */
+  private prune(): void {
+    const cutoff = this.now() - MAX_IDLE_MS;
+    for (const [tx, at] of this.touched) {
+      if (at >= cutoff) continue;
+      this.touched.delete(tx);
+      this.carry.delete(tx);
+      for (const k of [...this.lastSent.keys()]) if (k.startsWith(`${tx}::`)) this.lastSent.delete(k);
+      for (const k of [...this.prepared]) if (k.startsWith(`${tx}|`)) this.prepared.delete(k);
+      for (const [k, v] of [...this.txOfObject]) if (v.tx === tx) this.txOfObject.delete(k);
+      for (const [k, v] of [...this.current]) if (v === tx) this.current.delete(k);
+    }
   }
 
   /**
@@ -153,6 +188,10 @@ export class WorkbenchEngine {
     fill(this.lastSent, v1 ? [] : s["lastSent"]);
     this.prepared.clear();
     for (const k of (s["prepared"] as string[] | undefined) ?? []) this.prepared.add(k);
+    // A snapshot from before idle times were kept: its transactions count as touched now.
+    fill(this.touched, s["touched"]);
+    const at = this.now();
+    for (const tx of [...this.carry.keys(), ...[...this.txOfObject.values()].map((v) => v.tx), ...this.current.values()]) if (!this.touched.has(tx)) this.touched.set(tx, at);
   }
 
   constructor(o: EngineOptions) {
@@ -353,10 +392,11 @@ export class WorkbenchEngine {
     // The flow's own check of the participant's message (L2 for this step).
     const judged = await this.judged(t, known, e);
     if (judged) {
-      entry.judged = { subStatus: judged.subStatus, findings: judged.findings };
+      entry.judged = { ...(judged.subStatus ? { subStatus: judged.subStatus } : {}), findings: judged.findings, ...(judged.rules ? { rules: judged.rules } : {}), ...(judged.passed ? { passed: judged.passed } : {}) };
       if (judged.findings.length) console.error(`[workbench] ${t.flowId} ${judged.step}: ${judged.findings.join("; ")}`);
     }
     t.apiList.push(entry);
+    this.touch(tx);
     t.latestAction = e.action;
     t.latestTimestamp = timestamp;
     if (!t.messageIds.includes(messageId)) t.messageIds.push(messageId);
@@ -423,6 +463,26 @@ export class WorkbenchEngine {
     let c = this.carry.get(tx);
     if (!c) this.carry.set(tx, (c = newCarry()));
     return c;
+  }
+
+  // ── for the session settings (settings.ts) ──────────────────────────────────────────────
+
+  /**
+   * The website session a message to the workbench belongs to, found by its participant: the
+   * sender's URI in the context (bpp_uri when the workbench's investor app receives, bap_uri
+   * otherwise), else the signer (a GET). With the session's settings and the message's transaction.
+   */
+  async messageSession(receiverRole: string, context: JsonObject | undefined, signer: string | undefined): Promise<{ sessionId: string; settings: SessionSettings; transaction: TransactionCache | null } | undefined> {
+    const field = receiverRole === "INVESTOR_APP" ? "bpp_uri" : "bap_uri";
+    const claimed = context && typeof context[field] === "string" ? (context[field] as string) : undefined;
+    const sub = (claimed ? this.sessionAt(claimed) : undefined) ?? (signer ? this.urlOfSigner.get(signer) : undefined);
+    const known = sub ? this.sessions.get(sub) : undefined;
+    if (!sub || !known) return undefined;
+    const s = await this.session(known.sessionId);
+    if (!s) return undefined;
+    const tx = context && typeof context["transaction_id"] === "string" ? (context["transaction_id"] as string) : this.current.get(sub);
+    const transaction = tx ? await this.o.redis.getJson<TransactionCache>(this.txKey(tx, sub)) : null;
+    return { sessionId: known.sessionId, settings: settingsOf(s["sessionDifficulty"]), transaction };
   }
 
   // ── for the report ─────────────────────────────────────────────────────────────────────
@@ -498,6 +558,7 @@ export class WorkbenchEngine {
   /** process-flow.ts actOnFlowService, for FD steps (no forms, inputs or extras). */
   private async actOn(sessionId: string, s: SessionCache, flow: Flow, tx: string, t: TransactionCache, fresh: boolean, auto = false): Promise<ActionResponse> {
     const sub = s.subscriberUrl;
+    this.touch(tx);
     const status = await this.flowStatus(tx, sub);
     if (status === "SUSPENDED") return { success: false, message: "Flow is suspended, cannot process further" };
     const next = nextStep(buildFlowMap(t, flow, status));

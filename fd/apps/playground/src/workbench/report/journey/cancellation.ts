@@ -5,7 +5,7 @@ import { at, businessBound, fundsRealised, msgOf, paymentOf } from "./context.ts
 
 export const cancellation: JourneyCheck = (m, l) => {
   const app = msgOf(m.body)["application"];
-  if (m.action !== "on_application_cancel" || m.refused || !m.request || !isObj(app)) return [];
+  if (m.action !== "on_application_cancel" || m.refused || !m.request || !isObj(app)) return null;
   const ptr = "/message/application";
   if (!fundsRealised(l, app["applicationId"])) return app["state"] !== "CANCELLED" ? [at(`no funds were realised, so the cancellation leaves the application CANCELLED, not ${String(app["state"])}`, `${ptr}/state`)] : [];
   if (app["state"] !== "REFUND_PENDING") {

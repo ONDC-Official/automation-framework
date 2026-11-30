@@ -5,7 +5,7 @@ import { at, bodyHash, correlationOf, identifierValues, msgOf } from "./context.
 
 export const application: JourneyCheck = (m, l) => {
   const app = msgOf(m.body)["application"];
-  if (!isObj(app) || l.applications.size === 0) return [];
+  if (!isObj(app) || l.applications.size === 0) return null;
   const ptr = "/message/application";
   const id = app["applicationId"];
   const held = typeof id === "string" ? l.applications.get(id) : undefined;

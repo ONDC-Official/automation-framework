@@ -1,7 +1,7 @@
 {
   "counts": {
     "action": 60,
-    "error": 61,
+    "error": 62,
     "principle": 14,
     "requirement": 178,
     "scenario": 60,
@@ -880,6 +880,14 @@
       "phase": null,
       "source": "workbench",
       "title": "PROTOCOL UNKNOWN_OBJECT (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PROTOCOL-9112",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PROTOCOL FLOW_STOPPED_AFTER_NACK (transport)"
     },
     {
       "citedBy": [],

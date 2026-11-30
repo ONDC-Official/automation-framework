@@ -100,6 +100,44 @@ deposit, versions, refunds), judged when the report is generated rather than liv
    finding comes back. Every flow's report in `test/workbench.test.ts` must still PASS: a journey
    check that flags a correct issuer is wrong.
 
+## How the report reads (same format as a Beckn domain's)
+
+Generate Report for an FD session is answered by `workbench/report/`, in the report service's
+request, layout and saved record. Each flow card has the report service's two sections:
+
+**Flow Sequence Errors** (the report service's wording). Every step of an FD flow is mandatory:
+- `Error: flow '<flow>' is missing N mandatory step(s): <steps>. These must all be exercised…`
+- `Error: Expected '<action>' after '<previous>', but found '<actual>'.` for a step the flow skipped
+- `Error: flow '<flow>' ran N mandatory step(s) whose payloads are missing from the workbench payload DB…`
+
+**Validation Errors**, one block per message (`<action>_<n>`, its ACK or NACK and error), in order:
+
+| Line | From | Who gets it |
+|---|---|---|
+| `L0+L1 (schema + JVAL business rules): <action> passed schema + L1 validation`, or one line per problem | the action's request schema and FD's L1 rules (`spec/validations`) | every message with a body |
+| `Issue with sync response: …` | the action's SYNC answer schema | a SYNC answer that fails it |
+| `context.timestamp … strictly after the previous call's timestamp`, `context.bap_id/bap_uri/bpp_id/bpp_uri is stable since the first call` | `report/continuity.ts`, a port of the report service's continuity checks | every message with a context (the timestamp: requests only, not a deliberate replay) |
+| `[<flow>] FD-RPL/REF/WHK/EXP/TRM-001: …` | the step's L2, as judged live (`checks/`, ids in `checks/index.ts`) | each check that applied: a passed line, or one failed line per finding |
+| `[<flow>] FD-APP/QOT/PAY/DEP/RFD/CAN/STA/ACT/CON-001: …` | the journey checks (`report/journey/`, ids in `journey/index.ts`) | the issuer's messages, issuer under test only |
+
+A flow is Valid when it has no sequence error and no failed line, as the report service decides.
+The `[<flow>] <id>: …` form is the one Beckn's L2 lines use (`[<flow>] MF-CTX-001: …`).
+
+## Session settings (the website's validation toggles)
+
+`workbench/settings.ts` applies a website session's `sessionDifficulty` to its messages, as the
+Beckn workbench does (automation-api-service validation-controller, validate-context,
+async-validations), through fd-edge's `InboundPolicy`:
+
+| Setting (default) | FD |
+|---|---|
+| `headerValidaton` (on) | off: the signature is not checked; the evidence notes `SIGNATURE_NOT_CHECKED` |
+| `protocolValidations` (on) | FD's L1 rules run live; the first broken rule is a NACK (`SCHEMA_VIOLATION`, its field) |
+| `timeValidations` (on) | a request older than its transaction's latest message is a NACK (`MESSAGE_EXPIRED`). Requests only: the issuer's callbacks may arrive out of order (scenario 38) |
+| `stopAfterFirstNack` (off; the Scenario page turns it on) | once a step has failed, later messages are a NACK (`FD-PROTOCOL-9112 FLOW_STOPPED_AFTER_NACK`). A refusal the flow expects is not a failure |
+
+Traffic outside a website session (scenarios, the console, tests) keeps fd-edge's checks only.
+
 ## Add a directive
 
 1. `directives.ts`: its member in `FdScenario` with a one-line comment. If it is meant for one

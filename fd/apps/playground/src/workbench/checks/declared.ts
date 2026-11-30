@@ -20,5 +20,5 @@ export const declared: Check = ({ kind, step, body }) => {
       else if (bad) findings.push(`${step.key}: ${c.path} must be ${JSON.stringify(c.value)}; it is ${JSON.stringify(bad.value)}`);
     }
   }
-  return { findings };
+  return { findings, applied: (step.scenario?.expect ?? []).length > 0 };
 };

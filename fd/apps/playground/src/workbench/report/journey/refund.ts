@@ -11,6 +11,8 @@ export const refund: JourneyCheck = (m, l) => {
   const msg = msgOf(m.body);
   const out: string[] = [];
   const r = msg["refund"];
+  const readsRefunds = m.action === "payment_read" && m.kind === "answer" && !m.refused;
+  if (!isObj(r) && !readsRefunds) return null;
   if (isObj(r)) {
     const ptr = "/message/refund";
     const corr = correlationOf(m.body);

@@ -13,7 +13,7 @@ const WITHDRAWAL_OUTCOME: Record<string, string> = { PROCESSING_STOPS: "PROCESSI
 export const withdrawal: JourneyCheck = (m, l) => {
   const msg = msgOf(m.body);
   const c = msg["consent"];
-  if (m.action !== "on_consent_withdraw" || m.refused || !isObj(c)) return [];
+  if (m.action !== "on_consent_withdraw" || m.refused || !isObj(c)) return null;
   const out: string[] = [];
   const granted = typeof c["consentId"] === "string" ? l.consents.get(c["consentId"]) : undefined;
   if (c["state"] !== "WITHDRAWN") out.push(at(`consent ${String(c["consentId"])} is ${String(c["state"])} once its withdrawal is accepted; it must be WITHDRAWN`, "/message/consent/state"));

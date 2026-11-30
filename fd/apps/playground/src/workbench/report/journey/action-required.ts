@@ -4,7 +4,7 @@ import type { JourneyCheck } from "./context.ts";
 import { at, msgOf } from "./context.ts";
 
 export const actionRequired: JourneyCheck = (m) => {
-  if (m.action !== "on_action_required") return [];
+  if (m.action !== "on_action_required") return null;
   const msg = msgOf(m.body);
   const actions = Array.isArray(msg["actionRequired"]) ? (msg["actionRequired"] as unknown[]) : [];
   const out: string[] = [];

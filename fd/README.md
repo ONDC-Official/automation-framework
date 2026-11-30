@@ -414,6 +414,10 @@ rules, the flow's own check of the step), each flow (every step done; for an iss
 journey checks across its messages), renders the report in the report service's layout and saves it
 to automation-db, so View Report reads it back.
 
+**Session settings.** The website's validation toggles (header, protocol and time checks, stop
+after the first NACK) apply to FD sessions as to any domain's (`workbench/settings.ts`; see
+DEVELOPING.md), and FD's L1 rules run live on each incoming message when protocol validations are on.
+
 **The test participant** plays the participant under test, so you can run any flow without an FD
 app of your own. Its page (http://localhost:7445) shows what to enter on the website, lets you
 start a flow and shows each step and message. Or from a terminal:

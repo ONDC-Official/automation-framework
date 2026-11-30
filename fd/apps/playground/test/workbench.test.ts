@@ -159,6 +159,14 @@ describe("the flow state, by the mock service's rules", () => {
   });
 });
 
+
+/** A correct message: the flow's checks find nothing and leave the step's status to the mock's rule; `kind` applied and passed. */
+function passes(j: ReturnType<typeof judge>, kind: string) {
+  assert.ok(j, "the check applied");
+  assert.deepEqual(j.findings, []);
+  assert.equal(j.subStatus, undefined);
+  assert.ok(j.passed?.includes(kind), `${kind} in ${JSON.stringify(j.passed)}`);
+}
 describe("the flow's own checks on the participant's messages (L2)", () => {
   // confirm (sent stale, so it must be refused with FD-PROTOCOL-0011) → its callback; then a state webhook.
   const flow: FlowConfig = {
@@ -178,7 +186,7 @@ describe("the flow's own checks on the participant's messages (L2)", () => {
 
   it("issuer under test: a request sent to be refused must get exactly that code, with what the code must carry", () => {
     const before = tx("application_confirm");
-    assert.deepEqual(judge(flow, before, inbound("on_application_confirm", { application: app, error: { code: "FD-PROTOCOL-0011", reference: "3" } }), "BPP"), undefined);
+    passes(judge(flow, before, inbound("on_application_confirm", { application: app, error: { code: "FD-PROTOCOL-0011", reference: "3" } }), "BPP"), "refusals");
     assert.match(judge(flow, before, inbound("on_application_confirm", { application: { ...app, state: "FUNDING_PENDING" } }), "BPP")!.findings[0]!, /refused with FD-PROTOCOL-0011; the issuer accepted it/);
     assert.match(judge(flow, before, inbound("on_application_confirm", { application: app, error: { code: "FD-PRODUCT-0011" } }), "BPP")!.findings[0]!, /refused it with FD-PRODUCT-0011/);
     assert.match(judge(flow, before, inbound("on_application_confirm", { application: app, error: { code: "FD-PROTOCOL-0011", reference: "2" } }), "BPP")!.findings[0]!, /current version 3 in reference/);
@@ -190,13 +198,13 @@ describe("the flow's own checks on the participant's messages (L2)", () => {
     assert.match(j!.findings[0]!, /refused a correct party_submit with FD-IDENTITY-0011/);
     const all = tx("application_confirm", "on_application_confirm", "party_submit", "on_party_submit");
     assert.match(judge(flow, all, inbound("on_application_state_change", { application: { ...app, state: "FUNDED" } }), "BPP")!.findings[0]!, /expects the application VERIFICATION_PENDING; the issuer states FUNDED/);
-    assert.equal(judge(flow, all, inbound("on_application_state_change", { application: { ...app, state: "VERIFICATION_PENDING" } }), "BPP"), undefined);
+    passes(judge(flow, all, inbound("on_application_state_change", { application: { ...app, state: "VERIFICATION_PENDING" } }), "BPP"), "states");
   });
 
   it("declared checks (expect): a path equal to a value, present, absent", () => {
     const f: FlowConfig = { id: "t", description: "t", sequence: [{ key: "on_deposit_booked_1", type: "on_deposit_booked", owner: "BPP", unsolicited: false, pair: null, scenario: { expect: ['$.message.deposit.state = "BOOKED"', "$.message.deposit.depositId present", "$.message.error absent"] } }] };
     const t: TransactionCache = { flowId: "t", latestAction: "", latestTimestamp: "", subscriberType: "BPP", messageIds: [], apiList: [] };
-    assert.equal(judge(f, t, inbound("on_deposit_booked", { deposit: { depositId: "D1", state: "BOOKED" } }), "BPP"), undefined);
+    passes(judge(f, t, inbound("on_deposit_booked", { deposit: { depositId: "D1", state: "BOOKED" } }), "BPP"), "declared");
     const j = judge(f, t, inbound("on_deposit_booked", { deposit: { state: "ACTIVE" }, error: { code: "x" } }), "BPP")!;
     assert.deepEqual(j.findings.map((x) => x.replace(/^on_deposit_booked_1: /, "")), ['$.message.deposit.state must be "BOOKED"; it is "ACTIVE"', "$.message.deposit.depositId must be present", '$.message.error must be absent; it is {"code":"x"}']);
   });
@@ -207,7 +215,7 @@ describe("the flow's own checks on the participant's messages (L2)", () => {
     const f: FlowConfig = { id: "t", description: "t", sequence: [{ key: "on_application_create_1", type: "on_application_create", owner: "BPP", unsolicited: false, pair: null, scenario: { termsMatchQuote: true } }] };
     const t: TransactionCache = { flowId: "t", latestAction: "", latestTimestamp: "", subscriberType: "BPP", messageIds: [], apiList: [api("quote_request", "q1", { message: { quote } }, "2026-11-30T10:00:00.000Z")] };
     const app = (d: string) => inbound("on_application_create", { application: { applicationId: "A", quoteId: String(quote["quoteId"]), quoteDigest: { algorithm: "BLAKE2B-512-JCS", value: d } } });
-    assert.equal(judge(f, t, app(digest), "BPP"), undefined);
+    passes(judge(f, t, app(digest), "BPP"), "terms");
     assert.match(judge(f, t, app("not-the-digest"), "BPP")!.findings[0]!, /\/message\/application\/quoteDigest is not the termsDigest of quote/);
     assert.match(judge(f, t, inbound("on_application_create", { application: { applicationId: "A" } }), "BPP")!.findings[0]!, /carries no quote or quoteDigest/);
     const tampered = structuredClone(quote);
@@ -225,7 +233,7 @@ describe("the flow's own checks on the participant's messages (L2)", () => {
     const original = { message: { ack: { status: "ACK" } }, context: { message_id: "m1", timestamp: "T1" } };
     const t: TransactionCache = { flowId: "t", latestAction: "", latestTimestamp: "", subscriberType: "BPP", messageIds: [], apiList: [api("nominee_register", "m1", original, "2026-11-30T10:00:00.000Z")] };
     const replay = (answer: unknown) => ({ seq: 2, at: "", direction: "out", action: "nominee_register", method: "POST", url: "", status: 202, edit: "replay: the same message_id and bytes", requestBody: JSON.stringify({ context: { message_id: "m1" } }), responseBody: JSON.stringify(answer), findings: [] }) as unknown as Exchange;
-    assert.equal(judge(f, t, replay({ context: { timestamp: "T1", message_id: "m1" }, message: { ack: { status: "ACK" } } }), "BPP"), undefined);
+    passes(judge(f, t, replay({ context: { timestamp: "T1", message_id: "m1" }, message: { ack: { status: "ACK" } } }), "BPP"), "replay");
     assert.match(judge(f, t, replay({ message: { ack: { status: "ACK" } }, context: { message_id: "m1", timestamp: "T2" } }), "BPP")!.findings[0]!, /got a different answer from the original/);
   });
 
@@ -233,7 +241,7 @@ describe("the flow's own checks on the participant's messages (L2)", () => {
     const f: FlowConfig = { id: "t", description: "t", sequence: [{ key: "quote_read_1", type: "quote_read", owner: "BAP", unsolicited: false, pair: null, scenario: { expectError: "FD-PROTOCOL-9111" } }] };
     const req = (answer: JsonObject): Exchange => ({ seq: 1, at: "", direction: "in", action: "quote_read", method: "GET", url: "", status: 200, requestBody: "", responseBody: JSON.stringify(answer), findings: [] }) as unknown as Exchange;
     const t: TransactionCache = { flowId: "t", latestAction: "", latestTimestamp: "", subscriberType: "BAP", messageIds: [], apiList: [] };
-    assert.deepEqual(judge(f, t, req({ message: { ack: { status: "NACK" } }, error: { code: "FD-PROTOCOL-9111" } }), "BAP"), { step: "quote_read_1", subStatus: "SUCCESS", findings: [] });
+    assert.deepEqual(judge(f, t, req({ message: { ack: { status: "NACK" } }, error: { code: "FD-PROTOCOL-9111" } }), "BAP"), { step: "quote_read_1", subStatus: "SUCCESS", findings: [], passed: ["refusals"] });
     assert.match(judge(f, t, req({ message: { quote: {} } }), "BAP")!.findings[0]!, /expects this request to be refused with FD-PROTOCOL-9111; it was accepted/);
   });
 });
@@ -344,6 +352,38 @@ describe("the FD build's flows", () => {
   });
 });
 
+describe("the engine's memory (pruned like the state it is kept in)", () => {
+  it("forgets a transaction idle for 30 days, keeps a recent one, and keeps idle times across a restart", async () => {
+    const { WorkbenchEngine, MAX_IDLE_MS } = await import("../src/workbench/engine.ts");
+    const { Evidence } = await import("@ondc-fd/fd-edge");
+    let now = 1_800_000_000_000;
+    const make = () => new WorkbenchEngine({ redis: {} as never, parts: () => ({}) as never, evidence: new Evidence(), routes: [], directives: {}, now: () => now });
+    const engine = make();
+    const day = 24 * 3600 * 1000;
+    engine.restore({
+      format: 2,
+      sessions: [], urlOfSigner: [],
+      current: [["sub", "old"]],
+      txOfObject: [["APP-1::sub", { sub: "sub", tx: "old" }], ["APP-2::sub", { sub: "sub", tx: "new" }]],
+      carry: [["old", {}], ["new", {}]],
+      lastSent: [["old::sub", "a_1"], ["new::sub", "b_1"]],
+      prepared: ["old|a_1"],
+      touched: [["old", now - MAX_IDLE_MS - day], ["new", now - day]],
+    } as never);
+    const snap = engine.snapshot() as unknown as Record<string, [string, unknown][]>;
+    assert.deepEqual(snap["carry"]!.map(([k]) => k), ["new"]);
+    assert.deepEqual(snap["lastSent"]!.map(([k]) => k), ["new::sub"]);
+    assert.deepEqual(snap["txOfObject"]!.map(([k]) => k), ["APP-2::sub"]);
+    assert.deepEqual(snap["current"], []);
+    assert.deepEqual(snap["prepared"], []);
+    // A snapshot written before idle times were kept: everything counts as touched at restore.
+    const older = make();
+    older.restore({ format: 2, sessions: [], urlOfSigner: [], current: [], txOfObject: [], carry: [["x", {}]], lastSent: [], prepared: [] } as never);
+    now += MAX_IDLE_MS - day;
+    assert.deepEqual((older.snapshot() as unknown as Record<string, [string, unknown][]>)["carry"]!.map(([k]) => k), ["x"]);
+  });
+});
+
 // ── end to end ────────────────────────────────────────────────────────────────────────────
 
 /** A Redis for the test: GET, SET (EX), DEL, AUTH, SELECT, over RESP2, like the website's. */
@@ -451,10 +491,10 @@ async function reportOf(sessionId: string, flowId: string) {
 let sessions = 0;
 
 /** What the website does: a session for the participant's role, with the flows from the config service. */
-function openSession(role: TesterRole): string {
+function openSession(role: TesterRole, sessionDifficulty?: JsonObject): string {
   const card = registration.cards.find((c) => c.role === role)!;
   const sessionId = `session-${++sessions}`;
-  const session = { transactionIds: [], flowMap: {}, npType: role === "INVESTOR_APP" ? "BAP" : "BPP", domain: "ONDC:FIS14:FD", version: "0.1.4", subscriberId: card.subscriber_id, subscriberUrl: card.subscriber_url, usecaseId: "FIXED DEPOSIT", flowConfigs: Object.fromEntries(runnable.map((f) => [f.id, f])) };
+  const session = { transactionIds: [], flowMap: {}, npType: role === "INVESTOR_APP" ? "BAP" : "BPP", domain: "ONDC:FIS14:FD", version: "0.1.4", subscriberId: card.subscriber_id, subscriberUrl: card.subscriber_url, usecaseId: "FIXED DEPOSIT", flowConfigs: Object.fromEntries(runnable.map((f) => [f.id, f])), ...(sessionDifficulty ? { sessionDifficulty } : {}) };
   redis.data.set(sessionId, JSON.stringify(session));
   return sessionId;
 }
@@ -487,9 +527,9 @@ const parseJson = (t: string): JsonObject => {
   }
 };
 
-async function runFlow(flowId: string, role: TesterRole): Promise<Ran> {
+async function runFlow(flowId: string, role: TesterRole, sessionDifficulty?: JsonObject): Promise<Ran> {
   const since = wb.evidence.since(0).at(-1)?.seq ?? 0;
-  const sessionId = openSession(role);
+  const sessionId = openSession(role, sessionDifficulty);
   const flow = runnable.find((f) => f.id === flowId)!;
   let tx: string;
   if (role === "DEPOSIT_ISSUER") {
@@ -787,7 +827,7 @@ describe("end to end: each flow in each role it tests", { concurrency: false }, 
     const r = await wbCall("POST", `/report?sessionId=${ran.sessionId}&user_id=u-1`, { fd_booking: [], fd_quote_expired: [], flow_summary: { REPORTABLE: { total: 2, completed: 1 } } });
     assert.deepEqual(r["flowResults"], { fd_booking: "PASS", fd_quote_expired: "FAIL" });
     const html = String(r["html"]);
-    assert.match(html, /fd_quote_expired has no transaction in this session: it was not run/);
+    assert.match(html, /Error: Expected 'consent_grant' after 'start', but found 'undefined'\./);
     // The summary: the session's REPORTABLE flows not in the request (the report service's wording).
     assert.match(html, /fd_document_rejected, [a-z_, ]+ is\/are mandatory and should be tested\./);
     assert.doesNotMatch(html, /fd_booking[a-z_, ]* is\/are mandatory/);
@@ -800,6 +840,15 @@ describe("end to end: each flow in each role it tests", { concurrency: false }, 
     const missing = await request({ method: "POST", url: `${wb.origin}/control/workbench/report?sessionId=nope`, insecureTls: true, headers: { "content-type": "application/json", "x-fd-control-token": wb.controlToken }, body: "{}" });
     assert.equal(missing.status, 404);
   });
+
+  // The Scenario page creates sessions with stop-after-first-NACK on: flows whose refusals are
+  // expected still complete (an expected refusal is not a failed step).
+  for (const [flowId, role] of [["fd_stale_version", "DEPOSIT_ISSUER"], ["fd_quote_expired", "INVESTOR_APP"], ["fd_booking", "INVESTOR_APP"]] as const) {
+    it(`session settings as the Scenario page sets them: ${flowId} as ${role === "INVESTOR_APP" ? "investor app" : "issuer"} completes`, { timeout: 90_000 }, async () => {
+      const ran = await runFlow(flowId, role, { stopAfterFirstNack: true, timeValidations: true, protocolValidations: true, useGateway: true, headerValidaton: true });
+      assert.deepEqual(ran.messages.flatMap((m) => m.findings), []);
+    });
+  }
 
   const roles = (f: FlowConfig): TesterRole[] => [...(f.tags?.includes("INVESTOR-UNDER-TEST") ? (["INVESTOR_APP"] as const) : []), ...(f.tags?.includes("ISSUER-UNDER-TEST") ? (["DEPOSIT_ISSUER"] as const) : [])];
   for (const f of runnable) {
@@ -822,6 +871,7 @@ describe("end to end: each flow in each role it tests", { concurrency: false }, 
           assert.equal(rep.messages, JSON.parse(redis.data.get(`${(JSON.parse(redis.data.get(ran.sessionId)!) as { flowMap: Record<string, string> }).flowMap[f.id]}::${registration.cards.find((c) => c.role === role)!.subscriber_url}`)!).apiList.length);
           assert.ok(rep.passed >= rep.messages, `${f.id}: ${rep.passed} checks passed for ${rep.messages} messages`);
           if (process.env["FD_REPORT_DUMP"]) console.log(rep.html);
+          if (process.env["FD_JUDGED_DUMP"]) { const st = JSON.parse(redis.data.get(ran.sessionId)!) as { flowMap: Record<string, string> }; const t = JSON.parse(redis.data.get(`${st.flowMap[f.id]}::${registration.cards.find((c) => c.role === role)!.subscriber_url}`)!) as { apiList: { action: string; judged?: unknown; response: unknown }[] }; for (const e of t.apiList) console.log("JUDGED", e.action, JSON.stringify(e.judged ?? null), JSON.stringify(e.response).slice(0, 120)); }
           if (process.env["FD_PAYLOAD_DUMP"]) for (const p of db.payloads.values()) if (p["flowId"] === f.id) console.log("PAYLOAD " + JSON.stringify({ action: p["action"], req: p["jsonRequest"], res: (p["jsonResponse"] as JsonObject)["response"] }));
         }
       });

@@ -5,12 +5,12 @@ import { at, jsonEqual, moneyEqual, msgOf } from "./context.ts";
 
 export const deposit: JourneyCheck = (m, l) => {
   const d = msgOf(m.body)["deposit"];
-  if (!isObj(d)) return [];
+  if (!isObj(d)) return null;
   const ptr = "/message/deposit";
   const app = typeof d["applicationId"] === "string" ? l.applications.get(d["applicationId"]) : undefined;
   const quoteId = typeof d["quoteId"] === "string" ? d["quoteId"] : app?.quoteId;
   const held = quoteId ? l.quotes.get(quoteId) : undefined;
-  if (!held) return l.quotes.size ? [at(`the deposit names quote ${String(quoteId)}, which the investor app never received`, `${ptr}/quoteId`)] : [];
+  if (!held) return l.quotes.size ? [at(`the deposit names quote ${String(quoteId)}, which the investor app never received`, `${ptr}/quoteId`)] : null;
   const out: string[] = [];
   if (app?.quoteId && d["quoteId"] !== app.quoteId) out.push(at(`the deposit is on quote ${String(d["quoteId"])}, not the application's ${app.quoteId}`, `${ptr}/quoteId`));
   const checks: [string, boolean][] = [

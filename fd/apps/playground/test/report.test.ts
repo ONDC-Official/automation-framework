@@ -56,11 +56,16 @@ function journey(change: (j: Record<string, JsonObject>) => void = () => {}): JM
   ];
 }
 
-/** What the journey checks find. */
-const fired = (messages: JMessage[]) => judgeJourney(messages);
+/** What the journey checks find (failed lines), and what they passed. */
+const fired = (messages: JMessage[]) => [...judgeJourney(messages, "f").values()].flatMap((l) => l.failed);
+const passedLines = (messages: JMessage[]) => [...judgeJourney(messages, "f").values()].flatMap((l) => l.passed);
 
 describe("the report's journey checks (each fires once, on its own thing)", () => {
-  it("a correct journey: nothing found", () => assert.deepEqual(judgeJourney(journey()), []));
+  it("a correct journey: nothing found, and each check that applied has a passed line, as Beckn's L2 lines read", () => {
+    assert.deepEqual(fired(journey()), []);
+    const passed = passedLines(journey());
+    for (const id of ["FD-APP-001", "FD-QOT-001", "FD-PAY-001", "FD-DEP-001"]) assert.ok(passed.some((l) => l.startsWith(`[f] ${id}: `)), `${id} in ${passed.join(" | ")}`);
+  });
 
   const cases: [string, (j: Record<string, JsonObject>) => void, RegExp][] = [
     ["application: a version not incremented by one", (j) => ((j["funded"]!["version"] = 3), (j["booked"]!["version"] = 4)), /accepting payment_instruct decided against version 1 must give version 2, not 3/],
