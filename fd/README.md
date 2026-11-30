@@ -56,6 +56,8 @@ Registry stub and a console. Point your app at it and it answers as the counterp
 
 ```bash
 npm run playground                 # https://localhost:7443 — console at /
+npm run participant         # a pretend participant (issuer + investor app) to register, on :7444
+npm run participant:drive   # its investor app sends its requests to the workbench issuer
 npm run playground:demo            # a built-in demo participant runs 23 checks against a fresh playground
 npm run playground:keygen          # a key pair for your app, as the Registry takes it
 npm run playground:sign -- --key <privateKey> --subscriber <id> --ukid <k> --body body.json
@@ -297,6 +299,48 @@ once its `declarationEffectiveTo` has passed. Go-live follows the participant's 
 supersedes an older pass. An appeal (`POST /cert/<id>/appeals {reason, by}`, resolved with `…/appeals/<appealId>/resolve
 {decision: UPHELD | DISMISSED, by, note}`) is recorded against a decision and changes nothing by
 itself: an upheld one is followed by a new decision, with a waiver where that is the remedy.
+
+## FD on the Beckn workbench (phase 9)
+
+FD is tested on the website exactly as a Beckn domain is: Scenario Testing → New session (domain
+**Fixed Deposit (FIS14:FD)**, your role, your subscriber URL) → the same `/flow-testing` screen,
+flows, Start / proceed, Request / Response tabs. Only the services behind it differ: the FD
+workbench stands in for the Beckn domain's services, over the same shared Redis and automation-db.
+
+| A Beckn domain has | For FD, the FD workbench (`apps/playground/src/workbench/`) |
+|---|---|
+| config service `/ui/flow` | `GET /control/workbench/ui/flow` (flows.ts). **Interim:** the flows are the coverage journey split by action group (Booking, Application cancel, Servicing, Documents, Grievance); on the Beckn model they belong in an FD build in automation-specifications, served by the config service. Which build is the owner's to decide. |
+| mock service `flows/new`, `flows/proceed`, `flows/current-status` | `/control/workbench/mock/flows/*` (engine.ts, mapper.ts): the mock's mapper, pending-step truth table, dispatch rules and messages. As issuer the simulator answers by itself; as investor app each request is built by the coverage journey's builders (fd-scenarios `Kit`) with the flow's `transaction_id`. |
+| api-service: receives the participant's calls, records them | The issuer at `<origin>/api-service/ONDC:FIS14:FD/0.1.4/seller/<spec path>`, the investor app at `…/buyer/…` (what the website shows as "Send your calls to"). Every message in a flow goes to the transaction's apiList (Redis `<txId>::<subscriberUrl>`) and its payload to automation-db (`POST /payload`); the first request of a flow the participant starts binds the expectation (Redis `<subscriberUrl>`); the session's `flowMap` / `transactionIds` and `FLOW_STATUS_*` are kept. Webhooks join their flow through `fdEnvelope.correlation` (application or deposit id). |
+
+The website's backend has one switch (automation-frontend `backend/src/services/fdWorkbenchService.ts`):
+with `FD_WORKBENCH_URL` set, an FD session's flows and flow calls go to the FD workbench, with its
+control token. Without it FD takes the config and mock services like any domain.
+
+**Run it locally** (your Docker Beckn stack keeps running; this uses its Redis and automation-db):
+
+```bash
+# 1. the workbench, in workbench mode                                    (fd/)
+FD_WORKBENCH_REDIS=redis://localhost:6379/0 FD_WORKBENCH_DB=http://localhost:5001 \
+FD_WORKBENCH_DB_KEY=<automation-db API key> npm run playground          # https://localhost:7443
+# 2. a pretend participant; it puts both its roles in the workbench's Registry   (fd/)
+npm run participant                                                      # https://localhost:7444
+# 3. the website's backend (automation-frontend/backend), .env with:
+#    FD_WORKBENCH_URL=https://localhost:7443  FD_CONTROL_TOKEN=<fd/.playground/control-token>
+#    FD_WORKBENCH_INSECURE_TLS=true
+npm run dev
+# 4. the website (automation-frontend/frontend), .env with VITE_BACKEND_URL=<the backend> and
+#    VITE_BASE_URL=https://localhost:7443/api-service (what "Send your calls to" shows)
+npm run dev -- --port 5173
+```
+
+A participant's signing key is looked up in the workbench's Registry (`/registry/v2.0/lookup`),
+where `npm run participant` puts the pretend one; a real one is registered there with `POST
+/control/participants`.
+
+Also added: `npm run participant:drive` (the pretend investor app sends the coverage journey to the
+workbench issuer, `POST /control/sweep`), `GET /control/runs/:id/report` (`{html}`), and
+`counterpart` in the session view.
 
 ## Independent harness
 

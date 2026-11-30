@@ -1,6 +1,6 @@
 # FD workbench — handoff notes
 
-_Last updated 28 Nov 2026, after phase 8 (certification). Read this before you change anything in `fd/`._
+_Last updated 28 Nov 2026, during phase 9 (website). Read this before you change anything in `fd/`._
 
 ## What we are building
 
@@ -31,7 +31,8 @@ A **standalone FD workbench** for the ONDC fixed-deposit protocol (`ONDC:FIS14:F
 | 6: scenarios, test clock, faults | `feat/fd-phase6-scenarios` | #1561 → phase 5 branch | Open |
 | 7: judge and report | `feat/fd-phase7-judge` | #1562 → phase 6 branch | Open |
 | 7a: audit fixes (hardening) | `feat/fd-phase7a-hardening` | #1563 → phase 7 branch | Open |
-| **8: certification** | `feat/fd-phase8-certification` | stacked on #1563 | See "Phase 8" below |
+| 8: certification | `feat/fd-phase8-certification` | #1564 → phase 7a branch | Open |
+| **9: website** | `feat/fd-phase9-website` (+ automation-frontend `feat/fd-website`, automation-frontend #877) | stacked on #1564 | See "Phase 9" below |
 
 Merge in order: #1556, #1557, #1558, #1559, #1560, #1561, #1562, #1563, then phase 8. After each merge, retarget the next PR to `main`.
 
@@ -87,7 +88,7 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 | 7 | fd-judge: evidence with personal data masked, verdicts, report | Done (#1562) |
 | 7a | Audit fixes: see below | Done (#1563). 29 of 60 playable |
 | **8** | **fd-certification: plan, runs, Network Admin signing, verify, lapse, waivers, appeals, `/golive`** | **Done, PR stacked on #1563. Gate met: VALID certificates for a full run of a participant issuer and investor app; go-live passes** |
-| 9 | Website (frontend on `main-tech`) + session handoff (decision 3) + deploy | Not started |
+| **9** | **FD on the Beckn workbench (same website flow testing; FD workbench as the domain services) + deploy** | **In progress (see "Phase 9"): services and switch built; flow source and end-to-end run open. Deploy: only the Dockerfile** |
 | 10 | Gateway mode for preprod/prod (decision 4). Needs spec changes, see below | Not started |
 
 ## Phase 4 — where it stands
@@ -209,6 +210,20 @@ Audit of phase 8 (before phase 9), fixed:
 Known limits, by design for now: appeals and waivers are recorded by the Network Admin (control token), since participants have no login until phase 9; there is one Network Admin key and no rotation (a rotated key would make older certificates fail to verify, so rotation needs a published key history first); there is no revocation.
 
 Not done: the FD pages (phase 9) and a console view for runs and certificates; Mongo-backed stores; the HLD's `/control/sessions` (a run is per participant for now).
+
+## Phase 9 — FD on the Beckn workbench
+
+**Direction from the owner (28 Nov 2026):** FD is tested on the website exactly as Beckn domains are (same `/flow-testing` screen, flows, proceed, Protocol Playground); only the backend services differ. **Do not add anything of your own** (no FD-only screens, fields or features); where FD's protocol forces a difference, ask. **Keep changes local until the owner has tested and approves**; they then go to the phase 9 branches.
+
+Started by rishabhjain-sudo (sessions API, Dockerfile). Then, in this order:
+1. A custom FD session page, FD form fields and `/fd/*` routes were built and pushed (#1565, automation-frontend #877). **They were removed** at the owner's direction: they are not how the workbench works.
+2. **The FD workbench as the Beckn domain's services** (`apps/playground/src/workbench/`, see README "FD on the Beckn workbench"): `redis.ts` (a minimal RESP client for the shared Redis), `flows.ts`, `mapper.ts` (the mock's mapper and truth table), `engine.ts` (api-service and mock parts), `routes.ts`. Started with `FD_WORKBENCH_REDIS` (+ `FD_WORKBENCH_DB`, `FD_WORKBENCH_DB_KEY`). Tests: `apps/playground/test/workbench.test.ts`.
+3. **Website backend**: `services/fdWorkbenchService.ts`; `buildMockBaseURL` and `createSessionService` send an FD session's flow calls and flow fetch to the FD workbench; the axios interceptor gives it the control token (never the services' API key). Tests: `src/__tests__/fdWorkbench.test.ts`.
+
+**Open, for the owner:**
+- **Where FD's flows come from.** On the workbench a domain's flows are in its build (automation-specifications → automation-db `POST /protocol-specs/specs` → config service `/ui/flow`). The local automation-db already holds an FD 0.1.4 build with 13 flows (from another FD setup); the owner mentioned 8 flows per counterparty, from a source not yet given. Until decided, the FD workbench serves interim flows (the coverage journey by action group). Once decided, drop the `/ui/flow` switch and let the config service serve FD's build.
+- **Not yet run end to end in the browser**: both roles through `/flow-testing`. Not done: Generate/View Report for FD sessions (the report service), Protocol Playground for FD (it runs user JavaScript through ONDC's mock-runner; needs its own look).
+- `github-import-modal.test.tsx` (protocol playground) fails on `main-tech` already; not ours.
 
 ## Interpretation decisions (where the spec's prose left a choice)
 

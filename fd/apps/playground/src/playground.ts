@@ -15,10 +15,14 @@ import { FdValidator, loadSchemaBundle } from "@ondc-fd/fd-schemas";
 import { IssuerModel, Simulator, TestClock } from "@ondc-fd/fd-simulator";
 import { loadTemplates } from "@ondc-fd/fd-templates";
 import { istTimestamp, publicKeyObject } from "@ondc-fd/fd-wire";
-import { coverageCounts, loadCatalogue, playable, runInvestorAppChecks, runScenarios, SCENARIO_NEEDS } from "@ondc-fd/fd-scenarios";
+import { coverageCounts, loadCatalogue, playable, runInvestorAppChecks, runScenarios, runSweep, SCENARIO_NEEDS } from "@ondc-fd/fd-scenarios";
 import { Certification } from "@ondc-fd/fd-certification";
 import type { Declaration } from "@ondc-fd/fd-certification";
 import { certificationRoute } from "./certification.ts";
+import { SessionStore, sessionRoute } from "./sessions.ts";
+import { RedisClient } from "./workbench/redis.ts";
+import { WorkbenchEngine } from "./workbench/engine.ts";
+import { workbenchRoute, API_BASE, API_SEGMENT } from "./workbench/routes.ts";
 import { scenarioTarget } from "./scenarios.ts";
 import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
 import type { PackCheck, ScenarioOutcome } from "@ondc-fd/fd-judge";
@@ -58,6 +62,13 @@ export interface PlaygroundOptions {
    * Lets a second playground act as a participant that trusts the first one's Registry.
    */
   upstreamRegistry?: string;
+  /**
+   * FD on the Beckn workbench: the shared Redis the website's sessions live in, and automation-db
+   * for payloads. With it the workbench serves its issuer and investor app at the api-service
+   * paths the website shows (`<origin>/api-service/ONDC:FIS14:FD/<version>/seller` and `/buyer`)
+   * and answers the website's flow calls (workbench/engine.ts).
+   */
+  workbench?: { redisUrl: string; dbUrl?: string; dbApiKey?: string };
 }
 
 export interface Playground {
@@ -76,6 +87,8 @@ export interface Playground {
   /** Required on every /control/* call but GET /control/info. Kept in <state>/control-token. */
   controlToken: string;
   register(p: Participant): void;
+  /** Present with `workbench`: the flows and their state, as the website's flow-testing screen uses them. */
+  workbench?: WorkbenchEngine;
   close(): Promise<void>;
 }
 
@@ -132,7 +145,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     uniqueKeyId: WORKBENCH_IDS[role].uniqueKeyId,
     privateKey: keys[role].privateKey,
     publicKey: keys[role].publicKey,
-    uri: `${origin}${FD_BASE_PATH}/${SEGMENT_OF[role]}`,
+    uri: opts.workbench && API_SEGMENT[role] ? `${origin}${API_BASE}/${API_SEGMENT[role]}` : `${origin}${FD_BASE_PATH}/${SEGMENT_OF[role]}`,
   });
   const identities: Record<Role, Identity> = {
     DEPOSIT_ISSUER: identityOf("DEPOSIT_ISSUER"),
@@ -180,9 +193,68 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     registry.put(p);
   };
 
+  /** Registers a participant from a control-API body (also used by /control/sessions). */
+  const registerFromBody = (b: JsonObject): { status: number; body: JsonObject } => {
+    const reply = (status: number, body: JsonObject) => ({ status, body });
+    const role = b["role"];
+    if (role !== "INVESTOR_APP" && role !== "DEPOSIT_ISSUER") return reply(400, { error: "role must be INVESTOR_APP or DEPOSIT_ISSUER" });
+    for (const k of ["subscriber_id", "ukId", "signing_public_key", "subscriber_url"]) {
+      if (typeof b[k] !== "string" || (b[k] as string).trim() === "") return reply(400, { error: `${k} is required` });
+    }
+    const groups = b["actionGroups"];
+    const known = new Set(routes.routes.map((r) => r.actionGroup));
+    if (groups !== undefined && (!Array.isArray(groups) || groups.some((g) => typeof g !== "string" || !known.has(g)))) {
+      return reply(400, { error: `actionGroups must be a list of ${[...known].sort().join(", ")}` });
+    }
+    const declaration = b["declaration"];
+    if (declaration !== undefined) {
+      const problems = certification.declarationProblems(declaration, String(b["subscriber_id"]), role);
+      if (problems.length > 0) return reply(400, { error: `declaration: ${problems.join("; ")}` });
+      const declared = [...new Set((declaration as Declaration).actionGroups)].sort();
+      if (Array.isArray(groups) && JSON.stringify([...new Set(groups as string[])].sort()) !== JSON.stringify(declared)) return reply(400, { error: "actionGroups differs from the declaration's: give one or the other" });
+    }
+    const groupList = declaration !== undefined ? (declaration as Declaration).actionGroups : Array.isArray(groups) ? (groups as string[]) : [];
+    const p: Participant = {
+      ...(groupList.length > 0 ? { actionGroups: [...new Set(groupList)].sort() } : {}),
+      ...(declaration !== undefined ? { declaration: declaration as Declaration } : {}),
+      subscriber_id: String(b["subscriber_id"]),
+      ukId: String(b["ukId"]),
+      signing_public_key: String(b["signing_public_key"]),
+      subscriber_url: String(b["subscriber_url"]).replace(/\/+$/, ""),
+      role,
+      type: role === "INVESTOR_APP" ? "BAP" : "BPP",
+      domain: "ONDC:FIS14:FD",
+      status: "SUBSCRIBED",
+    };
+    try {
+      register(p);
+    } catch (e) {
+      if (e instanceof ReservedIdError) return reply(400, { error: e.message });
+      return reply(400, { error: `signing_public_key: ${(e as Error).message}` });
+    }
+    const warning = p.subscriber_url!.startsWith("https://") ? undefined : "subscriber_url is not https://: every bap_uri / bpp_uri must be HTTPS, so messages naming it will fail the schema";
+    return reply(200, { registered: p as unknown as JsonObject, ...(warning ? { warning } : {}) });
+  };
+
+  const workbenchRedis = opts.workbench ? new RedisClient(opts.workbench.redisUrl) : undefined;
+  const workbench = opts.workbench
+    ? new WorkbenchEngine({ redis: workbenchRedis!, ...(opts.workbench.dbUrl ? { db: { url: opts.workbench.dbUrl, ...(opts.workbench.dbApiKey ? { apiKey: opts.workbench.dbApiKey } : {}) } } : {}), parts, evidence, routes: routes.routes })
+    : undefined;
+  const sessions = new SessionStore(join(state.dir, "sessions"));
+  const sessionCtx = { store: sessions, certification, evidence, participants: () => participants, register: registerFromBody, workbench: Object.values(identities).map((i) => ({ role: i.role, subscriber_id: i.subscriberId, subscriber_url: i.uri })) };
+
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", origin);
     const path = url.pathname;
+    if (opts.workbench && path.startsWith(`${API_BASE}/`)) {
+      // The api-service paths the website shows: seller is the workbench's issuer, buyer its investor app.
+      const [segment = "", ...rest] = path.slice(API_BASE.length + 1).split("/");
+      const role = (Object.keys(API_SEGMENT) as Role[]).find((r) => API_SEGMENT[r] === segment);
+      if (role) {
+        await edge!.handle(req, res, `/${SEGMENT_OF[role]}/${rest.join("/")}`, `${origin}${req.url ?? ""}`);
+        return;
+      }
+    }
     if (path.startsWith(`${FD_BASE_PATH}/`)) {
       await edge!.handle(req, res, path.slice(FD_BASE_PATH.length), `${origin}${req.url ?? ""}`);
       return;
@@ -229,6 +301,11 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     }
     const bodyOf = async () => JSON.parse((await readBody(req, 16 << 20)).toString("utf8") || "{}") as JsonObject;
     if (await certificationRoute(certCtx, method, `/control${sub}`, url, true, bodyOf, (status, b) => json(res, status, b))) return;
+    if (await sessionRoute(sessionCtx, method, sub, url, bodyOf, (status, b) => json(res, status, b))) return;
+    if (workbench && sub.startsWith("/workbench/")) {
+      await workbenchRoute(workbench, method, sub.slice("/workbench".length), url, bodyOf, (status, b) => json(res, status, b));
+      return;
+    }
     if (method === "GET" && sub === "/info") {
       json(res, 200, {
         spec: routes.spec,
@@ -243,45 +320,8 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     if (sub === "/participants") {
       if (method === "GET") return json(res, 200, participants);
       if (method === "POST") {
-        const b = await bodyOf();
-        const role = b["role"];
-        if (role !== "INVESTOR_APP" && role !== "DEPOSIT_ISSUER") return json(res, 400, { error: "role must be INVESTOR_APP or DEPOSIT_ISSUER" });
-        for (const k of ["subscriber_id", "ukId", "signing_public_key", "subscriber_url"]) {
-          if (typeof b[k] !== "string" || (b[k] as string).trim() === "") return json(res, 400, { error: `${k} is required` });
-        }
-        const groups = b["actionGroups"];
-        const known = new Set(routes.routes.map((r) => r.actionGroup));
-        if (groups !== undefined && (!Array.isArray(groups) || groups.some((g) => typeof g !== "string" || !known.has(g)))) {
-          return json(res, 400, { error: `actionGroups must be a list of ${[...known].sort().join(", ")}` });
-        }
-        const declaration = b["declaration"];
-        if (declaration !== undefined) {
-          const problems = certification.declarationProblems(declaration, String(b["subscriber_id"]), role);
-          if (problems.length > 0) return json(res, 400, { error: `declaration: ${problems.join("; ")}` });
-          const declared = [...new Set((declaration as Declaration).actionGroups)].sort();
-          if (Array.isArray(groups) && JSON.stringify([...new Set(groups as string[])].sort()) !== JSON.stringify(declared)) return json(res, 400, { error: "actionGroups differs from the declaration's: give one or the other" });
-        }
-        const groupList = declaration !== undefined ? (declaration as Declaration).actionGroups : Array.isArray(groups) ? (groups as string[]) : [];
-        const p: Participant = {
-          ...(groupList.length > 0 ? { actionGroups: [...new Set(groupList)].sort() } : {}),
-          ...(declaration !== undefined ? { declaration: declaration as Declaration } : {}),
-          subscriber_id: String(b["subscriber_id"]),
-          ukId: String(b["ukId"]),
-          signing_public_key: String(b["signing_public_key"]),
-          subscriber_url: String(b["subscriber_url"]).replace(/\/+$/, ""),
-          role,
-          type: role === "INVESTOR_APP" ? "BAP" : "BPP",
-          domain: "ONDC:FIS14:FD",
-          status: "SUBSCRIBED",
-        };
-        try {
-          register(p);
-        } catch (e) {
-          if (e instanceof ReservedIdError) return json(res, 400, { error: e.message });
-          return json(res, 400, { error: `signing_public_key: ${(e as Error).message}` });
-        }
-        const warning = p.subscriber_url!.startsWith("https://") ? undefined : "subscriber_url is not https://: every bap_uri / bpp_uri must be HTTPS, so messages naming it will fail the schema";
-        return json(res, 200, { registered: p, ...(warning ? { warning } : {}) });
+        const r = registerFromBody(await bodyOf());
+        return json(res, r.status, r.body);
       }
     }
     const del = /^\/participants\/([^/]+)$/.exec(sub);
@@ -354,6 +394,23 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
         const results = await runScenarios(target, numbers);
         scenarioRuns.set(target.issuer.subscriberId, results);
         return json(res, 200, { issuer: target.issuer, results });
+      } catch (e) {
+        return json(res, 400, { error: (e as Error).message });
+      }
+    }
+    if (method === "POST" && sub === "/sweep") {
+      // {"to": "<issuer subscriber_id>", "groups"?: [...], "pan"?: "..."}: this playground's investor app sends the
+      // coverage journey (every request of the groups) to that issuer. How a pretend investor app drives its own
+      // requests during a certification run at another workbench.
+      const b = await bodyOf();
+      if (typeof b["to"] !== "string" || !b["to"]) return json(res, 400, { error: 'send {"to": "<issuer subscriber_id>"}' });
+      const known = [...new Set(routes.routes.map((r) => r.actionGroup))].sort();
+      const groups = Array.isArray(b["groups"]) ? (b["groups"] as unknown[]).map(String) : known.filter((g) => g !== "DISCOVERY");
+      if (groups.some((g) => !known.includes(g))) return json(res, 400, { error: `groups must be some of ${known.join(", ")}` });
+      try {
+        const target = scenarioTarget({ edge: edge!, evidence, simulator, codes, registry, clock, identities, participants: () => participants }, b["to"] as string);
+        const steps = await runSweep(target, { groups, etb: true, ...(typeof b["pan"] === "string" ? { pan: b["pan"] as string } : {}) });
+        return json(res, 200, { issuer: target.issuer, groups, steps });
       } catch (e) {
         return json(res, 400, { error: (e as Error).message });
       }
@@ -437,9 +494,11 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     ...(tls ? { certPath: tls.certPath } : {}),
     controlToken,
     register,
+    ...(workbench ? { workbench } : {}),
     close: () =>
       new Promise<void>((resolve) => {
         edge!.close();
+        workbenchRedis?.close();
         server.closeAllConnections?.();
         server.close(() => resolve());
       }),

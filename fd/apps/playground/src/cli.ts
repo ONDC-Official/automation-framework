@@ -7,11 +7,15 @@
  *   node apps/playground/src/cli.ts scenarios [--only 17,34] [--report report.html]
  *                                                             run the certification scenarios against a fresh playground's own issuer,
  *                                                             and optionally write the judge's report
+ *   node apps/playground/src/cli.ts participant [--port 7444] [--workbench https://localhost:7443] [--state .participant]
+ *                                                             a pretend participant (issuer and investor app) to register with the workbench
+ *   node apps/playground/src/cli.ts drive [--state .participant]
+ *                                                             make the pretend investor app send its requests to the workbench issuer
  *   node apps/playground/src/cli.ts keygen                    a signing key pair for your app (libsodium Base64, as the Registry takes it)
  *   node apps/playground/src/cli.ts sign --key <b64> --subscriber <id> --ukid <k> [--body <file>]
  *                                                             an Authorization header for that body (stdin if no file; empty for a GET)
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -23,7 +27,9 @@ import { scenarioTarget } from "./scenarios.ts";
 import { ErrorCodes, loadErrorCatalogue } from "@ondc-fd/fd-errors";
 import { judge, reportHtml } from "@ondc-fd/fd-judge";
 import { writeFileSync } from "node:fs";
+import type { JsonObject } from "@ondc-fd/fd-edge";
 import { startPlayground } from "./playground.ts";
+import { drive, startSampleParticipant } from "./participant.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -39,6 +45,7 @@ const { values, positionals } = parseArgs({
     body: { type: "string" },
     only: { type: "string" },
     report: { type: "string" },
+    workbench: { type: "string" },
   },
 });
 const command = positionals[0] ?? "start";
@@ -106,14 +113,19 @@ if (command === "start") {
     host: values.host ?? "127.0.0.1",
     ...(values.origin ? { publicOrigin: values.origin } : {}),
     insecureHttp: values.http ?? false,
+    // FD on the Beckn workbench: the website's shared Redis, and automation-db for payloads.
+    ...(process.env["FD_WORKBENCH_REDIS"]
+      ? { workbench: { redisUrl: process.env["FD_WORKBENCH_REDIS"], ...(process.env["FD_WORKBENCH_DB"] ? { dbUrl: process.env["FD_WORKBENCH_DB"] } : {}), ...(process.env["FD_WORKBENCH_DB_KEY"] ? { dbApiKey: process.env["FD_WORKBENCH_DB_KEY"] } : {}) } }
+      : {}),
   });
   console.log(`FD playground — ONDC:FIS14:FD ${pg.routes.spec.version}, ${pg.routes.routes.length} actions`);
   console.log(`  console   ${pg.origin}/`);
   for (const id of Object.values(pg.identities)) console.log(`  ${id.role.padEnd(15)} ${id.subscriberId}  ${id.uri}`);
   console.log(`  registry  ${pg.origin}/registry/v2.0/lookup`);
+  if (pg.workbench) console.log(`  workbench flows for the website at /control/workbench/*; Redis ${process.env["FD_WORKBENCH_REDIS"]}${process.env["FD_WORKBENCH_DB"] ? `, payloads to ${process.env["FD_WORKBENCH_DB"]}` : ""}`);
   if (pg.certPath) console.log(`  TLS       self-signed: ${pg.certPath}`);
   console.log(`  evidence  ${join(stateDir, "evidence.jsonl")}`);
-  console.log(`  control   token in ${join(stateDir, "control-token")} (X-FD-Control-Token); the console on this machine has it already`);
+  console.log(`  control   token ${process.env["FD_CONTROL_TOKEN"] !== undefined ? "from FD_CONTROL_TOKEN" : `in ${join(stateDir, "control-token")}`} (X-FD-Control-Token); the console on this machine has it already`);
   if (!["127.0.0.1", "::1", "localhost"].includes(values.host ?? "127.0.0.1")) {
     console.log(`  WARNING   bound to ${values.host}: the FD paths and the Registry lookup are reachable from the network; /control/* still needs the token`);
   }
@@ -123,6 +135,46 @@ if (command === "start") {
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+} else if (command === "participant") {
+  const stateDir = resolve(values.state ?? ".participant");
+  try {
+    const tokenFile = resolve(".playground", "control-token");
+    const workbenchToken = process.env["FD_CONTROL_TOKEN"] ?? (existsSync(tokenFile) ? readFileSync(tokenFile, "utf8").trim() : undefined);
+    const { np, registration } = await startSampleParticipant({ workbench: values.workbench ?? "https://localhost:7443", stateDir, port: values.port ? Number(values.port) : 7444, ...(workbenchToken ? { workbenchToken } : {}) });
+    console.log(`Pretend FD participant at ${np.origin}, trusting the workbench at ${registration.workbench}`);
+    console.log(workbenchToken ? "Both roles are in the workbench's Registry. In the website's Scenario Testing, give the Subscriber URL of the role to test.\n" : "Register one of its roles with the workbench (POST /control/participants): these are its Registry entries.\n");
+    for (const c of registration.cards) {
+      console.log(`  ── ${c.role === "DEPOSIT_ISSUER" ? "Deposit issuer (BPP)" : "Investor app (BAP)"} ──`);
+      console.log(`  Subscriber URL      ${c.subscriber_url}`);
+      console.log(`  Subscriber ID       ${c.subscriber_id}`);
+      console.log(`  Unique key ID       ${c.ukId}`);
+      console.log(`  Signing public key  ${c.signing_public_key}`);
+      if (c.knownPan) console.log(`  Known PAN           ${c.knownPan}   (for runs: a PAN the issuer holds a relationship for)`);
+      console.log(`  Declaration         ${JSON.stringify(c.declaration)}\n`);
+    }
+    console.log(`  All of it, as JSON: ${join(stateDir, "registration.json")}`);
+    console.log("  During an investor-app run, send the app's requests with: npm run participant:drive");
+    const stop = async () => {
+      await np.close();
+      process.exit(0);
+    };
+    process.on("SIGINT", stop);
+    process.on("SIGTERM", stop);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+} else if (command === "drive") {
+  try {
+    const r = await drive(resolve(values.state ?? ".participant"));
+    const steps = (r["steps"] as { name: string; ok: boolean; detail: string }[]) ?? [];
+    for (const s of steps) console.log(`  ${s.ok ? "✔" : "✖"} ${s.name}${s.ok ? "" : `: ${s.detail}`}`);
+    console.log(`${steps.filter((s) => s.ok).length}/${steps.length} requests answered as expected by ${String((r["issuer"] as JsonObject | undefined)?.["subscriberId"] ?? "the workbench issuer")}`);
+    process.exit(steps.every((s) => s.ok) ? 0 : 1);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
 } else if (!["keygen", "sign", "demo", "scenarios"].includes(command)) {
   console.error(`unknown command ${command}`);
   process.exit(2);
