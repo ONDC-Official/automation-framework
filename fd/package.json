@@ -22,7 +22,7 @@
     "generate": "node tools/generate/src/cli.ts",
     "generate:check": "node tools/generate/src/cli.ts --check",
     "trace": "node tools/trace/src/cli.ts",
-    "verify": "npm run typecheck && npm run spec:bundle:check && npm run spec:check && npm run generate:check && npm test",
+    "verify": "npm run typecheck && npm run spec:bundle:check && npm run fd:describe:check && npm run spec:check && npm run generate:check && npm test",
     "playground": "node apps/playground/src/cli.ts start",
     "playground:demo": "node apps/playground/src/cli.ts demo",
     "playground:keygen": "node apps/playground/src/cli.ts keygen",
@@ -34,7 +34,9 @@
     "harness": "node apps/harness/src/cli.ts",
     "scenarios": "node apps/playground/src/cli.ts scenarios",
     "test:trace": "rm -rf .trace && FD_TRACE_DIR=\"$PWD/.trace\" npm test",
-    "trace:ci": "node tools/trace/src/cli.ts --evidence .trace --floor tools/trace/floor.json"
+    "trace:ci": "node tools/trace/src/cli.ts --evidence .trace --floor tools/trace/floor.json",
+    "fd:describe": "node tools/fd-build/src/describe-cli.ts",
+    "fd:describe:check": "node tools/fd-build/src/describe-cli.ts --check"
   },
   "devDependencies": {
     "@types/node": "24.3.0",

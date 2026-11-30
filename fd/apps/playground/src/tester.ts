@@ -19,10 +19,17 @@ import type { PlaygroundParts } from "./scenarios.ts";
 import { scenarioTarget } from "./scenarios.ts";
 import type { ApiData, FlowMap, MappedStep, TransactionCache } from "./workbench/mapper.ts";
 import { buildFlowMap, nextStep } from "./workbench/mapper.ts";
-import type { Carry, FlowConfig } from "./workbench/steps.ts";
-import { learn, newCarry, sendInvestorStep, sendIssuerStep } from "./workbench/steps.ts";
+import type { FlowConfig } from "./workbench/flow.ts";
+import type { Carry } from "./workbench/carry.ts";
+import { learn, newCarry } from "./workbench/carry.ts";
+import { sendInvestorStep } from "./workbench/builders/index.ts";
+import { sendIssuerStep } from "./workbench/builders/issuer.ts";
+import { issuerScript } from "./workbench/directives.ts";
+import { isObj, obj, parse } from "./workbench/json.ts";
 
 export type TesterRole = "INVESTOR_APP" | "DEPOSIT_ISSUER";
+/** The tag that marks a flow as one for the role under test (FD's build). */
+export const ROLE_TAG: Record<TesterRole, string> = { INVESTOR_APP: "INVESTOR-UNDER-TEST", DEPOSIT_ISSUER: "ISSUER-UNDER-TEST" };
 
 export interface TesterRun {
   id: string;
@@ -35,8 +42,10 @@ export interface TesterRun {
   startedSeq: number;
   errors: string[];
   carry: Carry;
-  /** Applications and quotes in the run (GETs carry no transaction_id). */
+  /** Objects in the run: applications, quotes, deposits, documents, grievances, servicing requests (GETs carry no transaction_id). */
   objects: Set<string>;
+  /** Exchanges this run sent itself (its GETs at the index carry no object of the run). */
+  sent: Set<number>;
   busy: boolean;
 }
 
@@ -54,15 +63,6 @@ export interface RunView {
   exchanges: { seq: number; at: string; direction: string; action: string; status: number | null; error?: string; code?: string; findings: string[]; request: string; response: string }[];
 }
 
-const isObj = (v: unknown): v is JsonObject => v !== null && typeof v === "object" && !Array.isArray(v);
-const obj = (v: unknown): JsonObject => (isObj(v) ? v : {});
-const parse = (text: string): JsonObject => {
-  try {
-    return obj(JSON.parse(text));
-  } catch {
-    return {};
-  }
-};
 
 export class Tester {
   readonly flows: FlowConfig[];
@@ -72,11 +72,15 @@ export class Tester {
   private readonly workbenchIssuer: string;
   private readonly runs = new Map<string, TesterRun>();
 
-  constructor(o: { parts: PlaygroundParts; routes: Route[]; flows: FlowConfig[]; workbenchIssuer: string }) {
+  /** The workbench index, for discovery (else this participant's own). */
+  private readonly workbenchIndex: { subscriberId: string; uri: string } | undefined;
+
+  constructor(o: { parts: PlaygroundParts; routes: Route[]; flows: FlowConfig[]; workbenchIssuer: string; workbenchIndex?: { subscriberId: string; uri: string } }) {
     this.parts = o.parts;
     this.routes = o.routes;
     this.flows = o.flows;
     this.workbenchIssuer = o.workbenchIssuer;
+    this.workbenchIndex = o.workbenchIndex;
     o.parts.evidence.onRecord((e) => this.onRecord(e));
   }
 
@@ -88,9 +92,12 @@ export class Tester {
   start(flowId: string, role: TesterRole, auto: boolean): TesterRun {
     const flow = this.flow(flowId);
     const owner = role === "INVESTOR_APP" ? "BAP" : "BPP";
+    // A flow written for the other role is refused, as the website gives a session its role's flows only.
+    const tag = ROLE_TAG[role];
+    if (Object.values(ROLE_TAG).some((t) => flow.tags?.includes(t)) && !flow.tags?.includes(tag)) throw new Error(`${flowId} is not a flow for the ${role === "INVESTOR_APP" ? "investor app" : "issuer"} (its tags: ${(flow.tags ?? []).join(", ")})`);
     if (role === "DEPOSIT_ISSUER" && flow.sequence[0]?.owner === owner) throw new Error(`${flowId} starts with the issuer`);
     if (role === "DEPOSIT_ISSUER" && this.list().some((r) => r.role === role && r.state === "waiting for the workbench")) throw new Error("an issuer run is already waiting for the workbench's first request");
-    const run: TesterRun = { id: randomUUID().slice(0, 8), flowId, role, auto, state: role === "INVESTOR_APP" ? "running" : "waiting for the workbench", startedSeq: this.parts.evidence.since(0).at(-1)?.seq ?? 0, errors: [], carry: newCarry(), objects: new Set(), busy: false };
+    const run: TesterRun = { id: randomUUID().slice(0, 8), flowId, role, auto, state: role === "INVESTOR_APP" ? "running" : "waiting for the workbench", startedSeq: this.parts.evidence.since(0).at(-1)?.seq ?? 0, errors: [], carry: newCarry(), objects: new Set(), sent: new Set(), busy: false };
     if (role === "INVESTOR_APP") run.tx = randomUUID();
     this.runs.set(run.id, run);
     if (auto) this.kick(run);
@@ -126,10 +133,17 @@ export class Tester {
     const step = flow.sequence.find((s) => s.key === next.key)!;
     run.busy = true;
     try {
-      if (run.role === "INVESTOR_APP") return [await sendInvestorStep(scenarioTarget(this.parts, this.workbenchIssuer), run.carry, run.flowId, step, run.tx!)];
-      const issuer = this.parts.issuer;
-      if (!issuer) throw new Error("this participant has no issuer");
-      return await sendIssuerStep(scenarioTarget(this.parts), issuer, run.flowId, step, run.tx!);
+      let sent: Exchange[];
+      if (run.role === "INVESTOR_APP") {
+        const target = scenarioTarget(this.parts, this.workbenchIssuer);
+        sent = [await sendInvestorStep(this.workbenchIndex ? { ...target, index: this.workbenchIndex } : target, run.carry, step, run.tx!, flow)];
+      } else {
+        const issuer = this.parts.issuer;
+        if (!issuer) throw new Error("this participant has no issuer");
+        sent = await sendIssuerStep(scenarioTarget(this.parts), issuer, step, run.tx!);
+      }
+      for (const e of sent) run.sent.add(e.seq);
+      return sent;
     } catch (e) {
       run.errors.push(`${step.key}: ${(e as Error).message}`);
       run.auto = false; // stop rather than retry a step that failed
@@ -173,7 +187,7 @@ export class Tester {
         // The workbench's investor app started the flow: this is its transaction.
         run.tx = e.transactionId;
         run.state = "running";
-        this.parts.issuer?.script(run.tx, {});
+        this.parts.issuer?.script(run.tx, issuerScript(this.flow(run.flowId)));
       }
       if (!run.tx || !this.belongs(run, e)) continue;
       this.note(run, e);
@@ -185,7 +199,7 @@ export class Tester {
   /** Whether `e` is in the run: its transaction, or (a GET) about one of its applications. */
   private belongs(run: TesterRun, e: Exchange): boolean {
     if (e.seq <= run.startedSeq) return false;
-    if (e.transactionId === run.tx) return true;
+    if (e.transactionId === run.tx || run.sent.has(e.seq)) return true;
     const req = parse(e.requestBody);
     if (isObj(req["context"])) {
       const corr = obj(obj(req["fdEnvelope"])["correlation"]);
@@ -194,13 +208,23 @@ export class Tester {
     return [...run.objects].some((id) => e.url.includes(`/${encodeURIComponent(id)}`));
   }
 
-  /** Remembers the run's applications and quotes, so its GETs are recognised. */
+  /** Remembers the run's objects, so its GETs (which carry no transaction_id) are recognised. */
   private note(run: TesterRun, e: Exchange) {
     for (const body of [parse(e.requestBody), parse(e.responseBody)]) {
       const m = obj(body["message"]);
-      for (const id of [obj(m["application"])["applicationId"], obj(obj(body["fdEnvelope"])["correlation"])["applicationId"], ...((m["consents"] as JsonObject[] | undefined) ?? []).map((c) => obj(c)["applicationId"])]) {
-        if (typeof id === "string") run.objects.add(id);
-      }
+      const corr = obj(obj(body["fdEnvelope"])["correlation"]);
+      const ids = [
+        obj(m["application"])["applicationId"],
+        corr["applicationId"],
+        corr["depositId"],
+        corr["grievanceId"],
+        obj(m["deposit"])["depositId"],
+        obj(m["grievance"])["grievanceId"],
+        obj(m["servicingRequest"])["servicingRequestId"],
+        ...((m["consents"] as JsonObject[] | undefined) ?? []).map((c) => obj(c)["applicationId"]),
+        ...((m["documents"] as JsonObject[] | undefined) ?? []).map((d) => obj(d)["documentId"]),
+      ];
+      for (const id of ids) if (typeof id === "string") run.objects.add(id);
     }
   }
 

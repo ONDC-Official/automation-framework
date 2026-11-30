@@ -9,7 +9,7 @@
  * ACK (`message.ack.status`). An FD SYNC operation answers with its result instead of an ACK, so
  * SUCCESS also covers an answer without an `error` (HTTP 2xx).
  */
-import type { FlowConfig as Flow, FlowStep as SequenceStep } from "./steps.ts";
+import type { FlowConfig as Flow, FlowStep as SequenceStep } from "./flow.ts";
 
 export type FlowStatus = "AVAILABLE" | "WORKING" | "SUSPENDED";
 
@@ -20,6 +20,8 @@ export interface ApiData {
   messageId: string;
   response: unknown;
   timestamp: string;
+  /** The flow's own check of this message (judge.ts), when the flow says something about it: overrides ACK/NACK. */
+  judged?: { subStatus: "SUCCESS" | "ERROR"; findings: string[] };
 }
 
 export interface TransactionCache {
@@ -39,6 +41,8 @@ export interface ReducedApiData {
   messageId: string;
   timestamp: string;
   subStatus: "SUCCESS" | "ERROR";
+  /** Why the flow's own check made the step an ERROR (judge.ts). */
+  findings?: string[];
   payloads: { payloadId: string; response: unknown }[];
 }
 
@@ -85,8 +89,13 @@ export function reduceApiDataList(list: ApiData[]): ReducedApiData[] {
   for (const item of list) {
     const key = `${item.action}|${item.messageId}`;
     const found = map.get(key);
-    if (found) found.payloads.push({ payloadId: item.payloadId, response: item.response });
-    else map.set(key, { entryType: "API", action: item.action, messageId: item.messageId, timestamp: item.timestamp, subStatus: checkAnswer(item.response), payloads: [{ payloadId: item.payloadId, response: item.response }] });
+    const subStatus = item.judged?.subStatus ?? checkAnswer(item.response);
+    const findings = item.judged?.findings ?? [];
+    if (found) {
+      found.payloads.push({ payloadId: item.payloadId, response: item.response });
+      if (subStatus === "ERROR") found.subStatus = "ERROR";
+      if (findings.length) found.findings = [...(found.findings ?? []), ...findings];
+    } else map.set(key, { entryType: "API", action: item.action, messageId: item.messageId, timestamp: item.timestamp, subStatus, ...(findings.length ? { findings } : {}), payloads: [{ payloadId: item.payloadId, response: item.response }] });
   }
   return [...map.values()];
 }

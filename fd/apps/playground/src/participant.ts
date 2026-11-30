@@ -40,6 +40,8 @@ export interface Registration {
   workbench: string;
   /** The workbench issuer this participant's investor app sends its requests to on `drive`. */
   workbenchIssuer: string;
+  /** The workbench index, where its investor app sends discovery (the workbench plays every counterparty of an investor app). */
+  workbenchIndex?: { subscriberId: string; uri: string };
   cards: RegistrationCard[];
 }
 
@@ -108,7 +110,8 @@ export async function startSampleParticipant(opts: { workbench: string; stateDir
     await np.close();
     throw new Error(`could not register the workbench issuer with the pretend participant: ${reg.body}`);
   }
-  const registration: Registration = { origin: np.origin, workbench, workbenchIssuer: wbIssuer.subscriber_id, cards: registrationCards(np) };
+  const wbIndex = info.workbench.find((w) => w.role === "INDEX");
+  const registration: Registration = { origin: np.origin, workbench, workbenchIssuer: wbIssuer.subscriber_id, ...(wbIndex ? { workbenchIndex: { subscriberId: wbIndex.subscriber_id, uri: wbIndex.subscriber_url } } : {}), cards: registrationCards(np) };
   // Its Registry entries at the workbench (a real participant's are made at ONDC onboarding), when the workbench's token is at hand.
   if (opts.workbenchToken) {
     for (const c of registration.cards) {

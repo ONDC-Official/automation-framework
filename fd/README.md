@@ -8,6 +8,7 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | Path | What |
 |---|---|
 | `spec/ondc-fd-protocol.yaml` | The FD spec, v0.1.4-draft. **Pinned**: `ondc-fd-protocol.yaml.sha256` holds its SHA-256, and every tool refuses a spec that does not match. Change the spec only together with its pin. |
+| `spec/src/`, `spec/flows/`, `spec/docs/`, `spec/changelog/`, `spec/index.yaml` | FD's source, laid out like a Beckn domain's `config/`: the protocol (edited here, bundled into the pinned file), the flows, the docs. See `spec/README.md`. |
 | `spec/supplements/error-codes.yaml` | **Workbench supplement, not part of the spec.** Provisional codes (9xxx range) for the 23 RejectionReasons the spec gives no code. Checked by the same rules as the spec's catalogue (SUP-*); delete an entry when the spec allocates that reason a code. |
 | `upstream/` | Data exported from the FD protocol repository, for cross-checking only. See `upstream/README.md`. |
 | `packages/fd-spec` | Loads the spec (strict YAML, pin check), resolves references, lists every action. |
@@ -28,10 +29,12 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `tools/spec-check` | Checks the spec for internal consistency. |
 | `tools/generate` | Writes everything under `generated/` and `traceability/`. Refuses while the spec check has an error. |
 | `tools/trace` | Traceability coverage: actions and error codes measured from the test run's exchanges, the rest from `@covers <id>` tags; a committed floor (`tools/trace/floor.json`) it may not fall below. |
+| `tools/spec-bundle` | `npm run spec:bundle`: joins `spec/src/` into `spec/ondc-fd-protocol.yaml`, byte for byte (`--check` in verify). |
+| `tools/fd-build` | `npm run fd:build` / `fd:load`: FD's build (protocol, flows, directives, docs) in the format automation-db keeps for every domain, and loading it. `npm run fd:describe` generates `spec/attributes/`, `spec/actions/` and `spec/validations/` from the protocol and the flows. |
 | `tools/upstream-import` | Exports the protocol repository's corpus into `upstream/`. |
 | `reports/` | Generated reports. Do not edit. |
 
-Formats of everything generated: `FORMAT.md`.
+Formats of everything generated: `FORMAT.md`. How to change anything (a flow, a check, an action, a rule, the protocol): `DEVELOPING.md`.
 
 ## Commands
 
@@ -42,7 +45,11 @@ npm run generate        # regenerates the route table, schema bundle, error cata
 npm run generate:check  # fails if a committed generated file is stale
 npm test
 npm run typecheck
-npm run verify          # typecheck, spec check, generate:check and tests
+npm run verify          # typecheck, spec check, bundle check, generate:check and tests
+npm run spec:bundle     # after editing spec/src/: rebuild spec/ondc-fd-protocol.yaml
+npm run fd:describe     # after a protocol or flow change: regenerate spec/attributes, actions, validations
+npm run fd:build        # check the flows, write build/ONDC-FIS14-FD-0.1.4.yaml
+npm run fd:load         # build and load into automation-db (FD_DB_URL, FD_DB_KEY)
 npm run test:trace      # the tests, logging every exchange to .trace/ (what CI runs)
 npm run trace:ci        # coverage from .trace/ and the tags; fails below tools/trace/floor.json
 ```
@@ -304,52 +311,129 @@ itself: an upheld one is followed by a new decision, with a waiver where that is
 
 FD is tested on the website exactly as a Beckn domain is: Scenario Testing → New session (domain
 **Fixed Deposit (FIS14:FD)**, your role, your subscriber URL) → the same `/flow-testing` screen,
-flows, Start / proceed, Request / Response tabs. FD's flows come from its build like any domain's.
-Only one service differs: FD is REST, not Beckn, so the FD workbench is FD's mock service and
-api-service, over the same shared Redis and automation-db.
+flows, Start / proceed, Request / Response tabs. **FD is a separate path, not a change to the Beckn
+workbench**: the website, login, Redis, config service and automation-db are shared and unchanged;
+only the part that runs a domain is FD's own, because FD is REST (GETs, SYNC answers, ASYNC
+callbacks and webhooks together), not Beckn. No FD code goes into the Beckn api-service, mock
+service or report service.
 
 | A Beckn domain has | For FD |
 |---|---|
-| its build in automation-db, served by the config service at `/ui/flow` | The same: the FD 0.1.4 build (13 flows; tags `ISSUER-UNDER-TEST` / `INVESTOR-UNDER-TEST` show as filter chips, 8 flows per role). Nothing FD-specific. |
-| mock service `flows/new`, `flows/proceed`, `flows/current-status` | The FD workbench's `/control/workbench/mock/flows/*` (`apps/playground/src/workbench/`: engine.ts, mapper.ts): the mock's mapper, pending-step truth table, dispatch rules and messages, over the session's flows. The workbench plays the participant's counterparty and sends its own steps (steps.ts): as investor app, each request; as issuer, the webhooks the flow names (callbacks the issuer answers by itself). |
-| api-service: receives the participant's calls, records them | The issuer at `<origin>/api-service/ONDC:FIS14:FD/0.1.4/seller/<spec path>`, the investor app at `…/buyer/…`. Every message in a flow goes to the transaction's apiList (Redis `<txId>::<subscriberUrl>`) and its payload to automation-db (`POST /payload`); the first request of a flow the participant starts binds the expectation (Redis `<subscriberUrl>`); the session's `flowMap` / `transactionIds` and `FLOW_STATUS_*` are kept. Webhooks join their flow through `fdEnvelope.correlation`. |
+| its source in automation-specifications (`config/`) | `spec/` (below), built by FD's own build tool |
+| its build in automation-db, served by the config service at `/ui/flow` | The same: `npm run fd:load` puts FD's build there. Flows load by role (tags `INVESTOR-UNDER-TEST` / `ISSUER-UNDER-TEST`): a BAP session gets the 8 investor-app flows, a BPP session the 8 issuer flows. |
+| mock service `flows/new`, `flows/proceed`, `flows/current-status` | The FD workbench's `/control/workbench/mock/flows/*` (`apps/playground/src/workbench/`): the mock's mapper, pending-step truth table, dispatch rules and messages, over the session's flows. It plays the participant's counterparty and sends its own steps (`builders/`). |
+| api-service: receives the participant's calls, checks them, records them | The issuer at `<origin>/api-service/ONDC:FIS14:FD/0.1.4/seller/<spec path>`, the investor app at `…/buyer/…`, the index for discovery. Every message goes to the transaction's apiList (Redis `<txId>::<subscriberUrl>`) and its payload to automation-db (`POST /payload`); the first request of a flow binds the expectation (Redis `<subscriberUrl>`); webhooks join their flow through `fdEnvelope.correlation`. |
 
 The website's backend has one switch (automation-frontend `backend/src/services/fdWorkbenchService.ts`):
 with `FD_WORKBENCH_URL` set, an FD session's flow calls go to the FD workbench, with its control
-token, in place of the mock service. Without it nothing changes for any domain.
+token, in place of the mock service, and FD sessions get their role's flows. Without it nothing
+changes for any domain.
 
-**Where the spec and the flows are.** The protocol: `spec/ondc-fd-protocol.yaml` (pinned by
-`spec/ondc-fd-protocol.yaml.sha256`; workbench error codes in `spec/supplements/error-codes.yaml`).
-The flows: the FD 0.1.4 build in automation-db (`protocol-specs/specs/ONDC:FIS14:FD/0.1.4`, from
-branch `draft-FIS14FD-0.1.4`), which the config service serves. Every other domain keeps its build's
-source in automation-specifications, one branch per domain (`config/flows/<USECASE>/*.yaml`,
-`config/actions`, `config/attributes`, `config/errors`); FD's branch is not in that repo yet. A copy
-of the served flows is the test fixture `apps/playground/test/fixtures/fd-flows.json`.
+**Where the spec and the flows are.** `spec/`, laid out like a Beckn domain's `config/`
+(`spec/README.md`): the protocol in `spec/src/` (edited there; `npm run spec:bundle` joins it into
+the pinned `spec/ondc-fd-protocol.yaml`), the 13 flows in `spec/flows/`, docs and changelogs.
+`npm run fd:build` checks every flow against the route table and writes the build;
+`npm run fd:load` loads it into automation-db. The protocol is fd-protocol's `main` (0.1.4-draft),
+imported at `28394cb6`.
 
-**What each flow plays** (the build's flow descriptions; steps.ts `VARIANTS`, `ISSUER_SCRIPTS`):
-scenario 34 (stale version), 35 (byte-identical replay), 36 (replaced quote's digest), 37
-(second PAN), 103 (answer-time samples) with the issuer under test; 6 (quote expires, re-quote),
-8 (RESUBMIT_DOCUMENT, correction), 11 (VKYC window lapses, refund), 12 (on_deposit_booked
-delivered five times), 38 (on_kyc_status overtakes on_kyc_initiate) with the investor app under
-test; booking, 101 (cancelled after funding, refund) and 102 (consent withdrawn) with either.
-The issuer behaviour these need is in the issuer model as P-13 (re-quote re-binds the
-application) and P-14 (a flow's issuer-initiated steps sent when the flow reaches them).
+**What a step does differently** comes from its directive in the flow file (`scenario`: retry,
+staleVersion, wrongDigest, mutate, expectError, deliveries, staleSnapshot, userInputs). The build
+keeps each one with its step; the FD workbench reads them from the build in automation-db
+(`workbench/directives.ts`), as the mock service reads a domain's mock config, and refuses a flow
+that asks for something it cannot play. The flows play scenario 34 (stale version), 35 (replay), 36
+(replaced quote's digest), 37 (second PAN), 103 (answer-time samples) with the issuer under test;
+6 (quote expires, re-quote), 8 (RESUBMIT_DOCUMENT), 11 (VKYC window lapses, refund), 12
+(on_deposit_booked delivered five times), 38 (on_kyc_status overtakes on_kyc_initiate) with the
+investor app under test; booking, 101 (cancelled after funding) and 102 (consent withdrawn) with
+either.
+
+**What is checked** on the participant's messages:
+
+| Level | What | Where |
+|---|---|---|
+| L0 | schema | fd-edge, every message both ways |
+| L1 | signature, envelope, context, ids, FD's protocol rules | fd-edge, fd-wire |
+| L2, the flow's own checks | a request sent to be refused gets exactly the expected code (`expectError`; staleVersion → FD-PROTOCOL-0011; wrongDigest → FD-PRODUCT-0011); a correct request is not refused; FD-PROTOCOL-0011 carries the current version, FD-PROTOCOL-0012 the field; a webhook states the state its step names | `workbench/judge.ts` running `workbench/checks/` (one file per kind), when the message arrives; a failure makes the step ERROR on the flow screen, with the reason kept on the step |
+
+**Changing it:** `DEVELOPING.md` has the recipes (add a flow, a check, a directive, an action, an L1
+rule; change the protocol) and where each part lives.
+
+The rules in `checks/` follow the contract engine of fd-protocol's workbench work
+(automation-fd-contract), written here for the FD workbench. General cross-message checks (the
+correlation chain, refund, cancellation and withdrawal content) belong with the report.
+
+**Every FD action can be built**, on both sides: the investor app's requests (`workbench/builders/`, one file per spec action group, including
+discovery at the index, portfolio, deposit reads, servicing, documents, grievances,
+`application_resume`, `sla_escalation`) and the issuer's webhooks (the issuer model's `push()`,
+P-14 and P-15: KYC, action required, state change, refunds, payment, booking, lifecycle event,
+grievance status, SLA escalation). Callbacks are answered by the issuer itself. Two limits:
+`document_read` needs a document the issuer holds, and a deposit it books gets none; discovery is
+at the index, so it is tested with an investor app only.
+
+**Payload validation** (the website's Schema Validation page and the Protocol Playground's
+payload viewer) sends a pasted payload to the api-service's `test/<action>`. For FD the website
+backend's switch sends it to the FD workbench, which answers at
+`<origin>/api-service/ONDC:FIS14:FD/0.1.4/test/<action>` (`workbench/validate.ts`): L0, the action's
+request schema with every error; L1, `context.action` and `context.version`. A valid payload gets an
+ACK; otherwise a NACK whose `error.message` lists `<json pointer>: <problem>` per line, which the
+page highlights. L1 here is the action's rules in FD's build (`x-validations`), read from
+automation-db. A GET read has no body to validate. Signature, addressing, message_id and the time
+window are checked when a message is delivered, not on a pasted one.
 
 Two adaptations of the mock's rules, both because of FD: a step's answer is SUCCESS for an ACK or
-for a SYNC result without an `error`; a deliberate replay (scenario 35) is kept as its own step,
-where the history reducer would fold it into the original whose `message_id` it repeats.
+for a SYNC result without an `error` (unless the flow's own check says otherwise); a deliberate
+replay (scenario 35) is kept as its own step, where the history reducer would fold it into the
+original whose `message_id` it repeats.
+
+**The build's other fields.** `x-attributes` (every field of every action), `x-supported-actions`
+(the journeys' action graph) and `x-validations` (FD's L1 rules in JVAL) are generated from the
+protocol and the flows into `spec/attributes/`, `spec/actions/` and `spec/validations/`
+(`npm run fd:describe`), so the website's Developer Guide shows them for FD like any domain's. The
+FD workbench runs the L1 rules (`workbench/jval.ts`) on pasted payloads, and the tests check every
+message of every flow passes them. Each step's `generate`, `validate` and `requirements` scripts
+are pass-throughs: the FD workbench does that work in its own code (`builders/`, the issuer model,
+`checks/`).
+
+**State across a restart.** The FD workbench keeps what its issuer holds, its engine's
+per-transaction memory and its replay store in the shared Redis (`FD_WORKBENCH_STATE::<issuer id>`,
+30 days, renewed on every write; `workbench/keeper.ts`), and restores them at start: a running flow,
+or a deposit read weeks after booking, survives a restart.
+
+**The website's testing mode** (`https://testing`, the workbench against itself) works for FD as for
+any domain: Scenario Testing opens two tabs, an issuer session on the workbench's `seller` endpoint
+and an investor-app session on its `buyer` endpoint. Both tabs list every flow (the counterparty's
+too). Start the same flow in both tabs, in either order: the issuer tab waits until the
+investor-app tab runs it too, then the workbench's investor app and its issuer send each other the
+flow's requests, answers and callbacks, and each tab shows its side. All 13 flows play this way. The
+engine matches the endpoint by its path, so the website's origin (`VITE_BASE_URL`) need not be the
+workbench's.
+
+**Reports.** Generate Report on the website works for FD as for any domain: the website backend's
+FD switch sends it to the FD workbench (`workbench/report/`), which checks each message (schema, FD's
+rules, the flow's own check of the step), each flow (every step done; for an issuer under test, the
+journey checks across its messages), renders the report in the report service's layout and saves it
+to automation-db, so View Report reads it back.
 
 **The test participant** plays the participant under test, so you can run any flow without an FD
 app of your own. Its page (http://localhost:7445) shows what to enter on the website, lets you
-start a flow as investor app or issuer, and shows each step and message. Or from a terminal:
+start a flow and shows each step and message. Or from a terminal:
 `npm run participant:run -- --flow fd_booking --role investor-app` (`--manual`, then
-`npm run participant:next -- --run <id>` per step). As investor app: start the flow on the website
-first, then here. As issuer: start here first, then on the website.
+`npm run participant:next -- --run <id>` per step). Match the website session to the role:
+
+| Testing | Website session | Subscriber URL | Order |
+|---|---|---|---|
+| an investor app | **BAP** | `https://localhost:7444/fd/v0.1/investor-app` | start the flow on the website, then (within 5 minutes) here |
+| an issuer | **BPP** | `https://localhost:7444/fd/v0.1/issuer` | start here, then on the website |
+
+A run not linked to a website flow stops at the first webhook: only a website flow tells the
+workbench to send it. A flow written for the other role is refused.
 
 **Run it locally** (your Docker Beckn stack keeps running; this uses its Redis, automation-db and
 config service):
 
 ```bash
+# 0. FD's build into automation-db                                       (fd/)
+FD_DB_KEY=<automation-db API key> npm run fd:load
 # 1. the workbench, in workbench mode                                    (fd/)
 FD_WORKBENCH_REDIS=redis://localhost:6379/0 FD_WORKBENCH_DB=http://localhost:5001 \
 FD_WORKBENCH_DB_KEY=<automation-db API key> npm run playground          # https://localhost:7443
@@ -368,8 +452,10 @@ a deployment the api gateway routes that prefix to the FD workbench; locally the
 finds the workbench through its Registry entry and does not need it.
 
 Tests: `apps/playground/test/workbench.test.ts` runs every flow in every role its tags name, end
-to end (a Redis like the website's, the website's calls, the test participant), and checks what
-each flow's description says happens.
+to end (a Redis like the website's, the website's calls, the test participant), plus three
+test-only flows that play every builder no build flow uses yet; it checks what each flow's
+description says happens, that every step passes the flow's own checks, and each L2 rule on
+crafted messages.
 
 ## Independent harness
 

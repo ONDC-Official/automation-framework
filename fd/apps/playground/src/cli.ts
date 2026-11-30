@@ -25,6 +25,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { authorizationHeader, generateKeyPair } from "@ondc-fd/fd-wire";
 import { runDemo } from "./demo.ts";
@@ -38,7 +39,7 @@ import { startPlayground } from "./playground.ts";
 import { drive, startSampleParticipant } from "./participant.ts";
 import { Tester } from "./tester.ts";
 import { startTesterUi } from "./tester-ui.ts";
-import type { FlowConfig } from "./workbench/steps.ts";
+import type { FlowConfig } from "./workbench/flow.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -178,9 +179,17 @@ if (command === "start") {
     } catch (e) {
       throw new Error(`cannot load FD's flows from the config service (${flowSource}): ${(e as Error).message}. Set CONFIG_SERVICE to its URL.`);
     }
-    const tester = new Tester({ parts: np.parts(), routes: np.routes.routes, flows, workbenchIssuer: registration.workbenchIssuer });
+    // Each step's directive (what it does differently), from the build of fd/spec: the config service's flows carry none.
+    const { buildFd } = await import("../../../tools/fd-build/src/build.ts");
+    const { loadRouteTable } = await import("@ondc-fd/fd-routes");
+    const { loadTemplates } = await import("@ondc-fd/fd-templates");
+    const { directivesOf, withDirectives } = await import("./workbench/directives.ts");
+    const built = buildFd(fileURLToPath(new URL("../../../spec", import.meta.url)), loadRouteTable().routes, loadTemplates()).build;
+    flows = withDirectives(flows, directivesOf(built["x-flows"] as unknown[]));
+    const tester = new Tester({ parts: np.parts(), routes: np.routes.routes, flows, workbenchIssuer: registration.workbenchIssuer, ...(registration.workbenchIndex ? { workbenchIndex: registration.workbenchIndex } : {}) });
     const ui = await startTesterUi({ tester, registration, port: values["ui-port"] ? Number(values["ui-port"]) : 7445, flowSource });
-    console.log(`\n  Test participant page: ${ui.url}   (${flows.length} FD flows)`);
+    const forRole = (tag: string) => flows.filter((f) => f.tags?.includes(tag)).length;
+    console.log(`\n  Test participant page: ${ui.url}   (${flows.length} FD flows: ${forRole("INVESTOR-UNDER-TEST")} for the investor app, ${forRole("ISSUER-UNDER-TEST")} for the issuer)`);
     console.log("  Or from a terminal: npm run participant:run -- --flow fd_booking --role investor-app");
     const stop = async () => {
       ui.server.close();

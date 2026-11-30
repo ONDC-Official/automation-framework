@@ -1,4 +1,5 @@
 export { FdEdge, firstSchemaError, uriWithin } from "./edge.ts";
+export type { Stored } from "./edge.ts";
 export type { EdgeOptions } from "./edge.ts";
 export { Evidence } from "./evidence.ts";
 export type { Exchange } from "./evidence.ts";

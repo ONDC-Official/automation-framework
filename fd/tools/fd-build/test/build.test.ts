@@ -54,6 +54,26 @@ describe("FD build", () => {
     const post = new Set(routes.filter((r) => r.method === "POST").map((r) => r.action));
     assert.deepEqual(everyStep.filter((s) => post.has(s.api) && !s.mock.defaultPayload.message).map((s) => s.api), [], "every POST step has a body (GETs have none)");
   });
+  it("describes the protocol for the website: every action's fields, the journeys' action graph, the L1 rules", () => {
+    const attrs = build["x-attributes"] as Obj[];
+    assert.equal(attrs.length, 1);
+    assert.equal(attrs[0]!.meta.use_case_id, "FIXED DEPOSIT");
+    const set = attrs[0]!.attribute_set as Obj;
+    assert.equal(Object.keys(set).length, routes.length);
+    assert.deepEqual(set["quote_request"].message.schemeId._description.required, true);
+    assert.equal(set["quote_request"].context._description.owner, "BAP");
+    assert.ok(set["deposit_read"].message, "a GET read is described by its answer");
+    const sa = build["x-supported-actions"] as Obj;
+    for (const r of routes.filter((x) => x.callback)) {
+      assert.ok(sa.supportedActions[r.action].includes(r.callback), `${r.action} → ${r.callback}`);
+      assert.deepEqual(sa.apiProperties[r.callback!], { async_predecessor: r.action, transaction_partner: [r.action] });
+    }
+    assert.deepEqual(sa.supportedActions["null"], ["consent_grant"]);
+    const tests = (build["x-validations"] as Obj)._TESTS_ as Obj;
+    assert.equal(Object.keys(tests).length, routes.length);
+    assert.equal(tests["application_confirm"][0]._NAME_, "APPLICATION_CONFIRM_CONTEXT");
+  });
+
   it("refuses an action the spec does not have", () => refuses(broken("fd_booking", (f) => f.steps.push({ api: "loan_apply", description: "x" })), /fd_booking\.yaml: step 23 \(loan_apply\): loan_apply is not an FD action/));
   it("refuses a callback before its request", () => refuses(broken("fd_booking", (f) => f.steps.unshift({ api: "on_application_create", description: "x" })), /the callback comes before any application_create step/));
   it("refuses an unknown directive, and one on the wrong kind of step", () => {

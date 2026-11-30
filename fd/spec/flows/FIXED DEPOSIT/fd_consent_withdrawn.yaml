@@ -9,6 +9,7 @@ meta:
     - DEPOSIT_ISSUER
   tags:
     - WORKBENCH
+    - REPORTABLE
 steps:
   - api: consent_grant
     description: Grant consent

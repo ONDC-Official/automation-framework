@@ -52,7 +52,7 @@ export function firstSchemaError(errors: ErrorObject[]): { fieldPath: string; me
   return { fieldPath: `${e.instancePath}${missing}`, message: `${e.instancePath || "/"}${missing ? missing : ""} ${e.message ?? e.keyword}` };
 }
 
-interface Stored {
+export interface Stored {
   digest: string;
   status: number;
   body: string;
@@ -121,6 +121,18 @@ export class FdEdge {
   }
 
   /** Messages held for replay: those still inside their validity window. */
+  /** The replay store (answers to messages still inside their validity window), kept across a restart. */
+  replaySnapshot(): [string, Stored][] {
+    this.sweep(true);
+    return [...this.seen].map(([k, v]) => [k, { ...v }]);
+  }
+
+  /** Restores what `replaySnapshot()` wrote; records already expired are dropped. */
+  restoreReplays(entries: [string, Stored][]): void {
+    const now = Date.now();
+    for (const [k, v] of entries) if (v && typeof v.validUntilMs === "number" && v.validUntilMs > now) this.seen.set(k, { ...v });
+  }
+
   replayStoreSize(): number {
     this.sweep(true);
     return this.seen.size;

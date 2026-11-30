@@ -7,12 +7,17 @@ title: ONDC Fixed Deposit Protocol
 description: ONDC Fixed Deposit Protocol
 usecases:
   - FIXED DEPOSIT
-# Generate / View Report for FD sessions: off until the FD workbench serves FD's report.
-reporting: false
+# Generate / View Report for FD sessions (the FD workbench serves FD's report; flows tagged REPORTABLE).
+reporting: true
 # The protocol: spec/src/, bundled into this file (npm run spec:bundle).
 spec: ./ondc-fd-protocol.yaml
 # The flows: one file each, listed in order.
 flows: ./flows/index.yaml
+# What the website's Developer Guide and Protocol Playground show for the protocol: generated from the
+# protocol and the flows by npm run fd:describe (never edited by hand).
+attributes: ./attributes
+actions: ./actions/index.yaml
+validations: ./validations/index.yaml
 # Developer documentation, published with the build.
 docs: ./docs
 changelog: ./changelog

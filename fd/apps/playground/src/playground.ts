@@ -22,7 +22,11 @@ import { certificationRoute } from "./certification.ts";
 import { SessionStore, sessionRoute } from "./sessions.ts";
 import { RedisClient } from "./workbench/redis.ts";
 import { WorkbenchEngine } from "./workbench/engine.ts";
-import { workbenchRoute, API_BASE, API_SEGMENT } from "./workbench/routes.ts";
+import type { Directives } from "./workbench/directives.ts";
+import { workbenchRoute, API_BASE, API_SEGMENT, FD_DOMAIN, FD_VERSION } from "./workbench/routes.ts";
+import { ruleSource, validatePayload } from "./workbench/validate.ts";
+import { StateKeeper } from "./workbench/keeper.ts";
+import { generateReport } from "./workbench/report/index.ts";
 import { scenarioTarget } from "./scenarios.ts";
 import type { PlaygroundParts } from "./scenarios.ts";
 import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
@@ -71,7 +75,8 @@ export interface PlaygroundOptions {
    * paths the website shows (`<origin>/api-service/ONDC:FIS14:FD/<version>/seller` and `/buyer`)
    * and answers the website's flow calls (workbench/engine.ts).
    */
-  workbench?: { redisUrl: string; dbUrl?: string; dbApiKey?: string };
+  /** `directives`: the flows' directives, fixed (tests); otherwise read from FD's build in automation-db (`dbUrl`). */
+  workbench?: { redisUrl: string; dbUrl?: string; dbApiKey?: string; directives?: Directives };
 }
 
 export interface Playground {
@@ -242,9 +247,21 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
   };
 
   const workbenchRedis = opts.workbench ? new RedisClient(opts.workbench.redisUrl) : undefined;
+  // FD's L1 rules for payload validation: from its build in automation-db, as the FD workbench reads its flows.
+  const validationRules = ruleSource(opts.workbench?.dbUrl ? { url: opts.workbench.dbUrl, ...(opts.workbench.dbApiKey ? { apiKey: opts.workbench.dbApiKey } : {}) } : undefined, FD_DOMAIN, FD_VERSION);
   const workbench = opts.workbench
-    ? new WorkbenchEngine({ redis: workbenchRedis!, ...(opts.workbench.dbUrl ? { db: { url: opts.workbench.dbUrl, ...(opts.workbench.dbApiKey ? { apiKey: opts.workbench.dbApiKey } : {}) } } : {}), parts, evidence, routes: routes.routes })
+    ? new WorkbenchEngine({ redis: workbenchRedis!, ...(opts.workbench.dbUrl ? { db: { url: opts.workbench.dbUrl, ...(opts.workbench.dbApiKey ? { apiKey: opts.workbench.dbApiKey } : {}) } } : {}), parts, evidence, routes: routes.routes, ...(opts.workbench.directives ? { directives: opts.workbench.directives } : {}) })
     : undefined;
+  // The workbench's own state (issuer, engine, replay store) kept in the shared Redis across a restart.
+  const keeper = workbench ? new StateKeeper(workbenchRedis!, identities.DEPOSIT_ISSUER.subscriberId, { issuer, engine: workbench, edge: edge! }) : undefined;
+  if (keeper) {
+    try {
+      if (await keeper.restore()) console.log(`  workbench state restored from Redis (FD_WORKBENCH_STATE::${identities.DEPOSIT_ISSUER.subscriberId})`);
+    } catch (e) {
+      console.error(`[workbench] could not restore the kept state: ${(e as Error).message}`);
+    }
+    evidence.onRecord(() => keeper.changed());
+  }
   const sessions = new SessionStore(join(state.dir, "sessions"));
   const sessionCtx = { store: sessions, certification, evidence, participants: () => participants, register: registerFromBody, workbench: Object.values(identities).map((i) => ({ role: i.role, subscriber_id: i.subscriberId, subscriber_url: i.uri })) };
 
@@ -254,6 +271,17 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     if (opts.workbench && path.startsWith(`${API_BASE}/`)) {
       // The api-service paths the website shows: seller is the workbench's issuer, buyer its investor app.
       const [segment = "", ...rest] = path.slice(API_BASE.length + 1).split("/");
+      if (segment === "test" && req.method === "POST" && rest.length === 1) {
+        // The website's payload validation (api-service test/<action>), for FD.
+        let body: unknown;
+        try {
+          body = JSON.parse((await readBody(req, 1 << 20)).toString("utf8"));
+        } catch {
+          body = undefined;
+        }
+        json(res, 200, await validatePayload({ routes: routes.routes, validator, codes, rules: validationRules }, decodeURIComponent(rest[0]!), body));
+        return;
+      }
       const role = (Object.keys(API_SEGMENT) as Role[]).find((r) => API_SEGMENT[r] === segment);
       if (role) {
         await edge!.handle(req, res, `/${SEGMENT_OF[role]}/${rest.join("/")}`, `${origin}${req.url ?? ""}`);
@@ -308,7 +336,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     if (await certificationRoute(certCtx, method, `/control${sub}`, url, true, bodyOf, (status, b) => json(res, status, b))) return;
     if (await sessionRoute(sessionCtx, method, sub, url, bodyOf, (status, b) => json(res, status, b))) return;
     if (workbench && sub.startsWith("/workbench/")) {
-      await workbenchRoute(workbench, method, sub.slice("/workbench".length), url, bodyOf, (status, b) => json(res, status, b));
+      await workbenchRoute(workbench, method, sub.slice("/workbench".length), url, bodyOf, (status, b) => json(res, status, b), (sessionId, body, userId) => generateReport({ engine: workbench, routes: routes.routes, validator, rules: validationRules, ...(opts.workbench?.dbUrl ? { db: { url: opts.workbench.dbUrl, ...(opts.workbench.dbApiKey ? { apiKey: opts.workbench.dbApiKey } : {}) } } : {}) }, sessionId, body, userId));
       return;
     }
     if (method === "GET" && sub === "/info") {
@@ -501,12 +529,14 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     register,
     parts,
     ...(workbench ? { workbench } : {}),
-    close: () =>
-      new Promise<void>((resolve) => {
+    close: async () => {
+      await keeper?.flush();
+      await new Promise<void>((resolve) => {
         edge!.close();
         workbenchRedis?.close();
         server.closeAllConnections?.();
         server.close(() => resolve());
-      }),
+      });
+    },
   };
 }

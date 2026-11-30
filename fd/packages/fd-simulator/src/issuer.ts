@@ -81,6 +81,12 @@ import { personalize } from "./personalize.ts";
  *       a lapse or a cancellation after funding is REFUND_PENDING with a refund to the source
  *       account (INITIATED, then COMPLETED and the application REFUNDED). Unscripted
  *       transactions behave as before (P-4).
+ *   P-15 More issuer-initiated steps for scripted transactions: on_lifecycle_event is an
+ *       INTEREST_ACCRUED event on the booked deposit, computed to today (its value date if today
+ *       is earlier) and kept with the deposit's events; on_grievance_status works the latest
+ *       grievance on the application or its deposit one state per update (ACKNOWLEDGED →
+ *       IN_PROGRESS → RESOLVED, NO_ACTION_REQUIRED); on_sla_escalation is sent once the
+ *       application's slaDeadline has passed, for the state it is in and its obliged party.
  */
 
 const isObj = (v: unknown): v is JsonObject => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -228,6 +234,48 @@ export class IssuerModel {
 
   private now(): Date {
     return this.opts.now ? this.opts.now() : new Date();
+  }
+
+  // ── what the issuer holds, kept across a restart ───────────────────────────────────────────
+
+  /**
+   * Everything the issuer holds, as plain JSON (format 1): written to the workbench's store after a
+   * change and read back at start, so a flow, or a deposit read weeks after booking, survives a
+   * restart. The worked deposit seeded at construction is part of it.
+   */
+  snapshot(): JsonObject {
+    const entries = <V>(m: Map<string, V>, f: (v: V) => unknown = (v) => v) => [...m].map(([k, v]) => [k, f(v)]);
+    return clone({
+      format: 1,
+      quotes: entries(this.quotes),
+      consents: entries(this.consents),
+      servicing: entries(this.servicing),
+      grievances: entries(this.grievances),
+      knownPans: [...this.knownPans],
+      apps: entries(this.apps, (r) => ({ ...r, parties: [...r.parties] })),
+      deposits: entries(this.deposits),
+      previews: entries(this.previews),
+      scripts: entries(this.scripts),
+    });
+  }
+
+  /** Restores what `snapshot()` wrote (replacing what is held). Refuses a format it does not know. */
+  restore(snapshot: JsonObject): void {
+    if (snapshot["format"] !== 1) throw new Error(`issuer state format ${String(snapshot["format"])} is not one this workbench reads`);
+    const fill = <V>(m: Map<string, V>, list: unknown, f: (v: any) => V = (v) => v as V) => {
+      m.clear();
+      for (const [k, v] of (list as [string, unknown][] | undefined) ?? []) m.set(k, f(clone(v)));
+    };
+    fill(this.quotes, snapshot["quotes"]);
+    fill(this.consents, snapshot["consents"]);
+    fill(this.servicing, snapshot["servicing"]);
+    fill(this.grievances, snapshot["grievances"]);
+    this.knownPans.clear();
+    for (const p of (snapshot["knownPans"] as string[] | undefined) ?? []) this.knownPans.add(p);
+    fill(this.apps, snapshot["apps"], (r) => ({ ...r, parties: new Map(r.parties as [string, JsonObject][]) }) as AppRecord);
+    fill(this.deposits, snapshot["deposits"]);
+    fill(this.previews, snapshot["previews"]);
+    fill(this.scripts, snapshot["scripts"]);
   }
 
   /** Today in IST, as a calendar date. */
@@ -554,11 +602,14 @@ export class IssuerModel {
         return { kind: "async", followUps: [this.callback(msg, cb, app)] };
       }
       case "application_cancel": {
+        const realised = rec.paymentInstruction?.["state"] === "REALISED";
         this.advance(rec, (a) => {
           a["state"] = rec.paymentInstruction ? "REFUND_PENDING" : "CANCELLED";
           a["obligedParty"] = "N-02 DEPOSIT_ISSUER";
+          // REFUND_PENDING: the issuer owes the refund, by the refund's own deadline (T+2 after an investor's cancellation).
+          if (realised) a["slaDeadline"] = istTimestamp(addBusinessDays(this.now(), 2));
         });
-        if (rec.paymentInstruction?.["state"] === "REALISED") this.raiseRefund(rec, "INVESTOR_CANCELLATION", 2);
+        if (realised) this.raiseRefund(rec, "INVESTOR_CANCELLATION", 2);
         return { kind: "async", followUps: [this.callback(msg, cb, app)] };
       }
       case "eligibility_check": {
@@ -786,6 +837,8 @@ export class IssuerModel {
           this.advance(rec, (a) => {
             a["state"] = "REFUND_PENDING";
             a["obligedParty"] = "N-02 DEPOSIT_ISSUER";
+            // The issuer owes the refund, by the refund's own deadline (T+1 for a lapse), not the lapsed window's.
+            a["slaDeadline"] = istTimestamp(addBusinessDays(now, 1));
             delete a["actionRequired"];
             a["stageStatus"] = [...stagesOtherThan(a, "VKYC"), { stage: "VKYC", partyId: firstParty(a), status: "EXPIRED", updatedAt: istTimestamp(now) }];
           });
@@ -817,6 +870,65 @@ export class IssuerModel {
       case "on_deposit_booked":
         if (state !== "FUNDED") refuse();
         return { plans: [this.bookedWebhook(rec)] };
+      case "on_lifecycle_event": {
+        // P-15: an INTEREST_ACCRUED event on the booked deposit, computed to today (never before its value date).
+        const dep = typeof app["depositId"] === "string" ? this.deposits.get(app["depositId"]) : undefined;
+        if (!dep) refuse();
+        const basis = this.depositBasis(dep!.deposit);
+        const today = this.today();
+        const on = daysBetween(today, basis.valueDate) > 0 ? basis.valueDate : today;
+        const gross = accrue(basis, on).interest;
+        const event: JsonObject = {
+          eventId: `EVT-WB-${randomUUID().slice(0, 8).toUpperCase()}`,
+          depositId: dep!.deposit["depositId"] as string,
+          eventType: "INTEREST_ACCRUED",
+          eventDate: formatDate(on),
+          valueDate: formatDate(on),
+          emittedAt: istTimestamp(now),
+          amounts: { gross: money(gross), tds: money(Ratio.ZERO), net: money(gross) },
+          state: String(dep!.deposit["state"]),
+        };
+        dep!.events.push(clone(event));
+        const plan = this.webhook(rec, "on_lifecycle_event", (m) => {
+          for (const k of Object.keys(m)) delete m[k];
+          m["event"] = clone(event);
+        });
+        (plan.body["fdEnvelope"] as JsonObject)["correlation"] = { depositId: event["depositId"] as string, eventId: event["eventId"] as string };
+        return { plans: [plan] };
+      }
+      case "on_grievance_status": {
+        // P-15: the issuer works the latest grievance on this application or its deposit, one state per update:
+        // ACKNOWLEDGED → IN_PROGRESS → RESOLVED.
+        const refs = new Set([applicationId, ...(typeof app["depositId"] === "string" ? [app["depositId"]] : [])]);
+        const g = [...this.grievances.values()].filter((x) => x.holder === rec.holder && refs.has(String(x.grievance["subjectRef"]))).at(-1);
+        if (!g) refuse();
+        const grievance = g!.grievance;
+        if (grievance["state"] === "ACKNOWLEDGED" || grievance["state"] === "RAISED") {
+          grievance["state"] = "IN_PROGRESS";
+          grievance["obligedParty"] = "N-02 DEPOSIT_ISSUER";
+        } else if (grievance["state"] === "IN_PROGRESS") {
+          grievance["state"] = "RESOLVED";
+          grievance["obligedParty"] = "A-01 investor";
+          grievance["resolution"] = { outcome: "NO_ACTION_REQUIRED", resolvedAt: istTimestamp(now), description: "Reviewed by the workbench issuer: the application and its funds are as recorded; nothing to remedy." };
+        } else refuse();
+        const plan = this.webhook(rec, "on_grievance_status", (m) => {
+          for (const k of Object.keys(m)) delete m[k];
+          m["grievance"] = clone(grievance);
+        });
+        (plan.body["fdEnvelope"] as JsonObject)["correlation"] = { applicationId, grievanceId: grievance["grievanceId"] as string };
+        return { plans: [plan] };
+      }
+      case "on_sla_escalation": {
+        // P-15: the application sits in a non-terminal state past its slaDeadline; sent once the deadline passes.
+        if (typeof app["slaDeadline"] !== "string" || typeof app["obligedParty"] !== "string") refuse();
+        const wait = Date.parse(String(app["slaDeadline"])) - now.getTime();
+        if (wait > 0) return { waitMs: wait };
+        const plan = this.webhook(rec, "on_sla_escalation", (m) => {
+          for (const k of Object.keys(m)) delete m[k];
+          Object.assign(m, { subjectRef: applicationId, subjectType: "APPLICATION", state, obligedParty: String(app["obligedParty"]), slaDeadline: String(app["slaDeadline"]), breachedAt: istTimestamp(now), escalationLevel: 1 });
+        });
+        return { plans: [plan] };
+      }
       default:
         throw new Error(`the issuer does not initiate ${action}`);
     }
