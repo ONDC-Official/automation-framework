@@ -1,0 +1,205 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # GRIEVANCE
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /grievances:
+    post:
+      tags: [Grievance]
+      operationId: raiseGrievance
+      summary: 'Raise a grievance'
+      description: |
+        Every grievance references its subject — an `applicationId`, a `depositId` or a
+        `servicingRequestId` — **and** the journey stage at which it arose. That linkage is
+        made possible by the identifier model and was impossible under the original
+        requirements, which had no application identifier at all: a complaint about a booking
+        that failed had nothing to point at.
+
+        The grievance carries the **full state history of its subject**, so the resolving
+        party is not reconstructing the journey from screenshots.
+
+        Money-stuck grievances are top severity by definition. Routing is to ONDC IGM; both
+        participants name a nodal officer in their Registry profile. Categories each have a
+        defined default owner, so a grievance is never orphaned between two participants each
+        believing it belongs to the other.
+
+        **The investor app raises, on the investor's behalf, against the issuer.** Every
+        grievance action has one direction, because the ONDC gateway routes on the action
+        name: an `on_*` action always goes issuer → investor app, any other action investor
+        app → issuer. A dispute between participants is not an FD message; it goes to ONDC
+        IGM directly. A grievance against the investor app itself stays with the investor
+        app and IGM.
+      x-fd-action: grievance_raise
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: GRIEVANCE
+      x-fd-use-cases: [UC-71]
+      x-fd-requirements: [FD-MOD-14, FD-GRV-01, FD-GRV-02, FD-GRV-03, FD-GRV-04, FD-GRV-05]
+      x-fd-phase: P0
+      x-fd-sla: 'Acknowledgement: 1 business day. Resolution: per category, published.'
+      x-fd-obliged-party: N-02 DEPOSIT_ISSUER
+      parameters:
+        - $ref: '#/components/parameters/GatewayAuthorization'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [grievance]
+                  properties:
+                    grievance: { $ref: '#/components/schemas/Grievance' }
+            examples:
+              moneyDebitedNoDeposit:
+                $ref: '#/components/examples/RaiseGrievanceRequest'
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_grievance_raise:
+          '{$request.body#/context/bap_uri}/on_grievance_raise':
+            post:
+              summary: Acknowledgement with the assigned SLA deadline
+              operationId: onGrievanceRaise
+              x-fd-action: on_grievance_raise
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/GrievanceCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /grievances/{grievanceId}:
+    parameters:
+      - name: grievanceId
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Grievance]
+      operationId: readGrievance
+      summary: 'Get a grievance'
+      description: >-
+        The grievance as the issuer holds it, with its state history. The issuer holds every
+        FD grievance, so only the investor app reads one.
+      x-fd-action: grievance_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: GRIEVANCE
+      x-fd-use-cases: [UC-71]
+      x-fd-requirements: [FD-MOD-14, FD-GRV-05]
+      x-fd-phase: P0
+      responses:
+        '200':
+          description: The grievance. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [grievance]
+                        properties:
+                          grievance: { $ref: '#/components/schemas/Grievance' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /grievances/{grievanceId}/update:
+    parameters:
+      - name: grievanceId
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Grievance]
+      operationId: updateGrievance
+      summary: 'Update a grievance'
+      description: >-
+        The investor app's update: more information, the investor's acceptance or rejection
+        of a resolution, or an escalation. A state change to `ESCALATED` names the escalation
+        target. ODR escalation is Phase 1 and the `ESCALATED_ODR` state is reserved here so
+        that its arrival is additive. The issuer's own updates — progress, a resolution, its
+        escalation — arrive on the `on_grievance_status` webhook instead, since an action the
+        issuer sends must be an `on_*` action.
+      x-fd-action: grievance_update
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: GRIEVANCE
+      x-fd-use-cases: [UC-71, UC-72]
+      x-fd-requirements: [FD-MOD-14, FD-GRV-03, FD-GRV-06]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [state]
+                  not: { required: [resolution] }
+                  properties:
+                    state:
+                      allOf: [ { $ref: '#/components/schemas/GrievanceState' } ]
+                      enum: [IN_PROGRESS, CLOSED, ESCALATED_IGM, ESCALATED_ODR]
+                      description: >-
+                        Only the moves the investor makes: `IN_PROGRESS` when it supplies
+                        information the issuer asked for, `CLOSED` when the investor accepts the
+                        resolution, `ESCALATED_IGM` when the investor rejects it or escalates.
+                        `ESCALATED_ODR` is reserved. Every other state — acknowledgement, a request
+                        for information, a resolution — is the issuer's, on `on_grievance_status`,
+                        and a `resolution` is never sent here.
+                    note: { type: string }
+                    documents:
+                      type: array
+                      items: { $ref: '#/components/schemas/Document' }
+            examples:
+              acceptResolution:
+                $ref: '#/components/examples/GrievanceUpdateAcceptResolution'
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_grievance_update:
+          '{$request.body#/context/bap_uri}/on_grievance_update':
+            post:
+              summary: The issuer's acknowledgement of the update
+              operationId: onGrievanceUpdate
+              x-fd-action: on_grievance_update
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/GrievanceCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }

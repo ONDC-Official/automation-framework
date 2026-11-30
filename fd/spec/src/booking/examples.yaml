@@ -1,0 +1,906 @@
+components:
+  examples:
+    CreateApplicationRequest:
+      summary: Application created against the binding quote
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: application_create
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 2f1d4a77-9ac0-4f52-b0c1-6f7b39a8f201
+          timestamp: '2026-09-17T10:19:10.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+        message:
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: DRAFT
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            consents: []
+            createdAt: '2026-09-17T10:19:10.000+05:30'
+            expiresAt: '2026-09-17T11:03:31.180+05:30'
+
+    ApplicationCallbackAccepted:
+      summary: Application accepted, now QUOTED
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_application_create
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 58cb2a10-7d2e-4c31-b9f0-7a2e1d6c0099
+          timestamp: '2026-09-17T10:19:11.640+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: 2f1d4a77-9ac0-4f52-b0c1-6f7b39a8f201
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            applicationVersion: 1
+        message:
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: QUOTED
+            version: 1
+            obligedParty: A-01 investor
+            slaDeadline: '2026-09-17T11:03:31.180+05:30'
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            stageStatus:
+              - { stage: SELECTION, status: SUCCESSFUL, updatedAt: '2026-09-17T10:18:00.000+05:30' }
+              - { stage: QUOTE, status: SUCCESSFUL, updatedAt: '2026-09-17T10:18:31.180+05:30' }
+              - { stage: CONSENT, status: SUCCESSFUL, updatedAt: '2026-09-17T10:19:02.000+05:30' }
+              - { stage: ELIGIBILITY, status: PENDING, obligedParty: N-02 DEPOSIT_ISSUER, updatedAt: '2026-09-17T10:19:11.640+05:30' }
+            resumeToken: RSM-9f22a1c47e8b4d10
+            expiresAt: '2026-09-17T11:03:31.180+05:30'
+
+    OnEligibilityCheckEtb:
+      summary: Existing customer — the abbreviated flow unlocks
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_eligibility_check
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 41aa7b60-3c9d-4e12-a5bb-9c0f2e1d4477
+          timestamp: '2026-09-17T10:19:24.210+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: 33ee8c12-55aa-4b77-9c21-0e1f2a3b4c5d
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            applicationVersion: 2
+        message:
+          eligibility:
+            status: ETB_CONFIRMED
+            determinedAt: '2026-09-17T10:19:24.100+05:30'
+            prefillAvailable: true
+            existingRelationshipSince: '2014-06-02'
+            customerCategoryConfirmed: SENIOR_CITIZEN
+            prefilledParties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                dateOfBirth: '1964-03-11'
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+                identifiers:
+                  - { type: PAN, maskedValue: 'XXXXX1234K' }
+                verificationBasis:
+                  - attribute: dateOfBirth
+                    method: ISSUER_RECORD
+                    verifiedAt: '2014-06-02T00:00:00.000+05:30'
+                    verifiedBy: fd.examplebank.in
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: KYC_COMPLETE
+            version: 2
+            obligedParty: N-01 INVESTOR_APP
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            expiresAt: '2026-09-17T11:03:31.180+05:30'
+
+    SubmitPartiesRequest:
+      summary: Sole holder with a verified date of birth driving senior-citizen pricing
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: party_submit
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 6b7c8d9e-0f11-4223-8445-66778899aabb
+          timestamp: '2026-09-17T10:21:40.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412, applicationVersion: 2 }
+        message:
+          isCorrection: false
+          parties:
+            - partyId: PTY-1
+              role: HOLDER
+              entityClass: INDIVIDUAL_RESIDENT
+              residencyStatus: RESIDENT
+              name: Kamala Iyer
+              dateOfBirth: '1964-03-11'
+              holdingPattern: SOLE
+              operatorAuthority: SELF
+              identifiers:
+                - { type: PAN, value: ABCPI1234K }
+              contact:
+                mobile: '+91-9876543210'
+                email: kamala.iyer@example.in
+                preferredLanguage: en-IN
+              address:
+                - purpose: RESIDENTIAL
+                  line1: 14 Nungambakkam High Road
+                  city: Chennai
+                  state: Tamil Nadu
+                  pincode: '600034'
+                  country: IN
+              taxResidency:
+                - { country: IN, taxIdentificationNumber: ABCPI1234K, isPrimary: true }
+              verificationBasis:
+                - attribute: dateOfBirth
+                  method: AADHAAR_EKYC
+                  verifiedAt: '2026-09-17T10:20:55.000+05:30'
+                  verifiedBy: fd.examplebank.in
+                  evidenceRef: EKYC-77120031-A
+                - attribute: mobile
+                  method: OTP_VERIFIED
+                  verifiedAt: '2026-09-17T10:20:12.000+05:30'
+                  verifiedBy: fd.exampledistributor.in
+          fatcaCrsDeclaration:
+            declarationVersion: fatca-crs-v3
+            declaredAt: '2026-09-17T10:21:35.000+05:30'
+            isUsPerson: false
+            countryOfBirth: IN
+            taxResidency:
+              - { country: IN, taxIdentificationNumber: ABCPI1234K, isPrimary: true }
+
+    RegisterNomineesRequest:
+      summary: Two adult nominees, allocations totalling 100
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: nominee_register
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 88991122-3344-4556-8778-99aabbccddee
+          timestamp: '2026-09-17T10:24:05.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412, applicationVersion: 3 }
+        message:
+          mode: SIMULTANEOUS
+          nominees:
+            - partyId: PTY-2
+              role: NOMINEE
+              entityClass: INDIVIDUAL_RESIDENT
+              residencyStatus: RESIDENT
+              name: Ravi Iyer
+              dateOfBirth: '1990-11-02'
+              relationshipToHolder: SON
+              nomineeAllocationPercent: 60
+            - partyId: PTY-3
+              role: NOMINEE
+              entityClass: INDIVIDUAL_RESIDENT
+              residencyStatus: RESIDENT
+              name: Meera Iyer
+              dateOfBirth: '1993-04-19'
+              relationshipToHolder: DAUGHTER
+              nomineeAllocationPercent: 40
+          capture:
+            capturedAt: '2026-09-17T10:24:01.000+05:30'
+            capturedBy: fd.exampledistributor.in
+            declarationTextVersion: nomination-text-v1.0-en-IN
+            authenticationMethod: AADHAAR_E_AUTHENTICATION
+            authenticationRef: AUTH-EXAPP-2026-0917-55102
+
+    RegisterNomineesMinorWithAppointee:
+      summary: A minor nominee with an appointee — her father, recorded as a second Party
+      description: >-
+        Kamala Iyer nominates her son Ravi for 60% and her granddaughter Ananya, born in 2015,
+        for 40%, and appoints Ravi to receive Ananya's share on her behalf should Kamala die
+        while Ananya is a minor. Ravi is both a nominee and an appointee, so he appears twice:
+        as nominee `PTY-2` and as appointee `PTY-5`, whose `relationshipToHolder` is his
+        relationship to the minor. The appointee carries no share of his own.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: nominee_register
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 7a2c4e60-91b3-4d58-8f0e-2b6d9a1c3e44
+          timestamp: '2026-09-17T10:24:05.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412, applicationVersion: 3 }
+        message:
+          mode: SIMULTANEOUS
+          nominees:
+            - partyId: PTY-2
+              role: NOMINEE
+              entityClass: INDIVIDUAL_RESIDENT
+              residencyStatus: RESIDENT
+              name: Ravi Iyer
+              dateOfBirth: '1990-11-02'
+              relationshipToHolder: SON
+              nomineeAllocationPercent: 60
+            - partyId: PTY-4
+              role: NOMINEE
+              entityClass: INDIVIDUAL_MINOR
+              residencyStatus: RESIDENT
+              name: Ananya Iyer
+              dateOfBirth: '2015-08-14'
+              relationshipToHolder: GRANDCHILD
+              nomineeAllocationPercent: 40
+          appointees:
+            - partyId: PTY-5
+              role: APPOINTEE
+              entityClass: INDIVIDUAL_RESIDENT
+              residencyStatus: RESIDENT
+              name: Ravi Iyer
+              dateOfBirth: '1990-11-02'
+              relationshipToHolder: FATHER
+              actsFor: PTY-4
+          capture:
+            capturedAt: '2026-09-17T10:24:01.000+05:30'
+            capturedBy: fd.exampledistributor.in
+            declarationTextVersion: nomination-text-v1.0-en-IN
+            authenticationMethod: ELECTRONIC_SIGNATURE
+            authenticationRef: ESIGN-EXAPP-2026-0917-77812
+
+    RegisterNomineesSuccessive:
+      summary: Two nominees in succession — order, not shares
+      description: >-
+        The whole amount goes to Meera if she survives Kamala, and to Ravi only if she does not.
+        A successive nomination numbers its nominees and carries no allocation at all.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: nominee_register
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 3e5f7a92-4c1d-4b6e-9a8f-7d2c1b0e5f63
+          timestamp: '2026-09-17T10:24:05.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412, applicationVersion: 3 }
+        message:
+          mode: SUCCESSIVE
+          nominees:
+            - partyId: PTY-3
+              role: NOMINEE
+              entityClass: INDIVIDUAL_RESIDENT
+              residencyStatus: RESIDENT
+              name: Meera Iyer
+              dateOfBirth: '1993-04-19'
+              relationshipToHolder: DAUGHTER
+              sequence: 1
+            - partyId: PTY-2
+              role: NOMINEE
+              entityClass: INDIVIDUAL_RESIDENT
+              residencyStatus: RESIDENT
+              name: Ravi Iyer
+              dateOfBirth: '1990-11-02'
+              relationshipToHolder: SON
+              sequence: 2
+          capture:
+            capturedAt: '2026-09-17T10:24:01.000+05:30'
+            capturedBy: fd.exampledistributor.in
+            declarationTextVersion: nomination-text-v1.0-en-IN
+            authenticationMethod: AADHAAR_E_AUTHENTICATION
+            authenticationRef: AUTH-EXAPP-2026-0917-55117
+
+    OnKycStatusCompleted:
+      summary: VKYC completed after funding, inside the published window
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_kyc_status
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: dd44ee55-ff66-4778-8899-00aabbccddee
+          timestamp: '2026-09-18T09:14:02.000+05:30'
+          ttl: PT60S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: WEBHOOK
+          originatorRole: DEPOSIT_ISSUER
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412, applicationVersion: 9 }
+        message:
+          kycAssertion:
+            assertionId: KYC-EXBANK-5512099
+            partyId: PTY-1
+            method: ISSUER_HOSTED
+            performedBy: fd.examplebank.in
+            performedAt: '2026-09-18T09:13:41.000+05:30'
+            status: COMPLETED
+            validUntil: '2036-09-18T00:00:00.000+05:30'
+            acceptedByIssuer: true
+            isVkyc: true
+            evidenceRefs: [VKYC-SESSION-88213]
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: FUNDED
+            version: 9
+            obligedParty: N-02 DEPOSIT_ISSUER
+            slaDeadline: '2026-09-18T18:00:00.000+05:30'
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            expiresAt: '2026-09-17T11:03:31.180+05:30'
+
+    OnActionRequired:
+      summary: One document to resubmit — a stall, not a rejection
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_action_required
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 3344aabb-5566-4778-8990-aabbccdd1122
+          timestamp: '2026-09-17T10:33:12.000+05:30'
+          ttl: PT60S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: WEBHOOK
+          originatorRole: DEPOSIT_ISSUER
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412, applicationVersion: 7 }
+        message:
+          actionRequired:
+            - actionType: RESUBMIT_DOCUMENT
+              description: The address proof is illegible. Please upload a clearer image of the same document.
+              obligedParty: A-01 investor
+              deadline: '2026-09-18T10:33:12.000+05:30'
+              documentType: ADDRESS_PROOF
+              reference: DOC-EXAPP-55120
+              fieldPath: /message/parties/0/address/0
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: ACTION_REQUIRED
+            version: 7
+            obligedParty: A-01 investor
+            slaDeadline: '2026-09-18T10:33:12.000+05:30'
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            resumeToken: RSM-9f22a1c47e8b4d10
+            expiresAt: '2026-09-17T11:03:31.180+05:30'
+
+    KycStatusResponse:
+      summary: A returning investor — KYC already held, and no video call for this deposit
+      description: >-
+        The same worked journey as every other payload: Kamala Iyer, 62, on `fd.exampledistributor.in`,
+        contemplating ₹5,00,000 for one year with ExampleBank. She banked with them in 2025, so
+        the answer arrives before she has committed to anything.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: kyc_status_read
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 33ee8c12-55aa-4b77-9c21-0e1f2a3b4c5d
+          timestamp: '2026-09-17T10:19:24.180+05:30'
+          ttl: PT10S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: SYNC
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: 33ee8c12-55aa-4b77-9c21-0e1f2a3b4c5d
+          correlation: {}
+        message:
+          kycStanding:
+            issuerSubscriberId: fd.examplebank.in
+            kycRecord: HELD
+            status: COMPLETED
+            method: ISSUER_HOSTED
+            completedAt: '2025-06-14T11:02:47.000+05:30'
+            validUntil: '2033-06-14'
+            reKycDue: false
+            vkycRequired: false
+            vkycSequencing: AFTER_FUNDING
+            prefillAvailable: true
+            determinedAt: '2026-09-17T10:19:24.100+05:30'
+
+    KycStatusUndetermined:
+      summary: The same read, with the issuer's lookup timed out — not a negative answer
+      description: >-
+        The identical request for Kamala Iyer, on a day ExampleBank's core banking lookup did
+        not answer inside the window. `UNDETERMINED` says the issuer does not know, not that she
+        is new to the bank: her 2025 KYC is real and returning `NOT_HELD` here would send her
+        through a full video call she does not need. `retryAfter` is present because the issuer
+        expects the position to resolve, so the app may re-read rather than falling through to
+        `eligibility_check`. Every field the issuer could not establish is absent rather than
+        guessed.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: kyc_status_read
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 44ff9d23-66bb-4c88-8d32-1f2a3b4c5d6e
+          timestamp: '2026-09-17T10:19:29.640+05:30'
+          ttl: PT10S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: SYNC
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: 44ff9d23-66bb-4c88-8d32-1f2a3b4c5d6e
+          correlation: {}
+        message:
+          kycStanding:
+            issuerSubscriberId: fd.examplebank.in
+            kycRecord: UNDETERMINED
+            retryAfter: PT30S
+            determinedAt: '2026-09-17T10:19:29.600+05:30'
+
+    RegisterNomineesNonResident:
+      summary: A non-resident nominee with an overseas address
+      description: >-
+        Kamala's daughter Meera lives in Singapore. A non-resident may be a nominee
+        (`INDIVIDUAL_NRI`, `NON_RESIDENT`) although an NRI may not yet hold a deposit, and her
+        address carries a postal code, not a state and an Indian pincode.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: nominee_register
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: d6e7f809-a1b2-4c3d-8e4f-5a6b7c8d9ea3
+          timestamp: '2026-09-17T10:24:05.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412, applicationVersion: 3 }
+        message:
+          mode: SIMULTANEOUS
+          nominees:
+            - partyId: PTY-3
+              role: NOMINEE
+              entityClass: INDIVIDUAL_NRI
+              residencyStatus: NON_RESIDENT
+              name: Meera Iyer
+              dateOfBirth: '1993-04-19'
+              relationshipToHolder: DAUGHTER
+              nomineeAllocationPercent: 100
+              address:
+                - purpose: OVERSEAS
+                  line1: 12 Holland Grove Road
+                  city: Singapore
+                  postalCode: '278790'
+                  country: SG
+          capture:
+            capturedAt: '2026-09-17T10:24:01.000+05:30'
+            capturedBy: fd.exampledistributor.in
+            declarationTextVersion: nomination-text-v1.0-en-IN
+            authenticationMethod: AADHAAR_E_AUTHENTICATION
+            authenticationRef: AUTH-EXAPP-2026-0917-55131
+
+    ApplicationCallbackQuoteExpired:
+      summary: Rejected — the quote expired before confirmation
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_application_confirm
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: e4e7a3b1-1d0e-4f77-9e77-2c1a6f3b7c10
+          timestamp: '2026-09-19T11:31:02.004+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: b3c4d5e6-f7a8-4b9c-8d0e-1f2a3b4c5d6e
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            applicationVersion: 5
+        message:
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: QUOTE_EXPIRED
+            version: 5
+            obligedParty: N-01 INVESTOR_APP
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            expiresAt: '2026-09-19T11:29:00.000+05:30'
+          error:
+            code: FD-PRODUCT-0007
+            class: PRODUCT
+            reason: QUOTE_EXPIRED
+            message: The quote expired at 2026-09-19T11:29:00+05:30 and may not be confirmed.
+            obligedParty: N-01 INVESTOR_APP
+            retryable: false
+            remedy: Request a fresh quote with previousQuoteId set. The application is retained.
+            reference: QT-EXBANK-77120031
+
+    ApplicationCallbackStaleState:
+      summary: Rejected — confirm decided against version 4; the quote expired at version 5
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_application_confirm
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 5c0e2a19-8b7d-4e6a-9f31-2d4c6b8a1e07
+          timestamp: '2026-09-17T11:03:40.112+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: c7d1f0a2-3e4b-4c5d-8e6f-7a8b9c0d1e2f
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            applicationVersion: 5
+        message:
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: QUOTE_EXPIRED
+            version: 5
+            obligedParty: N-01 INVESTOR_APP
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            expiresAt: '2026-09-17T11:03:31.180+05:30'
+          error:
+            code: FD-PROTOCOL-0011
+            class: PROTOCOL
+            reason: STALE_APPLICATION_STATE
+            message: >-
+              The request was decided against applicationVersion 4. The current version is 5
+              (QUOTE_EXPIRED at 2026-09-17T11:03:31.180+05:30).
+            obligedParty: N-01 INVESTOR_APP
+            retryable: false
+            remedy: >-
+              Call application_read, show the investor the current state, and send a new
+              request with applicationVersion 5 and a new message_id.
+            reference: '5'
+            fieldPath: /fdEnvelope/correlation/applicationVersion
+
+    ApplicationCallbackQuoteDigestMismatch:
+      summary: Rejected — confirm echoes the digest of a replaced quote
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_application_confirm
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 8a3f6c21-0d9e-4b7a-a5c3-1e2f3a4b5c6d
+          timestamp: '2026-09-17T11:12:05.300+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: 1b2c3d4e-5f60-4718-892a-3b4c5d6e7f80
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120588
+            applicationVersion: 7
+        message:
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: QUOTED
+            version: 7
+            obligedParty: N-01 INVESTOR_APP
+            quoteId: QT-EXBANK-77120588
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            expiresAt: '2026-09-17T11:41:00.000+05:30'
+          error:
+            code: FD-PRODUCT-0011
+            class: PRODUCT
+            reason: QUOTE_DIGEST_MISMATCH
+            message: >-
+              quoteDigest is the digest of QT-EXBANK-77120031, which was replaced by
+              QT-EXBANK-77120588 on re-quote.
+            obligedParty: N-01 INVESTOR_APP
+            retryable: false
+            remedy: Show the investor the current quote and confirm against its termsDigest.
+            reference: QT-EXBANK-77120588
+            fieldPath: /message/quoteDigest
+
+    ApplicationCallbackDataMismatch:
+      summary: Rejected — a second party submission changes the holder's PAN
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_party_submit
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7
+          timestamp: '2026-09-17T10:41:18.902+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            applicationVersion: 6
+        message:
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: PARTY_PENDING
+            version: 6
+            obligedParty: N-01 INVESTOR_APP
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            expiresAt: '2026-09-17T11:03:31.180+05:30'
+          error:
+            code: FD-PROTOCOL-0012
+            class: PROTOCOL
+            reason: DATA_MISMATCH_WITHIN_APPLICATION
+            message: >-
+              PTY-1 identifiers were established when the party was first accepted (PAN
+              ending 4321F); the request supplied a different PAN.
+            obligedParty: N-01 INVESTOR_APP
+            retryable: false
+            remedy: >-
+              Re-send the established value, or omit the field. A different holder is a
+              different application.
+            fieldPath: /message/parties/0/identifiers/0/value

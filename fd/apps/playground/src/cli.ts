@@ -7,8 +7,14 @@
  *   node apps/playground/src/cli.ts scenarios [--only 17,34] [--report report.html]
  *                                                             run the certification scenarios against a fresh playground's own issuer,
  *                                                             and optionally write the judge's report
- *   node apps/playground/src/cli.ts participant [--port 7444] [--workbench https://localhost:7443] [--state .participant]
- *                                                             a pretend participant (issuer and investor app) to register with the workbench
+ *   node apps/playground/src/cli.ts participant [--port 7444] [--workbench https://localhost:7443] [--state .participant] [--ui-port 7445]
+ *                                                             the test participant (issuer and investor app), with its page at
+ *                                                             http://localhost:7445; FD's flows from the config service
+ *                                                             (CONFIG_SERVICE, default http://localhost:5556)
+ *   node apps/playground/src/cli.ts run --flow <id> --role investor-app|issuer [--manual] [--ui-port 7445]
+ *                                                             start a run on the test participant, and follow it until done
+ *   node apps/playground/src/cli.ts next --run <id> [--ui-port 7445]
+ *                                                             send a manual run's next step
  *   node apps/playground/src/cli.ts drive [--state .participant]
  *                                                             make the pretend investor app send its requests to the workbench issuer
  *   node apps/playground/src/cli.ts keygen                    a signing key pair for your app (libsodium Base64, as the Registry takes it)
@@ -30,6 +36,9 @@ import { writeFileSync } from "node:fs";
 import type { JsonObject } from "@ondc-fd/fd-edge";
 import { startPlayground } from "./playground.ts";
 import { drive, startSampleParticipant } from "./participant.ts";
+import { Tester } from "./tester.ts";
+import { startTesterUi } from "./tester-ui.ts";
+import type { FlowConfig } from "./workbench/steps.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -46,6 +55,11 @@ const { values, positionals } = parseArgs({
     only: { type: "string" },
     report: { type: "string" },
     workbench: { type: "string" },
+    "ui-port": { type: "string" },
+    flow: { type: "string" },
+    role: { type: "string" },
+    run: { type: "string" },
+    manual: { type: "boolean", default: false },
   },
 });
 const command = positionals[0] ?? "start";
@@ -153,8 +167,23 @@ if (command === "start") {
       console.log(`  Declaration         ${JSON.stringify(c.declaration)}\n`);
     }
     console.log(`  All of it, as JSON: ${join(stateDir, "registration.json")}`);
-    console.log("  During an investor-app run, send the app's requests with: npm run participant:drive");
+    // FD's flows, from its build, as the website gets them.
+    const configService = (process.env["CONFIG_SERVICE"] ?? "http://localhost:5556").replace(/\/+$/, "");
+    const flowSource = `${configService}/ui/flow?domain=ONDC:FIS14:FD&version=0.1.4&usecase=FIXED%20DEPOSIT`;
+    let flows: FlowConfig[];
+    try {
+      const r = await fetch(flowSource);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      flows = ((await r.json()) as { data: { flows: FlowConfig[] } }).data.flows;
+    } catch (e) {
+      throw new Error(`cannot load FD's flows from the config service (${flowSource}): ${(e as Error).message}. Set CONFIG_SERVICE to its URL.`);
+    }
+    const tester = new Tester({ parts: np.parts(), routes: np.routes.routes, flows, workbenchIssuer: registration.workbenchIssuer });
+    const ui = await startTesterUi({ tester, registration, port: values["ui-port"] ? Number(values["ui-port"]) : 7445, flowSource });
+    console.log(`\n  Test participant page: ${ui.url}   (${flows.length} FD flows)`);
+    console.log("  Or from a terminal: npm run participant:run -- --flow fd_booking --role investor-app");
     const stop = async () => {
+      ui.server.close();
       await np.close();
       process.exit(0);
     };
@@ -171,6 +200,56 @@ if (command === "start") {
     for (const s of steps) console.log(`  ${s.ok ? "✔" : "✖"} ${s.name}${s.ok ? "" : `: ${s.detail}`}`);
     console.log(`${steps.filter((s) => s.ok).length}/${steps.length} requests answered as expected by ${String((r["issuer"] as JsonObject | undefined)?.["subscriberId"] ?? "the workbench issuer")}`);
     process.exit(steps.every((s) => s.ok) ? 0 : 1);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+} else if (command === "run" || command === "next") {
+  const base = `http://localhost:${values["ui-port"] ?? "7445"}`;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const r = await fetch(`${base}${path}`, { method, headers: { "content-type": "application/json" }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }).catch(() => {
+      throw new Error(`the test participant is not running at ${base}: start it with npm run participant`);
+    });
+    const j = (await r.json()) as JsonObject;
+    if (!r.ok) throw new Error(String(j["error"]));
+    return j;
+  };
+  type View = { id: string; state: string; next?: { key: string; yours: boolean; waitingFor?: string }; errors: string[]; steps: { actionId: string; status: string }[] };
+  try {
+    let view: View;
+    if (command === "next") {
+      if (!values.run) throw new Error("next needs --run <id>");
+      view = (await call("POST", `/api/runs/${values.run}/next`)) as unknown as View;
+    } else {
+      if (!values.flow || !values.role) throw new Error("run needs --flow <id> and --role investor-app|issuer");
+      const role = values.role === "issuer" ? "DEPOSIT_ISSUER" : values.role === "investor-app" ? "INVESTOR_APP" : undefined;
+      if (!role) throw new Error("--role is investor-app or issuer");
+      view = (await call("POST", "/api/runs", { flowId: values.flow, role, auto: !values.manual })) as unknown as View;
+      console.log(`Run ${view.id}: ${values.flow} as ${values.role}.`);
+      console.log(role === "INVESTOR_APP" ? "Start the same flow on the website first; this app then sends its requests." : "Now start the same flow on the website; this issuer answers the workbench's requests.");
+      if (values.manual) console.log(`Send each of your steps with: npm run participant:next -- --run ${view.id}`);
+    }
+    // Follow it, printing each step as it completes.
+    const shown = new Set<string>();
+    for (;;) {
+      for (const s of view.steps) if (s.status === "COMPLETE" && !shown.has(s.actionId)) {
+        shown.add(s.actionId);
+        console.log(`  ✔ ${s.actionId}`);
+      }
+      for (const e of view.errors) console.log(`  ✖ ${e}`);
+      if (view.state === "done") {
+        console.log("Flow complete.");
+        break;
+      }
+      if (values.manual || command === "next") {
+        if (view.next) console.log(`Next: ${view.next.key} (${view.next.yours ? (view.next.waitingFor ?? "your step") : "the workbench's step"})`);
+        break;
+      }
+      if (view.errors.length) process.exit(1);
+      await new Promise((r) => setTimeout(r, 500));
+      view = (await call("GET", `/api/runs/${view.id}`)) as unknown as View;
+    }
+    process.exit(0);
   } catch (e) {
     console.error((e as Error).message);
     process.exit(1);

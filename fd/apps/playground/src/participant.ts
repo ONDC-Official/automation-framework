@@ -81,7 +81,7 @@ export function registrationCards(np: Playground): RegistrationCard[] {
 }
 
 /** Starts the pretend participant next to a running workbench. */
-export async function startSampleParticipant(opts: { workbench: string; stateDir: string; port: number; host?: string; callbackDelayMs?: number; realisationDelayMs?: number; workbenchToken?: string }): Promise<{ np: Playground; registration: Registration }> {
+export async function startSampleParticipant(opts: { workbench: string; stateDir: string; port: number; host?: string; callbackDelayMs?: number; realisationDelayMs?: number; vkycWindowMs?: number; workbenchToken?: string }): Promise<{ np: Playground; registration: Registration }> {
   const workbench = opts.workbench.replace(/\/+$/, "");
   const info = await workbenchInfo(workbench);
   const wbIssuer = info.workbench.find((w) => w.role === "DEPOSIT_ISSUER");
@@ -92,6 +92,7 @@ export async function startSampleParticipant(opts: { workbench: string; stateDir
     ...(opts.host ? { host: opts.host } : {}),
     ...(opts.callbackDelayMs !== undefined ? { callbackDelayMs: opts.callbackDelayMs } : {}),
     ...(opts.realisationDelayMs !== undefined ? { realisationDelayMs: opts.realisationDelayMs } : {}),
+    ...(opts.vkycWindowMs !== undefined ? { vkycWindowMs: opts.vkycWindowMs } : {}),
     subscriberIds: SAMPLE_IDS,
     upstreamRegistry: `${workbench}/registry/v2.0/lookup`,
   });

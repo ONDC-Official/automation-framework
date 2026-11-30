@@ -1,0 +1,203 @@
+components:
+  schemas:
+    # ── The frame ─────────────────────────────────────────────────────────
+
+    FdEnvelope:
+      type: object
+      title: FD envelope
+      description: |
+        **Layer 2.** Carried in every FD request, response, callback and webhook body, beside
+        `context`, within the ONDC transport layer that carries identity and signature. Every
+        body has the top-level shape `{context, fdEnvelope, message}` (or `error` instead of
+        `message`).
+
+        The fields ONDC infrastructure needs to route a message belong to `context`:
+        `action`, `timestamp`, `transaction_id`, `message_id` and `ttl`, and the
+        `bap_id` / `bap_uri` and `bpp_id` / `bpp_uri` endpoints that identify the sender,
+        the recipient and the callback destination. They are not duplicated here under
+        camelCase aliases. Everything FD-specific stays here.
+
+        The envelope and the product contract **version separately**. The FD envelope —
+        mode, acting role, reply linkage and business correlation — changes
+        independently of the ONDC context's protocol `version`. The
+        deposit product schema changes whenever a regulator or a product manager does. Sharing
+        one version number between them would mean every rate-card field addition forced a
+        transport version bump on every implementer.
+      required:
+        - envelopeVersion
+        - payloadVersion
+        - mode
+        - originatorRole
+      properties:
+        envelopeVersion:
+          type: string
+          const: '1.0'
+          description: Version of this envelope. Independent of `payloadVersion`.
+        payloadVersion:
+          type: string
+          examples: ['1.0']
+          description: Version of the deposit product schema carried in `message`.
+        mode:
+          $ref: '#/components/schemas/TransactionMode'
+        originatorRole:
+          $ref: '#/components/schemas/ParticipantRole'
+        inReplyTo:
+          type: string
+          format: uuid
+          description: >-
+            On a paired asynchronous callback, the `context.message_id` of the request being
+            answered. Each distinct progress or final callback has its own `context.message_id`
+            and references the same request here. A retry preserves both identifiers. Absent
+            on unsolicited webhooks. This is the FD convention for explicit reply linkage;
+            it does not replace the ONDC signing scheme.
+          examples: [2f1d4a77-9ac0-4f52-b0c1-6f7b39a8f201]
+        correlation:
+          $ref: '#/components/schemas/Correlation'
+        extensions:
+          $ref: '#/components/schemas/Extensions'
+
+    Correlation:
+      type: object
+      title: Correlation block
+      description: >-
+        The identifier chain a deposit journey needs: the quote, the application, the deposit,
+        the servicing request and the grievance. Every identifier here is issued once and never
+        reused, and the chain is what makes a grievance raised three years later resolvable
+        against the exact journey that caused it.
+      properties:
+        applicationId:
+          type: string
+          description: >-
+            **Minted by N-01 at product selection**. Minting the identifier and creating the
+            object are separate events: the object is created at `application_create`.
+            Permanent — referenced by the deposit and by any grievance.
+        quoteId:
+          type: string
+          description: Issued by N-02 at quote issue. Lives until booking or expiry; recorded on the deposit.
+        depositId:
+          type: string
+          description: Issued by N-02 at booking. Permanent.
+        servicingRequestId:
+          type: string
+          description: Issued by the requester. Lives until resolution.
+        grievanceId:
+          type: string
+          description: Issued by the raiser. Lives until closure.
+        refundId:
+          type: string
+          description: >-
+            Issued by N-02 when a refund is raised. Lives until the refund is terminal, and is
+            carried so a refund is traceable through the chain like every other object.
+        eventId:
+          type: string
+          description: Issued by N-02 for each lifecycle event. Permanent.
+        applicationVersion:
+          type: integer
+          minimum: 1
+          description: |
+            The `Application.version` this message was decided against (on a request) or
+            reflects (on an issuer-emitted message).
+
+            **Mandatory** on every request whose operation declares
+            `x-fd-version-guard: application`, and on every issuer-emitted message that carries
+            an application — callbacks, webhooks and reads. An absent or different value on a
+            guarded request is rejected with `FD-PROTOCOL-0011 STALE_APPLICATION_STATE`.
+
+    FromInvestorApp:
+      type: object
+      title: Sent by the investor app
+      description: >-
+        A message whose action has no `on_` prefix, which the ONDC gateway always delivers to
+        the issuer's `bpp_uri`. Only the investor app sends one, so `fdEnvelope.originatorRole`
+        must be `INVESTOR_APP`. An issuer sending it would have it delivered back to itself.
+      required: [fdEnvelope]
+      properties:
+        fdEnvelope:
+          type: object
+          required: [originatorRole]
+          properties:
+            originatorRole: { const: INVESTOR_APP }
+
+    FromIssuer:
+      type: object
+      title: Sent by the issuer
+      description: >-
+        A message whose action starts `on_`, which the ONDC gateway always delivers to the
+        investor app's `bap_uri`. Only the issuer sends one, so `fdEnvelope.originatorRole`
+        must be `DEPOSIT_ISSUER`. An investor app sending it would have it delivered back to
+        itself.
+      required: [fdEnvelope]
+      properties:
+        fdEnvelope:
+          type: object
+          required: [originatorRole]
+          properties:
+            originatorRole: { const: DEPOSIT_ISSUER }
+
+    TransactionMode:
+      type: string
+      title: Transaction mode
+      description: |
+        **Declared per action, as a field — never left to convention.**
+
+        - `SYNC` — reads and pricing. The business result is in the `200` body, or a `NACK`.
+        - `ASYNC_ACK_CALLBACK` — every state change. `202` with an `ACK`, then the result on
+          the caller's `callback_url`; or `200` with a `NACK`, and no callback.
+        - `WEBHOOK` — an unsolicited push, not paired with any request. Each has one direction:
+          the `on_*` webhooks go issuer → investor app, and `sla_escalation` investor app → issuer.
+      enum: [SYNC, ASYNC_ACK_CALLBACK, WEBHOOK]
+
+    Ack:
+      type: object
+      title: Acknowledgement
+      description: |
+        The synchronous reply to an asynchronous action, to a callback and to a webhook, and a
+        `SYNC` action's reply when it rejects the request. **ONDC's acknowledgement shape**,
+        so an acknowledgement from the callee and one from the ONDC gateway read the same way:
+        the gateway acknowledges a broadcast itself, before any issuer is reached, and raises
+        its own rejections in this shape. From the callee, HTTP `202` when it accepts an
+        `ASYNC_ACK_CALLBACK` action and `200` otherwise.
+
+        Validation is decoupled from processing. An `ACK` says the context, signature and shape
+        are good and the message is accepted, nothing more. A `NACK` carries `error` and no
+        callback follows. From the callee, `error` is an FD `Error`: of class `PROTOCOL` or
+        `PARTICIPANT` on an asynchronous action, of whichever class rejected the request on a
+        `SYNC` one. From the gateway, it is a `GatewayError`.
+
+        `context` is the received context, echoed verbatim — on a `NACK` it may be the very
+        context being rejected, so it is not re-validated here. A `GET` read carries no body
+        and so no context; a `NACK` to one carries the context its response would. An acknowledgement carries **no
+        `fdEnvelope`**: the gateway cannot produce one, so no recipient may depend on it.
+      required: [context, message]
+      properties:
+        context:
+          type: object
+          description: The received `Context`, echoed verbatim.
+        message:
+          type: object
+          required: [ack]
+          properties:
+            ack:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ACK, NACK] }
+        error:
+          description: Present exactly when `message.ack.status` is `NACK`.
+          oneOf:
+            - $ref: '#/components/schemas/Error'
+            - $ref: '#/components/schemas/GatewayError'
+      if:
+        required: [message]
+        properties:
+          message:
+            required: [ack]
+            properties:
+              ack:
+                required: [status]
+                properties:
+                  status: { const: NACK }
+      then:
+        required: [error]
+      else:
+        not: { required: [error] }

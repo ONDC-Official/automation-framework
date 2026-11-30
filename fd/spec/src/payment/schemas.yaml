@@ -1,0 +1,153 @@
+components:
+  schemas:
+    # ── Account and payment ───────────────────────────────────────────────
+
+    AccountVerificationMethod:
+      type: string
+      enum: [PENNY_DROP, PENNY_LESS, ISSUER_INTERNAL, AA_MEDIATED]
+      x-fd-active-values: [PENNY_DROP, PENNY_LESS, ISSUER_INTERNAL]
+      x-fd-reserved-values: [AA_MEDIATED]
+
+    Account:
+      type: object
+      title: Account
+      description: >-
+        Account number plus IFSC, and VPA, as **typed alternatives in one object with an
+        explicit sufficiency rule** — not three independently conditional attributes that each
+        implementation validates differently.
+
+        **Sufficiency rule.** One of three forms must be complete: `accountNumber` + `ifsc`,
+        or `vpa`, or — in any response after booking — `maskedAccountNumber` alone. The masked
+        form is the only one a response may carry, because the full value is never re-exposed
+        once the deposit exists and full account numbers are never logged.
+      required: [accountDataType, accountHolderName]
+      properties:
+        accountDataType: { type: string, enum: [ACCOUNT, VPA] }
+        accountNumber: { type: string, description: 'Required when `accountDataType` is ACCOUNT.' }
+        ifsc: { type: string, pattern: '^[A-Z]{4}0[A-Z0-9]{6}$', description: 'Required when `accountDataType` is ACCOUNT.' }
+        vpa: { type: string, description: 'Required when `accountDataType` is VPA.' }
+        accountType: { type: string, enum: [SAVINGS, CURRENT, NRE, NRO] }
+        accountHolderName: { type: string }
+        bankName: { type: string }
+        maskedAccountNumber:
+          type: string
+          description: >-
+            **After booking, this is the only form returned.** The full value is never
+            re-exposed, and full account numbers are never logged.
+        verification:
+          type: object
+          properties:
+            method: { $ref: '#/components/schemas/AccountVerificationMethod' }
+            verified: { type: boolean }
+            verifiedAt: { $ref: '#/components/schemas/Timestamp' }
+            nameMatchScore: { type: number, minimum: 0, maximum: 1 }
+      anyOf:
+        - required: [accountNumber, ifsc]
+        - required: [vpa]
+        - required: [maskedAccountNumber]
+
+    PaymentMode:
+      type: string
+      description: '`UPI`, `IMPS`, `NET_BANKING` — the same three everywhere in this specification, with no variant list anywhere else.'
+      enum: [UPI, IMPS, NET_BANKING]
+
+    PaymentState:
+      type: string
+      description: >-
+        `PENDING` **has a maximum dwell time, an obliged party and a mandatory terminal
+        outcome.** It is not a resting place.
+      enum: [INITIATED, PENDING, REALISED, FAILED, REVERSED]
+
+    PaymentInstruction:
+      type: object
+      title: Payment instruction
+      required: [paymentInstructionId, applicationId, mode, amount, state]
+      properties:
+        paymentInstructionId: { type: string }
+        applicationId: { type: string }
+        mode: { $ref: '#/components/schemas/PaymentMode' }
+        amount:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: '**Must equal the quoted principal exactly.** A mismatch is a coded error, not a rounding conversation.'
+        sourceAccount: { $ref: '#/components/schemas/Account' }
+        beneficiaryAccount:
+          allOf: [ { $ref: '#/components/schemas/Account' } ]
+          description: The issuer's designated collection account. Funds move investor → issuer directly.
+        initiatedAt: { $ref: '#/components/schemas/Timestamp' }
+        providerReference: { type: string }
+        state: { $ref: '#/components/schemas/PaymentState' }
+        realisedAt: { $ref: '#/components/schemas/Timestamp' }
+        realisationCutOff:
+          type: string
+          description: >-
+            The issuer's declared cut-off for this mode, and the resulting value-date rule. It
+            determines the date interest starts accruing, which makes it a term of the contract
+            rather than an operational detail.
+        pendingUntil:
+          allOf: [ { $ref: '#/components/schemas/Timestamp' } ]
+          description: Maximum dwell time in `PENDING`. Past this, the reconciliation obligation is live.
+        failureCode: { type: string }
+
+    ReconciliationObligation:
+      type: object
+      title: Reconciliation obligation
+      description: |
+        For any instruction in `PENDING` or `REALISED` with no corresponding deposit after the
+        declared window, this obligation falls on the issuer with a **mandatory terminal
+        outcome of `BOOKED` or `REFUNDED`** and nothing else permitted.
+
+        No application may rest indefinitely in a state where the investor's money has left
+        their account and no deposit exists. This is the single most important operational
+        requirement in the protocol.
+      required: [obligedParty, raisedAt, terminalOutcomeDueBy]
+      properties:
+        obligedParty: { type: string, const: N-02 DEPOSIT_ISSUER }
+        raisedAt: { $ref: '#/components/schemas/Timestamp' }
+        terminalOutcomeDueBy:
+          allOf: [ { $ref: '#/components/schemas/Timestamp' } ]
+          description: 'T+2 business days.'
+        terminalOutcome: { type: string, enum: [BOOKED, REFUNDED] }
+        resolvedAt: { $ref: '#/components/schemas/Timestamp' }
+
+    RefundTrigger:
+      type: string
+      description: Every trigger is defined in Phase 0 and the issuer is the obliged party in every case.
+      enum:
+        - VKYC_WINDOW_LAPSED
+        - DEPOSIT_CREATION_FAILED
+        - KYC_REJECTED_AFTER_FUNDING
+        - AMOUNT_MISMATCH
+        - ELIGIBILITY_REJECTED_AFTER_FUNDING
+        - INVESTOR_CANCELLATION
+
+    RefundState:
+      type: string
+      enum: [PENDING, INITIATED, IN_PROGRESS, COMPLETED, FAILED]
+
+    Refund:
+      type: object
+      title: Refund
+      description: >-
+        A first-class object with its own state machine, SLA and reason code — not a note on a
+        failed application. A refund returns to the **source account**, and its state is visible
+        to the investor app throughout — by push on `on_refund_status`, and on demand through
+        `payment_read`, which returns every refund on the application. "Visible throughout" is a
+        commitment that holds even for an app that missed a delivery, which is why the pull path
+        exists alongside the push.
+      required: [refundId, applicationId, paymentInstructionId, trigger, amount, state, obligedParty, slaDeadline]
+      properties:
+        refundId: { type: string }
+        applicationId: { type: string }
+        paymentInstructionId: { type: string }
+        trigger: { $ref: '#/components/schemas/RefundTrigger' }
+        amount: { $ref: '#/components/schemas/Money' }
+        destinationAccount:
+          allOf: [ { $ref: '#/components/schemas/Account' } ]
+          description: Always the source account, masked.
+        state: { $ref: '#/components/schemas/RefundState' }
+        obligedParty: { type: string, const: N-02 DEPOSIT_ISSUER }
+        slaDeadline: { $ref: '#/components/schemas/Timestamp' }
+        initiatedAt: { $ref: '#/components/schemas/Timestamp' }
+        completedAt: { $ref: '#/components/schemas/Timestamp' }
+        providerReference: { type: string }
+        failureCode: { type: string }

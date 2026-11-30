@@ -1,0 +1,160 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # QUOTE — the binding offer
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /quotes:
+    post:
+      tags: [Quote]
+      operationId: requestQuote
+      summary: 'Request a binding quote'
+      description: |
+        Journey step 3. The transition from browsing to transacting.
+
+        The investor app sends the deposit the investor has configured — scheme, amount,
+        tenure, payout frequency — and the issuer returns a signed `Quote` with a mandatory
+        `validFrom` / `validTill` window, the absolute rate, the mandatory effective yield,
+        the projected maturity date and amount, the interest schedule projection, the tax
+        projection and the premature-withdrawal terms that will apply.
+
+        **The binding guarantee.** If the application reaches `BOOKED` while the quote is
+        within `validTill` and its stated `bindingConditions` hold, the issuer **must** book
+        at the quoted rate. Any deviation is a protocol violation, reportable and measurable,
+        and the network's success measure for it is zero.
+
+        `bindingConditions[]` is a **closed list, not an escape hatch**. Phase 0 permits
+        exactly three: funds realised within the validity window; investor eligibility for
+        the quoted customer category confirmed; entity class accepted. Nothing else may
+        unbind a quote.
+
+        `projectedMaturityAmount` is computed by the normative interest computation stated in
+        `Compounding`, with the stated rounding rule and day-count convention. Two conformant
+        implementations must agree to the paisa — an issuer whose arithmetic differs is
+        non-conformant, not merely different.
+
+        The quote also carries the **withdrawal terms the deposit will be sold on** —
+        `prematureWithdrawalTerms`, and `partialWithdrawalTerms` where the scheme allows it.
+        They travel to the deposit unchanged, and no withdrawal is ever priced on worse terms.
+
+        **Data minimisation.** This call carries the minimum needed to price: the deposit
+        terms, and a `customerCategory` claim only where the investor has asked for
+        category-specific pricing. It does not carry identity. Identity moves later, after
+        consent naming this issuer.
+
+        Re-quoting after expiry (UC-04) is this same call with `previousQuoteId` set; the
+        application retains its `applicationId`, parties, consents and KYC assertions, and
+        the investor never restarts.
+      x-fd-action: quote_request
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-03, UC-04]
+      x-fd-requirements: [FD-PRD-09, FD-PRD-10, FD-PRD-11, FD-PRD-12, FD-PRD-13, FD-PRD-14, DP-9]
+      x-fd-phase: P0
+      x-fd-sla: 'Response: 3 seconds. Minimum quote validity: 30 minutes (D-12).'
+      x-fd-obliged-party: N-02 DEPOSIT_ISSUER
+      parameters:
+        - $ref: '#/components/parameters/GatewayAuthorization'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [schemeId, depositTerms]
+                  properties:
+                    schemeId: { type: string }
+                    depositTerms: { $ref: '#/components/schemas/DepositTerms' }
+                    customerCategory:
+                      allOf: [ { $ref: '#/components/schemas/CustomerCategory' } ]
+                      description: >-
+                        The category the investor app is asking to be priced against. A claim to
+                        be tested, not an established fact — the issuer confirms it against a
+                        verified attribute and states the outcome in `bindingConditions`.
+                    previousQuoteId:
+                      type: string
+                      description: Set when re-quoting an expired quote (UC-04), so the issuer can link the two.
+                    applicationId:
+                      type: string
+                      description: >-
+                        Set when re-quoting within an existing application. Omitted on the first
+                        quote, which precedes the application.
+            examples:
+              oneYearCumulative:
+                $ref: '#/components/examples/QuoteRequest'
+      responses:
+        '200':
+          description: A binding quote. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [quote]
+                        properties:
+                          quote: { $ref: '#/components/schemas/Quote' }
+                  - $ref: '#/components/schemas/Ack'
+              examples:
+                seniorCitizenOneYear:
+                  $ref: '#/components/examples/QuoteResponse'
+        '4XX':
+          $ref: '#/components/responses/GatewayNack'
+        '5XX':
+          $ref: '#/components/responses/GatewayNack'
+
+  /quotes/{quoteId}:
+    parameters:
+      - name: quoteId
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Quote]
+      operationId: readQuote
+      summary: 'Re-fetch a created quote'
+      description: |
+        Returns the quote as issued, including expired ones. An expired quote is not deleted:
+        it is the evidence in any later dispute about what was offered and until when.
+      x-fd-action: quote_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-03, UC-35]
+      x-fd-requirements: [FD-PRD-12]
+      x-fd-phase: P0
+      responses:
+        '200':
+          description: The quote. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [quote]
+                        properties:
+                          quote: { $ref: '#/components/schemas/Quote' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

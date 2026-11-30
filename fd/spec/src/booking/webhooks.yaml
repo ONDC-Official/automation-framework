@@ -1,0 +1,224 @@
+webhooks:
+  on_kyc_status:
+    post:
+      tags: [Booking]
+      summary: 'KYC outcome'
+      description: |
+        **Unsolicited, issuer → investor app.** Sent when the investor completes, fails or
+        abandons an issuer-hosted KYC or VKYC flow.
+
+        This is the **(b) leg of the dual-callback contract**, and it is mandatory. The
+        issuer's hosted flow must both redirect the investor's browser back to the investor
+        app's `redirectUrl` with the outcome **and** send this webhook carrying the same
+        outcome. Never one alone.
+
+        The reason is empirical rather than theoretical: the redirect leg fails constantly in
+        the field — the investor closes the tab, the network drops mid-return, an in-app
+        browser eats the deep link — and an application whose only notification channel was
+        that redirect is then stuck with no party aware of it, which is why both legs
+        are mandatory.
+
+        An investor app must treat whichever leg arrives first as authoritative and the second
+        as an idempotent duplicate, keyed on `context.message_id`.
+      operationId: onKycStatus
+      x-fd-action: on_kyc_status
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-09, UC-10, UC-11, UC-12]
+      x-fd-requirements: [FD-KYC-06, FD-KYC-07, FD-KYC-08]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [application, kycAssertion]
+                  properties:
+                    application: { $ref: '#/components/schemas/Application' }
+                    kycAssertion: { $ref: '#/components/schemas/KycAssertion' }
+                    actionRequired:
+                      type: array
+                      items: { $ref: '#/components/schemas/ActionRequired' }
+                    error: { $ref: '#/components/schemas/Error' }
+            examples:
+              vkycCompleted:
+                $ref: '#/components/examples/OnKycStatusCompleted'
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  on_action_required:
+    post:
+      tags: [Booking]
+      summary: 'Action required'
+      description: |
+        **Unsolicited, issuer → investor app.**
+
+        `ACTION_REQUIRED` is a **first-class state, not a failure**. Most real journeys stall
+        rather than fail, and a protocol with nowhere to put "the issuer needs one more
+        document" forces implementations to express it as a rejection, which is both wrong and
+        destructive — it throws away an application the investor could have completed in
+        thirty seconds.
+
+        Every entry names an `actionType`, the obliged party and a deadline. Active types:
+        `ADD_DOCUMENT`, `RESUBMIT_DOCUMENT`, `ADDITIONAL_DATA`, `COMPLETE_VKYC`,
+        `VERIFY_ACCOUNT`, `RE_QUOTE`. Reserved: `PARTY_ACTION_PENDING`, which Phase 1 uses when
+        an application is waiting on a second holder.
+      operationId: onActionRequired
+      x-fd-action: on_action_required
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-09, UC-32, UC-38]
+      x-fd-requirements: [FD-STA-01, FD-ERR-05, DP-7]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [application, actionRequired]
+                  properties:
+                    application: { $ref: '#/components/schemas/Application' }
+                    actionRequired:
+                      type: array
+                      minItems: 1
+                      items: { $ref: '#/components/schemas/ActionRequired' }
+            examples:
+              resubmitAddressProof:
+                $ref: '#/components/examples/OnActionRequired'
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  on_application_state_change:
+    post:
+      tags: [Booking]
+      summary: 'Application state changed'
+      description: |
+        **Unsolicited, issuer → investor app.** The general-purpose state push, for transitions
+        not covered by a more specific webhook — most importantly `REJECTED`, `QUOTE_EXPIRED`,
+        `REFUND_PENDING` and `ABANDONED`.
+
+        A `REJECTED` state **must** carry a coded reason from the governed rejection enum.
+        There is no single `FAILED` in this protocol and no free-text explanation of why an
+        investor was turned away.
+      operationId: onApplicationStateChange
+      x-fd-action: on_application_state_change
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-38, UC-39, UC-40]
+      x-fd-requirements: [FD-ERR-01, FD-ERR-04, FD-STA-01, FD-STA-02]
+      x-fd-phase: P0
+      requestBody: { $ref: '#/components/requestBodies/ApplicationCallback' }
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  on_sla_escalation:
+    post:
+      tags: [Booking]
+      summary: 'SLA breached'
+      description: |
+        **Issuer → investor app, and to network observability.** The investor app sends the
+        same event the other way as `sla_escalation`: every action has one direction, because
+        the ONDC gateway routes an `on_*` action to the investor app and any other action to
+        the issuer.
+
+        No application, servicing request or grievance may occupy a non-terminal state beyond
+        its SLA without an escalation event being emitted. This webhook is that event.
+
+        Every SLA in this protocol is **published, machine-readable and measured at network
+        level**. None may be issuer-private: an undisclosed window is unenforceable, and
+        invisible to the investor it constrains.
+      operationId: onSlaEscalation
+      x-fd-action: on_sla_escalation
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: GRIEVANCE
+      x-fd-use-cases: [UC-71, UC-76]
+      x-fd-requirements: [FD-STA-02, FD-SLA-01, FD-OBS-01, DP-7, DP-14]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message: { $ref: '#/components/schemas/SlaEscalation' }
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  sla_escalation:
+    post:
+      tags: [Booking]
+      summary: 'SLA breached — escalated by the investor app'
+      description: |
+        **Investor app → issuer, and to network observability.** The investor app's
+        escalation when the issuer is the obliged party and its SLA has passed. The issuer
+        hosts it and replies with an `Ack` only. The issuer sends the same event the other way
+        as `on_sla_escalation`.
+
+        No application, servicing request or grievance may occupy a non-terminal state beyond
+        its SLA without an escalation event being emitted. This webhook is that event.
+
+        Every SLA in this protocol is **published, machine-readable and measured at network
+        level**. None may be issuer-private: an undisclosed window is unenforceable, and
+        invisible to the investor it constrains.
+      operationId: slaEscalation
+      x-fd-action: sla_escalation
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: GRIEVANCE
+      x-fd-use-cases: [UC-71, UC-76]
+      x-fd-requirements: [FD-STA-02, FD-SLA-01, FD-OBS-01, DP-7, DP-14]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message: { $ref: '#/components/schemas/SlaEscalation' }
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

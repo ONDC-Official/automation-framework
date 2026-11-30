@@ -1,7 +1,7 @@
 /**
- * The FD workbench's answers to the website's backend, in place of a Beckn domain's services:
+ * The FD workbench's answers to the website's backend, in place of a Beckn domain's mock service
+ * (FD's flows come from its build, served by the config service like any domain's):
  *
- *   GET  /control/workbench/ui/flow                     the config service's /ui/flow: {data: {flows}}
  *   POST /control/workbench/mock/flows/new              the mock service's flows/new
  *   POST /control/workbench/mock/flows/proceed          the mock service's flows/proceed
  *   GET  /control/workbench/mock/flows/current-status   the mock service's flows/current-status
@@ -11,9 +11,11 @@
  */
 import type { JsonObject } from "@ondc-fd/fd-edge";
 import type { Role } from "@ondc-fd/fd-routes";
-import { FD_DOMAIN, FD_VERSION } from "./flows.ts";
 import type { WorkbenchEngine } from "./engine.ts";
 import { HttpError, NackError } from "./engine.ts";
+
+export const FD_DOMAIN = "ONDC:FIS14:FD";
+export const FD_VERSION = "0.1.4";
 
 /** The api-service paths the website shows ("Send your calls to …"). */
 export const API_BASE = `/api-service/${FD_DOMAIN}/${FD_VERSION}`;
@@ -23,7 +25,6 @@ type Reply = (status: number, body: unknown) => void;
 
 export async function workbenchRoute(engine: WorkbenchEngine, method: string, sub: string, url: URL, body: () => Promise<JsonObject>, reply: Reply): Promise<void> {
   try {
-    if (method === "GET" && sub === "/ui/flow") return reply(200, { data: { flows: engine.flows } });
     if (method === "POST" && sub === "/mock/flows/new") return reply(200, await engine.newFlow(await body()));
     if (method === "POST" && sub === "/mock/flows/proceed") return reply(200, await engine.proceed(await body()));
     if (method === "GET" && sub === "/mock/flows/current-status") {

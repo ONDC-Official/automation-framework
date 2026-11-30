@@ -1,0 +1,127 @@
+components:
+  examples:
+    RaiseGrievanceRequest:
+      summary: Money debited, no deposit — critical by definition
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: grievance_raise
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: ddee1122-3344-4556-8778-99aabbccddf0
+          timestamp: '2026-09-20T09:15:00.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            grievanceId: GRV-EXAPP-000771
+        message:
+          grievance:
+            grievanceId: GRV-EXAPP-000771
+            subjectType: APPLICATION
+            subjectRef: APP-EXAPP-2026-0917-004412
+            journeyStage: FUNDING
+            category: PAYMENT_OR_REFUND
+            severity: CRITICAL
+            raisedBy: fd.exampledistributor.in
+            raisedByParty: PTY-1
+            raisedAgainst: fd.examplebank.in
+            state: RAISED
+            raisedAt: '2026-09-20T09:15:00.000+05:30'
+            description: >-
+              ₹5,00,000 was debited on 17 September and the UPI reference is confirmed, but no
+              deposit has been created and no refund has been received.
+            subjectStateHistory:
+              - { state: QUOTED, at: '2026-09-17T10:19:11.640+05:30', actor: fd.examplebank.in, action: on_application_create }
+              - { state: FUNDING_PENDING, at: '2026-09-17T10:26:02.000+05:30', actor: fd.examplebank.in, action: on_application_confirm }
+              - { state: FUNDED, at: '2026-09-17T10:31:44.000+05:30', actor: fd.examplebank.in, action: on_payment_status }
+
+    OnGrievanceStatusResolved:
+      summary: Resolved in the investor's favour, with the remedy applied
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_grievance_status
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 1f2e3d4c-5b6a-4798-8a7b-6c5d4e3f2a10
+          timestamp: '2026-09-21T11:40:05.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: WEBHOOK
+          originatorRole: DEPOSIT_ISSUER
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            grievanceId: GRV-EXAPP-000771
+        message:
+          grievance:
+            grievanceId: GRV-EXAPP-000771
+            subjectType: APPLICATION
+            subjectRef: APP-EXAPP-2026-0917-004412
+            journeyStage: FUNDING
+            category: PAYMENT_OR_REFUND
+            severity: CRITICAL
+            raisedBy: fd.exampledistributor.in
+            raisedByParty: PTY-1
+            raisedAgainst: fd.examplebank.in
+            state: RESOLVED
+            raisedAt: '2026-09-20T09:15:00.000+05:30'
+            description: >-
+              ₹5,00,000 was debited on 17 September and the UPI reference is confirmed, but no
+              deposit has been created and no refund has been received.
+            obligedParty: N-01 INVESTOR_APP
+            resolution:
+              outcome: RESOLVED_IN_FAVOUR
+              resolvedAt: '2026-09-21T11:40:00.000+05:30'
+              description: >-
+                The bank's reconciliation found the credit unmatched to the application. The
+                funds were refunded to the source account on 21 September.
+              remedyApplied: Full refund to the source account; application moved to REFUNDED.
+            subjectStateHistory:
+              - { state: QUOTED, at: '2026-09-17T10:19:11.640+05:30', actor: fd.examplebank.in, action: on_application_create }
+              - { state: FUNDING_PENDING, at: '2026-09-17T10:26:02.000+05:30', actor: fd.examplebank.in, action: on_application_confirm }
+              - { state: FUNDED, at: '2026-09-17T10:31:44.000+05:30', actor: fd.examplebank.in, action: on_payment_status }
+
+    GrievanceUpdateAcceptResolution:
+      summary: The investor accepts the issuer's resolution, closing the grievance
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: grievance_update
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 8e7d6c5b-4a39-4281-9f0e-1d2c3b4a5f60
+          timestamp: '2026-09-21T14:05:00.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            grievanceId: GRV-EXAPP-000771
+        message:
+          state: CLOSED
+          note: The investor confirms the refund reached the source account and accepts the resolution.

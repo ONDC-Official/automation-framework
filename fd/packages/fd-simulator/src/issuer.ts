@@ -66,6 +66,21 @@ import { personalize } from "./personalize.ts";
  *       indexAsOf is the time of the query, the index being live.
  *   P-12 A servicing request is acknowledged and held; executing it is not implemented yet. A
  *       second withdrawal on a deposit while one is in flight is refused (FD-SERVICING-0004).
+ *   P-13 A quote_request whose previousQuoteId is an application's current quote re-binds that
+ *       application to the new quote (quoteId, quoteDigest, depositTerms), as the spec's UC-04
+ *       says: the application keeps its id, parties, consents and KYC; a QUOTE_EXPIRED
+ *       application returns to the state it had before the quote expired. The version does not
+ *       move: the quote_request answer carries only the quote, so the investor app could not
+ *       learn a new version, and the spec has it continue without a re-read (to raise with the
+ *       working group).
+ *   P-14 Scripted transactions (FD on the Beckn workbench, `script()`): the issuer-initiated
+ *       steps a flow names are sent when the flow reaches them (`push()`), not on their own.
+ *       kyc_initiate then leaves the application KYC_PENDING until on_kyc_status; a payment is
+ *       realised by on_payment_status and booked by on_deposit_booked; after funding, the VKYC
+ *       stage is VERIFICATION_PENDING with a COMPLETE_VKYC action whose window is 30 seconds;
+ *       a lapse or a cancellation after funding is REFUND_PENDING with a refund to the source
+ *       account (INITIATED, then COMPLETED and the application REFUNDED). Unscripted
+ *       transactions behave as before (P-4).
  */
 
 const isObj = (v: unknown): v is JsonObject => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -77,6 +92,21 @@ const rateOf = (r: unknown): Ratio => Ratio.percent(String((r as JsonObject)["va
 const rateJson = (fraction: Ratio): JsonObject => ({ value: fraction.mul(Ratio.of(100)).round("HALF_UP_TO_PAISA").toFixed(2), basis: "PER_ANNUM" });
 const tenureOf = (t: unknown) => ({ duration: Number((t as JsonObject)["duration"]), unit: String((t as JsonObject)["unit"]) as TenureUnit });
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const stagesOtherThan = (a: JsonObject, stage: string): JsonObject[] => (Array.isArray(a["stageStatus"]) ? (a["stageStatus"] as JsonObject[]).filter((x) => x["stage"] !== stage) : []);
+const firstParty = (a: JsonObject): string => String((Array.isArray(a["parties"]) ? (a["parties"] as JsonObject[])[0]?.["partyId"] : undefined) ?? "PTY-1");
+/** The VKYC window after funding, for scripted transactions (P-14). */
+const VKYC_WINDOW_MS = 30_000;
+/** `n` business days (Monday to Friday) after `from`, at the same time of day. */
+function addBusinessDays(from: Date, n: number): Date {
+  const d = new Date(from.getTime());
+  let left = n;
+  while (left > 0) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const day = d.getUTCDay();
+    if (day !== 0 && day !== 6) left--;
+  }
+  return d;
+}
 
 export const RATE_CARD_PATH = new URL("../fixtures/rate-card.source.json", import.meta.url);
 
@@ -113,6 +143,16 @@ interface AppRecord {
   nomination?: JsonObject;
   noNomineeDeclaration?: JsonObject;
   paymentInstruction?: JsonObject;
+  /** Refunds raised against the application (payment_read returns them all). */
+  refunds: JsonObject[];
+  /** The state the application had when its quote expired (P-13). */
+  stateBeforeExpiry?: string;
+}
+
+/** How a scripted transaction's issuer-initiated steps are sent (P-14). */
+export interface Script {
+  /** Hold kyc_initiate's callback this long, so on_kyc_status can overtake it (scenario 38). */
+  holdKycCallbackMs?: number;
 }
 
 interface DepositRecord {
@@ -137,6 +177,8 @@ export interface IssuerOptions {
   /** Delay before payment realisation and booking (P-4). */
   realisationDelayMs?: number;
   callbackDelayMs?: number;
+  /** The VKYC window after funding for scripted transactions (P-14); default 30 seconds. */
+  vkycWindowMs?: number;
 }
 
 type Err = { code: string; message: string; fieldPath?: string; reference?: string };
@@ -156,6 +198,8 @@ export class IssuerModel {
   private readonly apps = new Map<string, AppRecord>();
   private readonly deposits = new Map<string, DepositRecord>();
   private readonly previews = new Map<string, JsonObject>();
+  /** transaction_id → its script (P-14). */
+  private readonly scripts = new Map<string, Script>();
 
   constructor(opts: IssuerOptions) {
     this.opts = opts;
@@ -298,6 +342,7 @@ export class IssuerModel {
     quote["signature"] = signBytes(Buffer.from(digest.value, "base64"), this.opts.identity.privateKey); // P-5
     quote["signatureKeyId"] = `${this.opts.identity.subscriberId}|${this.opts.identity.uniqueKeyId}|ed25519`;
     this.quotes.set(String(quote["quoteId"]), { quote, valueDate, holder: msg.signer.subscriberId });
+    if (typeof m["previousQuoteId"] === "string") this.rebind(msg, String(m["previousQuoteId"]), quote);
 
     const body = personalize(this.opts.templates.templates["quote_request"]!.response!.body, { ids: {}, advanceVersion: false });
     (body["message"] as JsonObject)["quote"] = quote;
@@ -369,7 +414,7 @@ export class IssuerModel {
     };
     delete application["nomination"];
     delete application["noNomineeDeclaration"];
-    const rec: AppRecord = { application, holder: msg.signer.subscriberId, quote: q.quote, investor: { subscriberId: String(ctx["bap_id"]), uri: String(ctx["bap_uri"]) }, transactionId: String(ctx["transaction_id"]), parties: new Map() };
+    const rec: AppRecord = { application, holder: msg.signer.subscriberId, quote: q.quote, investor: { subscriberId: String(ctx["bap_id"]), uri: String(ctx["bap_uri"]) }, transactionId: String(ctx["transaction_id"]), parties: new Map(), refunds: [] };
     for (const p of (submitted["parties"] as JsonObject[]) ?? []) rec.parties.set(String(p["partyId"]), clone(p));
     this.apps.set(id, rec);
     return { kind: "async", followUps: [this.callback(msg, "on_application_create", application)] };
@@ -418,6 +463,7 @@ export class IssuerModel {
     const quoteBound = action === "application_confirm" || action === "payment_instruct";
     if (quoteBound && this.now().getTime() > Date.parse(String(rec.quote["validTill"]))) {
       this.advance(rec, (a) => {
+        rec.stateBeforeExpiry = String(a["state"]);
         a["state"] = "QUOTE_EXPIRED";
         a["obligedParty"] = "N-01 INVESTOR_APP";
       });
@@ -451,11 +497,14 @@ export class IssuerModel {
         this.advance(rec, (a) => {
           a["paymentInstructionId"] = pi["paymentInstructionId"] as string;
         });
+        // P-14: a scripted transaction's realisation and booking are the flow's own steps.
+        if (this.scripts.has(rec.transactionId)) return { kind: "async", followUps: [this.callback(msg, cb, app, undefined, { paymentInstruction: clone(pi) })] };
         const plans = [this.callback(msg, cb, app, undefined, { paymentInstruction: clone(pi) }), ...this.realiseAndBook(rec)];
         return { kind: "async", followUps: plans };
       }
       case "party_submit": {
         const parties = (m["parties"] as JsonObject[]) ?? [];
+        const correcting = m["isCorrection"] === true && app["state"] === "ACTION_REQUIRED";
         for (let i = 0; i < parties.length; i++) {
           const p = parties[i]!;
           const known = rec.parties.get(String(p["partyId"]));
@@ -479,6 +528,12 @@ export class IssuerModel {
             return shown;
           });
           if (isObj(m["fatcaCrsDeclaration"])) a["fatcaCrsDeclaration"] = clone(m["fatcaCrsDeclaration"]);
+          if (correcting) {
+            // The correction the action asked for: KYC resumes on the same application.
+            a["state"] = "KYC_PENDING";
+            a["obligedParty"] = "A-01 investor";
+            delete a["actionRequired"];
+          }
         });
         return { kind: "async", followUps: [this.callback(msg, cb, app)] };
       }
@@ -503,6 +558,7 @@ export class IssuerModel {
           a["state"] = rec.paymentInstruction ? "REFUND_PENDING" : "CANCELLED";
           a["obligedParty"] = "N-02 DEPOSIT_ISSUER";
         });
+        if (rec.paymentInstruction?.["state"] === "REALISED") this.raiseRefund(rec, "INVESTOR_CANCELLATION", 2);
         return { kind: "async", followUps: [this.callback(msg, cb, app)] };
       }
       case "eligibility_check": {
@@ -520,41 +576,50 @@ export class IssuerModel {
       default: {
         // kyc_initiate, kyc_assertion_submit, account_link, payment_report:
         // accepted, and the version moves on — an accepted submission is a change.
+        const script = this.scripts.get(rec.transactionId);
         this.advance(rec, (a) => {
           if (action === "account_link" && isObj(m["account"])) a["fundingAccount"] = maskAccount(m["account"] as JsonObject);
+          if (action === "kyc_initiate" && script) {
+            // P-14: the issuer-hosted KYC is pending until on_kyc_status.
+            a["state"] = "KYC_PENDING";
+            a["obligedParty"] = "A-01 investor";
+          }
         });
-        return { kind: "async", followUps: [this.callback(msg, cb, app)] };
+        const plan = this.callback(msg, cb, app);
+        if (action === "kyc_initiate" && script?.holdKycCallbackMs !== undefined) plan.delayMs = script.holdKycCallbackMs;
+        return { kind: "async", followUps: [plan] };
       }
     }
   }
 
   /** P-4: realise the payment, then book the deposit, as webhooks to the investor app. */
   private realiseAndBook(rec: AppRecord): OutboundPlan[] {
-    const app = rec.application;
-    const t = this.opts.templates.templates;
     const delay = this.opts.realisationDelayMs ?? 1000;
-    const webhook = (action: string, body: JsonObject, delayMs: number): OutboundPlan => {
-      (body["context"] as JsonObject)["transaction_id"] = rec.transactionId;
-      return { action, toUri: rec.investor.uri, toSubscriberId: rec.investor.subscriberId, body, delayMs };
-    };
+    const status = this.realise(rec, delay);
+    const booked = this.bookedWebhook(rec);
+    status.delayMs = delay;
+    booked.delayMs = delay + 300;
+    return [status, booked];
+  }
 
-    // Realisation.
-    const pi = clone<JsonObject>(rec.paymentInstruction!);
+  /** The payment realised: the application FUNDED, and its on_payment_status. */
+  private realise(rec: AppRecord, inMs = 0): OutboundPlan {
+    const pi = rec.paymentInstruction!;
     pi["state"] = "REALISED";
-    pi["realisedAt"] = istTimestamp(new Date(this.now().getTime() + delay));
+    pi["realisedAt"] = istTimestamp(new Date(this.now().getTime() + inMs));
     this.advance(rec, (a) => {
       a["state"] = "FUNDED";
       a["obligedParty"] = "N-02 DEPOSIT_ISSUER";
     });
-    const status = personalize(t["on_payment_status"]!.request!.body, { ids: {}, advanceVersion: false });
-    const sm = status["message"] as JsonObject;
-    sm["application"] = clone(app);
-    sm["paymentInstruction"] = pi;
-    delete sm["error"];
-    delete sm["reconciliation"];
-    (status["fdEnvelope"] as JsonObject)["correlation"] = { applicationId: app["applicationId"] as string, quoteId: app["quoteId"] as string, applicationVersion: app["version"] as number };
+    return this.webhook(rec, "on_payment_status", (m) => {
+      m["paymentInstruction"] = clone(pi);
+      delete m["error"];
+      delete m["reconciliation"];
+    });
+  }
 
-    // Booking.
+  /** The deposit booked: the application BOOKED, and its on_deposit_booked. */
+  private bookedWebhook(rec: AppRecord): OutboundPlan {
     const deposit = this.book(rec);
     this.advance(rec, (a) => {
       a["state"] = "BOOKED";
@@ -562,19 +627,216 @@ export class IssuerModel {
       delete a["obligedParty"];
       delete a["slaDeadline"];
     });
-    const booked = personalize(t["on_deposit_booked"]!.request!.body, { ids: {}, advanceVersion: false });
-    const bm = booked["message"] as JsonObject;
-    bm["application"] = clone(app);
-    bm["deposit"] = deposit;
-    bm["nomineeAcknowledgement"] = this.acknowledgement(rec);
-    delete bm["receipt"];
-    (booked["fdEnvelope"] as JsonObject)["correlation"] = {
+    return this.webhook(rec, "on_deposit_booked", (m) => {
+      m["deposit"] = deposit;
+      m["nomineeAcknowledgement"] = this.acknowledgement(rec);
+      delete m["receipt"];
+    });
+  }
+
+  /** An issuer-initiated webhook on `rec` to its investor app, in the flow's transaction. */
+  private webhook(rec: AppRecord, action: string, fill: (m: JsonObject) => void): OutboundPlan {
+    const app = rec.application;
+    const body = personalize(this.opts.templates.templates[action]!.request!.body, { ids: { applicationId: String(app["applicationId"]) }, advanceVersion: false });
+    const m = body["message"] as JsonObject;
+    m["application"] = clone(app);
+    fill(m);
+    (body["fdEnvelope"] as JsonObject)["correlation"] = {
       applicationId: app["applicationId"] as string,
       quoteId: app["quoteId"] as string,
-      depositId: deposit["depositId"] as string,
+      ...(typeof app["depositId"] === "string" ? { depositId: app["depositId"] } : {}),
       applicationVersion: app["version"] as number,
     };
-    return [webhook("on_payment_status", status, delay), webhook("on_deposit_booked", booked, delay + 300)];
+    (body["context"] as JsonObject)["transaction_id"] = rec.transactionId;
+    return { action, toUri: rec.investor.uri, toSubscriberId: rec.investor.subscriberId, body, delayMs: 0 };
+  }
+
+  // ── scripted transactions (P-14) and re-quotes (P-13) ─────────────────────────────────
+
+  /** Marks a transaction as scripted: its issuer-initiated steps are sent by `push()`. */
+  script(transactionId: string, script: Script = {}): void {
+    this.scripts.set(transactionId, script);
+  }
+
+  /** The application a scripted transaction is about (the latest one created in it). */
+  applicationIn(transactionId: string): string | undefined {
+    let found: string | undefined;
+    for (const [id, rec] of this.apps) if (rec.transactionId === transactionId) found = id;
+    return found;
+  }
+
+  /** P-13: a re-quote of an application's current quote re-binds the application to it. */
+  private rebind(msg: InboundMessage, previousQuoteId: string, quote: JsonObject): void {
+    const m = msg.body!["message"] as JsonObject;
+    for (const [id, rec] of this.apps) {
+      if (rec.application["quoteId"] !== previousQuoteId || rec.holder !== msg.signer.subscriberId) continue;
+      if (typeof m["applicationId"] === "string" && m["applicationId"] !== id) continue;
+      if (["REJECTED", "CANCELLED", "BOOKED", "REFUNDED", "ABANDONED"].includes(String(rec.application["state"]))) continue;
+      ((a: JsonObject) => {
+        a["quoteId"] = quote["quoteId"] as string;
+        a["quoteDigest"] = clone(quote["termsDigest"]);
+        a["depositTerms"] = { ...clone<JsonObject>(a["depositTerms"]), principal: clone(quote["requestedAmount"]), tenure: clone(quote["tenure"]), payoutFrequency: quote["payoutFrequency"]! };
+        a["expiresAt"] = String(quote["validTill"]);
+        if (a["state"] === "QUOTE_EXPIRED") {
+          a["state"] = rec.stateBeforeExpiry ?? "QUOTED";
+          a["obligedParty"] = "A-01 investor";
+          a["slaDeadline"] = String(quote["validTill"]);
+          delete rec.stateBeforeExpiry;
+        }
+      })(rec.application);
+      rec.quote = quote;
+    }
+  }
+
+  /** A scenario's quote expiry (scenario 6): the application's quote is past validTill from now on. */
+  expireQuote(applicationId: string): void {
+    const rec = this.apps.get(applicationId);
+    if (!rec) throw new Error(`no application ${applicationId}`);
+    const past = istTimestamp(new Date(this.now().getTime() - 1000));
+    rec.quote = { ...rec.quote, validTill: past };
+    const held = this.quotes.get(String(rec.quote["quoteId"]));
+    if (held) held.quote = rec.quote;
+  }
+
+  /**
+   * The issuer-initiated step `action` on a scripted application, as its state calls for it.
+   * Returns the webhook(s) to send, or how long to wait first (a window that has not lapsed).
+   */
+  push(applicationId: string, action: string): { plans: OutboundPlan[] } | { waitMs: number } {
+    const rec = this.apps.get(applicationId);
+    if (!rec) throw new Error(`no application ${applicationId}`);
+    const app = rec.application;
+    const state = String(app["state"]);
+    const now = this.now();
+    const refuse = (): never => {
+      throw new Error(`${action} does not follow from application ${applicationId} in ${state}`);
+    };
+    switch (action) {
+      case "on_kyc_status": {
+        if (state !== "KYC_PENDING") refuse();
+        const assertion: JsonObject = {
+          assertionId: `KYC-WB-${randomUUID().slice(0, 8).toUpperCase()}`,
+          partyId: firstParty(app),
+          method: "ISSUER_HOSTED",
+          performedBy: this.opts.identity.subscriberId,
+          performedAt: istTimestamp(now),
+          status: "COMPLETED",
+          validUntil: istTimestamp(new Date(now.getTime() + 10 * 365 * 86_400_000)),
+          acceptedByIssuer: true,
+          isVkyc: false,
+          evidenceRefs: [`KYC-SESSION-${randomUUID().slice(0, 8).toUpperCase()}`],
+        };
+        this.advance(rec, (a) => {
+          a["state"] = "KYC_COMPLETE";
+          a["obligedParty"] = "N-01 INVESTOR_APP";
+          delete a["slaDeadline"];
+          a["kycAssertions"] = [...(Array.isArray(a["kycAssertions"]) ? (a["kycAssertions"] as JsonObject[]) : []), assertion];
+        });
+        return {
+          plans: [
+            this.webhook(rec, "on_kyc_status", (m) => {
+              m["kycAssertion"] = clone(assertion);
+              delete m["actionRequired"];
+              delete m["error"];
+            }),
+          ],
+        };
+      }
+      case "on_action_required": {
+        let entry: JsonObject;
+        if (state === "KYC_PENDING") {
+          // KYC review: a document to resubmit (scenario 8).
+          const t = this.opts.templates.templates["on_action_required"]!.request!.body as JsonObject;
+          entry = { ...clone<JsonObject>(((t["message"] as JsonObject)["actionRequired"] as JsonObject[])[0]), deadline: istTimestamp(new Date(now.getTime() + 24 * 3_600_000)), obligedParty: "A-01 investor", reference: `DOC-WB-${randomUUID().slice(0, 8).toUpperCase()}` };
+          this.advance(rec, (a) => {
+            a["state"] = "ACTION_REQUIRED";
+            a["obligedParty"] = "A-01 investor";
+            a["slaDeadline"] = entry["deadline"] as string;
+            a["actionRequired"] = [clone(entry)];
+          });
+        } else if (state === "VERIFICATION_PENDING") {
+          // The VKYC stage after funding (scenarios 11 and 101).
+          entry = {
+            actionType: "COMPLETE_VKYC",
+            description: "Complete the video KYC on the issuer's hosted flow before the deadline; otherwise the funds are refunded to the source account.",
+            obligedParty: "A-01 investor",
+            deadline: String(app["slaDeadline"]),
+            reference: `VKYC-WB-${randomUUID().slice(0, 8).toUpperCase()}`,
+            actionUrl: `${this.opts.identity.uri.replace(/\/+$/, "")}/vkyc/${applicationId}`,
+          };
+          this.advance(rec, (a) => {
+            a["actionRequired"] = [clone(entry)];
+          });
+        } else return refuse();
+        return { plans: [this.webhook(rec, "on_action_required", (m) => (m["actionRequired"] = [clone(entry)]))] };
+      }
+      case "on_application_state_change": {
+        if (state === "FUNDED") {
+          this.advance(rec, (a) => {
+            a["state"] = "VERIFICATION_PENDING";
+            a["obligedParty"] = "A-01 investor";
+            a["slaDeadline"] = istTimestamp(new Date(now.getTime() + (this.opts.vkycWindowMs ?? VKYC_WINDOW_MS)));
+            // While VERIFICATION_PENDING the application carries its VKYC stage: the investor owes the next move.
+            a["stageStatus"] = [...stagesOtherThan(a, "VKYC"), { stage: "VKYC", partyId: firstParty(a), status: "PENDING", obligedParty: "A-01 investor", mode: "ISSUER_HOSTED", updatedAt: istTimestamp(now) }];
+          });
+        } else if (state === "VERIFICATION_PENDING") {
+          const wait = Date.parse(String(app["slaDeadline"])) - now.getTime();
+          if (wait > 0) return { waitMs: wait };
+          // The VKYC window lapsed: the funds go back (refund trigger VKYC_WINDOW_LAPSED).
+          this.advance(rec, (a) => {
+            a["state"] = "REFUND_PENDING";
+            a["obligedParty"] = "N-02 DEPOSIT_ISSUER";
+            delete a["actionRequired"];
+            a["stageStatus"] = [...stagesOtherThan(a, "VKYC"), { stage: "VKYC", partyId: firstParty(a), status: "EXPIRED", updatedAt: istTimestamp(now) }];
+          });
+          this.raiseRefund(rec, "VKYC_WINDOW_LAPSED", 1);
+        } else return refuse();
+        return { plans: [this.webhook(rec, "on_application_state_change", () => {})] };
+      }
+      case "on_refund_status": {
+        const refund = rec.refunds.at(-1);
+        if (!refund) return refuse();
+        if (refund["state"] === "PENDING") {
+          refund["state"] = "INITIATED";
+          refund["initiatedAt"] = istTimestamp(now);
+        } else if (refund["state"] === "INITIATED") {
+          refund["state"] = "COMPLETED";
+          refund["completedAt"] = istTimestamp(now);
+          refund["providerReference"] = `UTR-WB-${randomUUID().slice(0, 10).toUpperCase()}`;
+          this.advance(rec, (a) => {
+            a["state"] = "REFUNDED";
+            delete a["obligedParty"];
+            delete a["slaDeadline"];
+          });
+        } else return refuse();
+        return { plans: [this.webhook(rec, "on_refund_status", (m) => (m["refund"] = clone(refund)))] };
+      }
+      case "on_payment_status":
+        if (rec.paymentInstruction?.["state"] !== "PENDING") refuse();
+        return { plans: [this.realise(rec)] };
+      case "on_deposit_booked":
+        if (state !== "FUNDED") refuse();
+        return { plans: [this.bookedWebhook(rec)] };
+      default:
+        throw new Error(`the issuer does not initiate ${action}`);
+    }
+  }
+
+  /** A refund to the source account, owed by the issuer within `businessDays` (on_refund_status's triggers). */
+  private raiseRefund(rec: AppRecord, trigger: string, businessDays: number): void {
+    const pi = rec.paymentInstruction!;
+    const source = isObj(pi["sourceAccount"]) ? maskAccount(pi["sourceAccount"] as JsonObject) : isObj(rec.application["fundingAccount"]) ? clone<JsonObject>(rec.application["fundingAccount"]) : undefined;
+    rec.refunds.push({
+      refundId: `RFD-WB-${randomUUID().slice(0, 8).toUpperCase()}`,
+      applicationId: rec.application["applicationId"] as string,
+      paymentInstructionId: pi["paymentInstructionId"] as string,
+      trigger,
+      amount: clone(pi["amount"]),
+      ...(source ? { destinationAccount: source } : {}),
+      state: "PENDING",
+      obligedParty: "N-02 DEPOSIT_ISSUER",
+      slaDeadline: istTimestamp(addBusinessDays(this.now(), businessDays)),
+    });
   }
 
   private acknowledgement(rec: AppRecord): JsonObject {
@@ -988,7 +1250,7 @@ export class IssuerModel {
     return this.answer("kyc_status_read", { kycStanding: standing }, {});
   }
 
-  /** payment_read (SYNC GET): the instruction as the issuer holds it, and every refund (none yet). */
+  /** payment_read (SYNC GET): the instruction as the issuer holds it, and every refund raised against the application. */
   paymentRead(msg: InboundMessage): InboundOutcome {
     const id = msg.params["applicationId"] ?? "";
     const rec = this.apps.get(id);
@@ -998,7 +1260,7 @@ export class IssuerModel {
     if (!rec.paymentInstruction) return this.unknown("payment instruction on application", id);
     const pi = clone<JsonObject>(rec.paymentInstruction);
     if (["FUNDED", "BOOKED"].includes(String(rec.application["state"]))) pi["state"] = "REALISED";
-    return this.answer("payment_read", { paymentInstruction: pi, refunds: [] }, { applicationId: id, applicationVersion: rec.application["version"] as number });
+    return this.answer("payment_read", { paymentInstruction: pi, refunds: clone(rec.refunds) }, { applicationId: id, applicationVersion: rec.application["version"] as number });
   }
 
   /** portfolio_query (SYNC): the caller's deposits here, for the PANs named, under a SERVICING consent. */

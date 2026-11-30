@@ -1,0 +1,523 @@
+components:
+  examples:
+    OnDepositBooked:
+      summary: Booked, with the value date, the receipt and the nominee acknowledgement
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_deposit_booked
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: ee55ff66-0011-4223-8445-66778899aabb
+          timestamp: '2026-09-18T09:40:00.000+05:30'
+          ttl: PT60S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: WEBHOOK
+          originatorRole: DEPOSIT_ISSUER
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            depositId: FD-EXBANK-0000912233
+            applicationVersion: 10
+        message:
+          nomineeAcknowledgement:
+            acknowledged: true
+            acknowledgedAt: '2026-09-18T09:39:58.000+05:30'
+            nomineeRegistrationReference: NOM-EXBANK-338891
+            mode: SIMULTANEOUS
+            nominees:
+              - { partyId: PTY-2, name: Ravi Iyer, allocationPercent: 60, isMinor: false }
+              - { partyId: PTY-3, name: Meera Iyer, allocationPercent: 40, isMinor: false }
+          receipt:
+            documentId: DOC-EXBANK-FDR-912233
+            type: FD_RECEIPT
+            format: PDF
+            source: ISSUER
+            name: Fixed Deposit Receipt FD-EXBANK-0000912233
+            isDataInline: false
+            url: https://fd.examplebank.in/documents/DOC-EXBANK-FDR-912233
+            urlExpiresAt: '2026-09-25T09:39:58.000+05:30'
+            issuedAt: '2026-09-18T09:39:58.000+05:30'
+            protection:
+              protected: true
+              scheme: PDF_STANDARD_SECURITY
+              hint: >-
+                Your PAN in lower case, followed by your date of birth as DDMMYYYY.
+                For example: abcpe1234f01011970
+            hash: { algorithm: SHA-256, value: 9f2c41a7b0e8d3561c4a7f90b2d6e8143a5c7091fe2b4d68a0c3e5f7091b2d4c6 }
+          deposit:
+            depositId: FD-EXBANK-0000912233
+            issuerReferenceNumber: EXB/FD/2026/912233
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            rateCardId: RC-EXBANK-2026-W38
+            issuerSubscriberId: fd.examplebank.in
+            state: BOOKED
+            principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+            rate: { value: '8.00', basis: PER_ANNUM }
+            effectiveYield: { value: '8.24', basis: PER_ANNUM }
+            tenure: { duration: 1, unit: YEAR }
+            compounding: { frequency: QUARTERLY, dayCountConvention: ACT_365, roundingRule: HALF_UP_TO_PAISA }
+            payoutFrequency: CUMULATIVE
+            bookingDate: '2026-09-18'
+            valueDate: '2026-09-18'
+            maturityDate: '2027-09-18'
+            maturityAmount: { amount: '541216.04', currency: INR, minorUnits: 2 }
+            maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            prematureWithdrawalTerms:
+              allowed: true
+              noInterestBefore: { duration: 7, unit: DAY }
+              rateSlabBasis: ORIGINAL_PRINCIPAL
+              bands:
+                - label: 7 days to 180 days
+                  holdingFrom: { duration: 7, unit: DAY }
+                  holdingTo: { duration: 181, unit: DAY }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '0.50', basis: PER_ANNUM }
+                - label: 181 days to 1 year
+                  holdingFrom: { duration: 181, unit: DAY }
+                  holdingTo: { duration: 1, unit: YEAR }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '1.00', basis: PER_ANNUM }
+                - label: 1 year and above
+                  holdingFrom: { duration: 1, unit: YEAR }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '0.75', basis: PER_ANNUM }
+            partialWithdrawalTerms:
+              allowed: true
+              minimumWithdrawal: { amount: '10000.00', currency: INR, minorUnits: 2 }
+              maximumWithdrawal: { percentOfPrincipal: 50 }
+              multiples: { amount: '1000.00', currency: INR, minorUnits: 2 }
+              minimumRemainingBalance: { amount: '10000.00', currency: INR, minorUnits: 2 }
+              maxWithdrawals: { perDeposit: 2, perFinancialYear: 1 }
+              minimumHoldingPeriod: { duration: 7, unit: DAY }
+              remainderTreatment: CONTINUES_AT_CONTRACTED_RATE
+              payoutFrequenciesEligible: [MONTHLY, QUARTERLY, CUMULATIVE]
+              charges: { amount: '0.00', currency: INR, minorUnits: 2 }
+              cutOffTime: '15:00'
+            payoutSchedule: []
+            linkedAccount:
+              accountDataType: ACCOUNT
+              maskedAccountNumber: 'XXXXXXXX4417'
+              ifsc: EXMP0000123
+              accountHolderName: Kamala Iyer
+              accountType: SAVINGS
+              bankName: ExampleBank
+            taxProfile:
+              applicableTdsRate: { value: '10.00', basis: PER_ANNUM }
+              threshold: { amount: '100000.00', currency: INR, minorUnits: 2 }
+              financialYear: '2026-27'
+              fytdInterestCredited: { amount: '0.00', currency: INR, minorUnits: 2 }
+              fytdTdsDeducted: { amount: '0.00', currency: INR, minorUnits: 2 }
+            nomination:
+              mode: SIMULTANEOUS
+              nominees:
+                - partyId: PTY-2
+                  role: NOMINEE
+                  entityClass: INDIVIDUAL_RESIDENT
+                  residencyStatus: RESIDENT
+                  name: Ravi Iyer
+                  dateOfBirth: '1990-11-02'
+                  relationshipToHolder: SON
+                  nomineeAllocationPercent: 60
+                - partyId: PTY-3
+                  role: NOMINEE
+                  entityClass: INDIVIDUAL_RESIDENT
+                  residencyStatus: RESIDENT
+                  name: Meera Iyer
+                  dateOfBirth: '1993-04-19'
+                  relationshipToHolder: DAUGHTER
+                  nomineeAllocationPercent: 40
+              capture:
+                capturedAt: '2026-09-17T10:24:01.000+05:30'
+                capturedBy: fd.exampledistributor.in
+                declarationTextVersion: nomination-text-v1.0-en-IN
+                authenticationMethod: AADHAAR_E_AUTHENTICATION
+                authenticationRef: AUTH-EXAPP-2026-0917-55102
+            insuranceCoverage:
+              covered: true
+              scheme: DICGC
+              coverageLimit: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              coveredAmount: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              uncoveredAmount: { amount: '0.00', currency: INR, minorUnits: 2 }
+          application:
+            applicationId: APP-EXAPP-2026-0917-004412
+            state: BOOKED
+            version: 10
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            issuerSubscriberId: fd.examplebank.in
+            investorAppSubscriberId: fd.exampledistributor.in
+            depositId: FD-EXBANK-0000912233
+            parties:
+              - partyId: PTY-1
+                role: HOLDER
+                entityClass: INDIVIDUAL_RESIDENT
+                residencyStatus: RESIDENT
+                name: Kamala Iyer
+                holdingPattern: SOLE
+                operatorAuthority: SELF
+            depositTerms:
+              principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              tenure: { duration: 1, unit: YEAR }
+              payoutFrequency: CUMULATIVE
+              maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            expiresAt: '2026-09-17T11:03:31.180+05:30'
+
+    ReadDepositResponse:
+      summary: The deposit, now ACTIVE and accruing, with the terms it was sold on
+      description: >-
+        Read on 4 January 2027. The first quarter's ₹9,972.60 was credited to the deposit on 18
+        December, so it is this financial year's interest credited so far.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: deposit_read
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 7b1c8d90-3e44-4f21-9c33-2ee6f1b8d002
+          message_id: 12ab34cd-56ef-4780-9123-456789abcdef
+          timestamp: '2027-01-04T08:00:00.000+05:30'
+          ttl: PT10S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: SYNC
+          originatorRole: DEPOSIT_ISSUER
+          correlation: { depositId: FD-EXBANK-0000912233 }
+        message:
+          deposit:
+            depositId: FD-EXBANK-0000912233
+            issuerReferenceNumber: EXB/FD/2026/912233
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            rateCardId: RC-EXBANK-2026-W38
+            issuerSubscriberId: fd.examplebank.in
+            state: ACTIVE
+            principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+            rate: { value: '8.00', basis: PER_ANNUM }
+            effectiveYield: { value: '8.24', basis: PER_ANNUM }
+            tenure: { duration: 1, unit: YEAR }
+            compounding: { frequency: QUARTERLY, dayCountConvention: ACT_365, roundingRule: HALF_UP_TO_PAISA }
+            payoutFrequency: CUMULATIVE
+            bookingDate: '2026-09-18'
+            valueDate: '2026-09-18'
+            maturityDate: '2027-09-18'
+            maturityAmount: { amount: '541216.04', currency: INR, minorUnits: 2 }
+            maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            prematureWithdrawalTerms:
+              allowed: true
+              noInterestBefore: { duration: 7, unit: DAY }
+              rateSlabBasis: ORIGINAL_PRINCIPAL
+              bands:
+                - label: 7 days to 180 days
+                  holdingFrom: { duration: 7, unit: DAY }
+                  holdingTo: { duration: 181, unit: DAY }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '0.50', basis: PER_ANNUM }
+                - label: 181 days to 1 year
+                  holdingFrom: { duration: 181, unit: DAY }
+                  holdingTo: { duration: 1, unit: YEAR }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '1.00', basis: PER_ANNUM }
+                - label: 1 year and above
+                  holdingFrom: { duration: 1, unit: YEAR }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '0.75', basis: PER_ANNUM }
+            partialWithdrawalTerms:
+              allowed: true
+              minimumWithdrawal: { amount: '10000.00', currency: INR, minorUnits: 2 }
+              maximumWithdrawal: { percentOfPrincipal: 50 }
+              multiples: { amount: '1000.00', currency: INR, minorUnits: 2 }
+              minimumRemainingBalance: { amount: '10000.00', currency: INR, minorUnits: 2 }
+              maxWithdrawals: { perDeposit: 2, perFinancialYear: 1 }
+              minimumHoldingPeriod: { duration: 7, unit: DAY }
+              remainderTreatment: CONTINUES_AT_CONTRACTED_RATE
+              payoutFrequenciesEligible: [MONTHLY, QUARTERLY, CUMULATIVE]
+              charges: { amount: '0.00', currency: INR, minorUnits: 2 }
+              cutOffTime: '15:00'
+            payoutSchedule: []
+            linkedAccount:
+              accountDataType: ACCOUNT
+              maskedAccountNumber: 'XXXXXXXX4417'
+              accountHolderName: Kamala Iyer
+              accountType: SAVINGS
+            taxProfile:
+              applicableTdsRate: { value: '10.00', basis: PER_ANNUM }
+              threshold: { amount: '100000.00', currency: INR, minorUnits: 2 }
+              financialYear: '2026-27'
+              fytdInterestCredited: { amount: '9972.60', currency: INR, minorUnits: 2 }
+              fytdTdsDeducted: { amount: '0.00', currency: INR, minorUnits: 2 }
+            insuranceCoverage:
+              covered: true
+              scheme: DICGC
+              coverageLimit: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              coveredAmount: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              uncoveredAmount: { amount: '0.00', currency: INR, minorUnits: 2 }
+
+    OnLifecycleEventInterestPaid:
+      summary: Quarterly accrual on a cumulative deposit — the first quarter, 91 days
+      description: >-
+        18 September to 18 December 2026 is 91 days: ₹5,00,000 × 8.00 % × 91/365 = ₹9,972.60,
+        credited to the deposit's balance.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_lifecycle_event
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 7b1c8d90-3e44-4f21-9c33-2ee6f1b8d003
+          message_id: 9900aabb-ccdd-4eef-8011-223344556677
+          timestamp: '2026-12-18T22:05:00.000+05:30'
+          ttl: PT60S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: WEBHOOK
+          originatorRole: DEPOSIT_ISSUER
+          correlation: { depositId: FD-EXBANK-0000912233, eventId: EVT-EXBANK-33119 }
+        message:
+          event:
+            eventId: EVT-EXBANK-33119
+            depositId: FD-EXBANK-0000912233
+            eventType: INTEREST_ACCRUED
+            eventDate: '2026-12-18'
+            valueDate: '2026-12-18'
+            emittedAt: '2026-12-18T22:04:58.000+05:30'
+            state: ACTIVE
+            amounts:
+              gross: { amount: '9972.60', currency: INR, minorUnits: 2 }
+              tds: { amount: '0.00', currency: INR, minorUnits: 2 }
+              net: { amount: '9972.60', currency: INR, minorUnits: 2 }
+
+    OnLifecycleEventMaturityDue:
+      summary: Maturity notice with 15 days' lead, stating what happens if the scheme is withdrawn
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_lifecycle_event
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 7b1c8d90-3e44-4f21-9c33-2ee6f1b8d004
+          message_id: 5566aabb-7788-4c99-8d00-1122e3f45566
+          timestamp: '2027-09-03T07:00:00.000+05:30'
+          ttl: PT60S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: WEBHOOK
+          originatorRole: DEPOSIT_ISSUER
+          correlation: { depositId: FD-EXBANK-0000912233, eventId: EVT-EXBANK-41220 }
+        message:
+          event:
+            eventId: EVT-EXBANK-41220
+            depositId: FD-EXBANK-0000912233
+            eventType: MATURITY_DUE
+            eventDate: '2027-09-03'
+            emittedAt: '2027-09-03T07:00:00.000+05:30'
+            state: MATURITY_DUE
+            amounts:
+              gross: { amount: '541216.04', currency: INR, minorUnits: 2 }
+            maturityNotice:
+              leadDays: 15
+              currentInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+              instructionChangeableUntil: '2027-09-16'
+              schemeWithdrawn: false
+
+    OnLifecycleEventPartiallyWithdrawn:
+      summary: Partial withdrawal executed — the statement equals the preview, and the deposit stays ACTIVE
+      description: >-
+        SRQ-EXAPP-0021 executed preview PRV-EXBANK-20270406-0044 within its validity, on its
+        `asOfDate`, so every figure of the statement equals the preview to the paisa. The
+        deposit keeps its `depositId`, stays `ACTIVE`, and now holds ₹4,00,000 of outstanding
+        principal maturing at ₹4,32,972.84. The issuer issues the withdrawal statement and a
+        revised receipt for the remainder.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_lifecycle_event
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 8c2d9e01-4f55-4032-ad44-3ff7a2c9e117
+          message_id: 93d4e5f6-7a8b-4c9d-8eaf-b0c1d2e3f4a5
+          timestamp: '2027-04-06T18:10:00.000+05:30'
+          ttl: PT60S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: WEBHOOK
+          originatorRole: DEPOSIT_ISSUER
+          correlation: { depositId: FD-EXBANK-0000912233, servicingRequestId: SRQ-EXAPP-0021, eventId: EVT-EXBANK-38841 }
+        message:
+          event:
+            eventId: EVT-EXBANK-38841
+            depositId: FD-EXBANK-0000912233
+            eventType: PARTIALLY_WITHDRAWN
+            eventDate: '2027-04-06'
+            valueDate: '2027-04-06'
+            emittedAt: '2027-04-06T18:09:58.000+05:30'
+            state: ACTIVE
+            amounts:
+              principal: { amount: '100000.00', currency: INR, minorUnits: 2 }
+              gross: { amount: '3458.83', currency: INR, minorUnits: 2 }
+              tds: { amount: '0.00', currency: INR, minorUnits: 2 }
+              net: { amount: '103458.83', currency: INR, minorUnits: 2 }
+            partialWithdrawal:
+              closureType: PARTIAL_WITHDRAWAL
+              closureDate: '2027-04-06'
+              previewId: PRV-EXBANK-20270406-0044
+              withdrawalBasis: STANDARD
+              principal: { amount: '100000.00', currency: INR, minorUnits: 2 }
+              principalRemaining: { amount: '400000.00', currency: INR, minorUnits: 2 }
+              bandApplied:
+                label: 181 days to 1 year
+                holdingFrom: { duration: 181, unit: DAY }
+                holdingTo: { duration: 1, unit: YEAR }
+                rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                penaltyBasis: RATE_REDUCTION
+                penaltyValue: { value: '1.00', basis: PER_ANNUM }
+              rateApplied: { value: '6.25', basis: PER_ANNUM }
+              penaltyApplied: { amount: '559.77', currency: INR, minorUnits: 2 }
+              interestAlreadyPaid: { amount: '0.00', currency: INR, minorUnits: 2 }
+              finalInterestPaid: { amount: '3458.83', currency: INR, minorUnits: 2 }
+              excessInterestRecovered: { amount: '0.00', currency: INR, minorUnits: 2 }
+              charges: { amount: '0.00', currency: INR, minorUnits: 2 }
+              tdsDeducted: { amount: '0.00', currency: INR, minorUnits: 2 }
+              netAmountCredited: { amount: '103458.83', currency: INR, minorUnits: 2 }
+              destinationAccount:
+                accountDataType: ACCOUNT
+                maskedAccountNumber: 'XXXXXXXX4417'
+                accountHolderName: Kamala Iyer
+              remainder:
+                treatment: CONTINUES_AT_CONTRACTED_RATE
+                rate: { value: '8.00', basis: PER_ANNUM }
+                maturityDate: '2027-09-18'
+                maturityAmount: { amount: '432972.84', currency: INR, minorUnits: 2 }
+                payoutSchedule: []
+            documents:
+              - documentId: DOC-EXBANK-PWS-912233-01
+                type: PARTIAL_WITHDRAWAL_STATEMENT
+                format: PDF
+                source: ISSUER
+                name: Partial withdrawal statement FD-EXBANK-0000912233
+                isDataInline: false
+                url: https://fd.examplebank.in/documents/DOC-EXBANK-PWS-912233-01
+                urlExpiresAt: '2027-04-13T18:09:58.000+05:30'
+                issuedAt: '2027-04-06T18:09:58.000+05:30'
+                hash: { algorithm: SHA-256, value: 4b8e21c07d93f5a6e1b2c3d4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4 }
+              - documentId: DOC-EXBANK-FDR-912233-R1
+                type: FD_RECEIPT
+                format: PDF
+                source: ISSUER
+                name: Fixed Deposit Receipt FD-EXBANK-0000912233 (revised)
+                isDataInline: false
+                url: https://fd.examplebank.in/documents/DOC-EXBANK-FDR-912233-R1
+                urlExpiresAt: '2027-04-13T18:09:58.000+05:30'
+                issuedAt: '2027-04-06T18:09:58.000+05:30'
+                hash: { algorithm: SHA-256, value: 7c1d32e98a4f06b5c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5 }
+          deposit:
+            depositId: FD-EXBANK-0000912233
+            issuerReferenceNumber: EXB/FD/2026/912233
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            schemeId: SCH-EXBANK-REGULAR-001
+            rateCardId: RC-EXBANK-2026-W38
+            issuerSubscriberId: fd.examplebank.in
+            state: ACTIVE
+            principal: { amount: '400000.00', currency: INR, minorUnits: 2 }
+            originalPrincipal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+            partialWithdrawals:
+              - servicingRequestId: SRQ-EXAPP-0021
+                previewId: PRV-EXBANK-20270406-0044
+                effectiveDate: '2027-04-06'
+                principalWithdrawn: { amount: '100000.00', currency: INR, minorUnits: 2 }
+                netCredited: { amount: '103458.83', currency: INR, minorUnits: 2 }
+                principalAfter: { amount: '400000.00', currency: INR, minorUnits: 2 }
+                statementDocumentId: DOC-EXBANK-PWS-912233-01
+            rate: { value: '8.00', basis: PER_ANNUM }
+            effectiveYield: { value: '8.24', basis: PER_ANNUM }
+            tenure: { duration: 1, unit: YEAR }
+            compounding: { frequency: QUARTERLY, dayCountConvention: ACT_365, roundingRule: HALF_UP_TO_PAISA }
+            payoutFrequency: CUMULATIVE
+            bookingDate: '2026-09-18'
+            valueDate: '2026-09-18'
+            maturityDate: '2027-09-18'
+            maturityAmount: { amount: '432972.84', currency: INR, minorUnits: 2 }
+            maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+            prematureWithdrawalTerms:
+              allowed: true
+              noInterestBefore: { duration: 7, unit: DAY }
+              rateSlabBasis: ORIGINAL_PRINCIPAL
+              bands:
+                - label: 7 days to 180 days
+                  holdingFrom: { duration: 7, unit: DAY }
+                  holdingTo: { duration: 181, unit: DAY }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '0.50', basis: PER_ANNUM }
+                - label: 181 days to 1 year
+                  holdingFrom: { duration: 181, unit: DAY }
+                  holdingTo: { duration: 1, unit: YEAR }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '1.00', basis: PER_ANNUM }
+                - label: 1 year and above
+                  holdingFrom: { duration: 1, unit: YEAR }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '0.75', basis: PER_ANNUM }
+            partialWithdrawalTerms:
+              allowed: true
+              minimumWithdrawal: { amount: '10000.00', currency: INR, minorUnits: 2 }
+              maximumWithdrawal: { percentOfPrincipal: 50 }
+              multiples: { amount: '1000.00', currency: INR, minorUnits: 2 }
+              minimumRemainingBalance: { amount: '10000.00', currency: INR, minorUnits: 2 }
+              maxWithdrawals: { perDeposit: 2, perFinancialYear: 1 }
+              minimumHoldingPeriod: { duration: 7, unit: DAY }
+              remainderTreatment: CONTINUES_AT_CONTRACTED_RATE
+              payoutFrequenciesEligible: [MONTHLY, QUARTERLY, CUMULATIVE]
+              charges: { amount: '0.00', currency: INR, minorUnits: 2 }
+              cutOffTime: '15:00'
+            payoutSchedule: []
+            linkedAccount:
+              accountDataType: ACCOUNT
+              maskedAccountNumber: 'XXXXXXXX4417'
+              accountHolderName: Kamala Iyer
+              accountType: SAVINGS
+            insuranceCoverage:
+              covered: true
+              scheme: DICGC
+              coverageLimit: { amount: '500000.00', currency: INR, minorUnits: 2 }
+              coveredAmount: { amount: '400000.00', currency: INR, minorUnits: 2 }
+              uncoveredAmount: { amount: '0.00', currency: INR, minorUnits: 2 }

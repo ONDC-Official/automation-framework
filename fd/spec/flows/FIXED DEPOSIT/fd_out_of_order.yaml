@@ -1,0 +1,57 @@
+meta:
+  domain: ONDC:FIS14:FD
+  version: 0.1.4
+  flowId: fd_out_of_order
+  usecase: FIXED DEPOSIT
+  description: "Scenario 38, callbacks out of order (investor app under test): on_kyc_status (newer) overtakes on_kyc_initiate (older snapshot); the app keeps the highest version, as its next guarded request shows"
+  underTest:
+    - INVESTOR_APP
+  tags:
+    - WORKBENCH
+steps:
+  - api: consent_grant
+    description: Grant consent
+  - api: quote_request
+    description: Request a binding quote
+  - api: application_create
+    description: Create an application
+  - api: on_application_create
+    description: Application accepted, or rejected with a coded reason
+  - api: eligibility_check
+    description: Check existing-customer status
+  - api: on_eligibility_check
+    description: ETB/NTB outcome
+  - api: party_submit
+    description: Submit the applicant
+  - api: on_party_submit
+    description: Parties accepted, or ACTION_REQUIRED naming what to correct
+  - api: kyc_initiate
+    description: Start KYC
+  - api: on_kyc_status
+    description: "The KYC webhook arrives first: the newer version"
+  - api: on_kyc_initiate
+    description: The kyc_initiate callback arrives late, with the older snapshot (scenario 38)
+    scenario:
+      staleSnapshot: true
+  - api: account_link
+    description: The app's next guarded request must carry the highest version it has seen
+  - api: on_account_link
+    description: Verification outcome, with the account masked
+  - api: nominee_register
+    description: Register nominees
+  - api: on_nominee_register
+    description: Explicit issuer acknowledgement of the registration
+  - api: application_confirm
+    description: Confirm the application
+  - api: on_application_confirm
+    description: Terms locked and funding permitted, or rejected with a coded reason
+  - api: payment_instruct
+    description: Instruct funding
+  - api: on_payment_instruct
+    description: Provider reference and, where applicable, the payment handoff
+  - api: on_payment_status
+    description: Payment status changed
+  - api: on_deposit_booked
+    description: Deposit booked
+  - api: application_read
+    description: Get an application

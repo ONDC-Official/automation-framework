@@ -1,0 +1,136 @@
+components:
+  schemas:
+    # ── Typed value objects ───────────────────────────────────────────────
+
+    Money:
+      type: object
+      title: Money
+      description: >-
+        **Never a bare numeric.** `minorUnits` states the scale explicitly so that 750 paise
+        and ₹750 cannot be confused by two implementations reading the same field, which is the
+        kind of ambiguity that only ever surfaces in production and only ever about money.
+      required: [amount, currency, minorUnits]
+      properties:
+        amount:
+          type: string
+          pattern: '^-?[0-9]+(\.[0-9]+)?$'
+          description: Decimal as a string, to avoid float representation error.
+          examples: ['500000.00']
+        currency: { type: string, const: INR }
+        minorUnits: { type: integer, const: 2, description: Decimal places. }
+
+    Tenure:
+      type: object
+      title: Tenure
+      description: '**Never a string.** "1 year 15 days" is not a tenure; `{duration: 380, unit: DAY}` is.'
+      required: [duration, unit]
+      properties:
+        duration: { type: integer, minimum: 1 }
+        unit: { type: string, enum: [DAY, MONTH, YEAR] }
+
+    Rate:
+      type: object
+      title: Rate
+      description: >-
+        **Never a bare numeric, and never a delta.** A senior-citizen premium is expressed as
+        its own rate-card bucket carrying its own absolute rate — not as `+0.50` sitting in the
+        same table as `7.50` with no combination rule.
+      required: [value, basis]
+      properties:
+        value:
+          type: string
+          pattern: '^-?[0-9]+(\.[0-9]+)?$'
+          description: Absolute annualised percentage, as a decimal string.
+          examples: ['7.50']
+        basis: { type: string, enum: [PER_ANNUM] }
+        compounding: { $ref: '#/components/schemas/Compounding' }
+
+    Compounding:
+      type: object
+      title: Compounding basis
+      description: |
+        **Mandatory on every scheme.** It is what makes yields comparable across issuers; an
+        effective yield computed on an unstated basis compares nothing.
+
+        **The normative interest computation** — *proposed, issuer sign-off required*, as the
+        SLA values are. Every interest figure in this protocol is computed this way:
+        `Quote.projectedMaturityAmount`, `RateBucket.effectiveYield`, a deposit's payouts and
+        maturity amount, `deposit_accrual_read`, and a `ClosurePreview`. Two conformant
+        implementations agree to the paisa. The arithmetic is exact, and a value is rounded
+        only where a step says so.
+
+        1. **Periods** are anchored on `valueDate` at the compounding `frequency`. The k-th
+           period ends k periods after `valueDate`, counted from `valueDate` each time rather
+           than from the previous period end, and a day the month lacks rolls back to its last
+           day: 31 January, 30 April, 31 July. `SIMPLE` is one period. The last period ends on
+           the maturity date, or the date being computed to, and where that is not a period
+           end it is broken and earns simple interest for its days. A non-cumulative deposit's
+           periods are its payout periods (`payoutFrequency`), because nothing compounds.
+        2. **Period interest** = opening balance × rate × day fraction, rounded to paisa by
+           `roundingRule`, once per period. The rate is the `Rate` value as a fraction (8.00
+           is 0.08). The day fraction is, by `dayCountConvention`: `ACT_365` days/365;
+           `ACT_366` days/366; `ACT_ACT` the days falling in each calendar year over that year's
+           length, summed; `THIRTY_360` 30E/360.
+        3. **Cumulative:** each period's interest joins the balance at the period end, and the
+           maturity amount is the balance on the maturity date. **Non-cumulative:** each
+           period's interest is paid on its due date and the balance does not change; the
+           maturity amount is the principal, and the last payout falls due on the maturity date.
+        4. **`effectiveYield`** = (1 + r/n)^n − 1 for a cumulative deposit, n being the periods
+           per year (12, 4, 2 or 1), and r for a non-cumulative or `SIMPLE` one; as a
+           percentage, to two decimals HALF_UP.
+
+        The maturity date is `valueDate` plus the tenure: a `DAY` tenure adds days, and `MONTH`
+        and `YEAR` add calendar months by the same roll-back rule.
+
+        *Worked example.* ₹5,00,000 at 8.00 %, quarterly, `ACT_365`, `HALF_UP_TO_PAISA`, value
+        date 18 September 2026, one year. The quarters run 91, 90, 92 and 92 days and earn
+        ₹9,972.60, ₹10,059.73, ₹10,486.13 and ₹10,697.58, each on the balance the previous one
+        left, so the maturity amount is ₹5,41,216.04 and the effective yield 8.24 %. The closed
+        form P(1 + r/4)⁴ gives ₹5,41,216.08; it is not the rule, because it neither counts days
+        nor rounds each period.
+      required: [frequency, dayCountConvention, roundingRule]
+      properties:
+        frequency: { type: string, enum: [SIMPLE, MONTHLY, QUARTERLY, HALF_YEARLY, ANNUAL] }
+        dayCountConvention: { $ref: '#/components/schemas/DayCountConvention' }
+        roundingRule: { type: string, enum: [HALF_UP_TO_PAISA, HALF_EVEN_TO_PAISA, TRUNCATE_TO_PAISA] }
+
+    DayCountConvention:
+      type: string
+      enum: [ACT_365, ACT_366, ACT_ACT, THIRTY_360]
+
+    Timestamp:
+      type: string
+      format: date-time
+      description: 'ISO 8601 **with timezone offset**. Never `DD-MM-YYYY`, never a naive local time.'
+      examples: ['2026-09-19T11:04:18.220+05:30']
+
+    Date:
+      type: string
+      format: date
+      description: 'ISO 8601 calendar date. Never `DD-MM-YYYY`.'
+      examples: ['2027-09-19']
+
+    Extensions:
+      type: object
+      title: Extension bundle
+      description: |
+        **Versioned and namespaced. Not a free-text tag bag.**
+
+        Every extension declares the namespace that defines it and the version of that
+        definition, so an implementation can validate what it receives rather than guessing
+        at the meaning of an untyped string.
+
+        No untyped key-value bag carries load-bearing data anywhere in this protocol.
+      additionalProperties: false
+      properties:
+        bundles:
+          type: array
+          items:
+            type: object
+            required: [namespace, version, data]
+            properties:
+              namespace:
+                type: string
+                examples: ['org.ondc.fd.ext.taxsaver']
+              version: { type: string, examples: ['1.0'] }
+              data: { type: object }

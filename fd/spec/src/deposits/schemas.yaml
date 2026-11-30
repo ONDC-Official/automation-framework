@@ -1,0 +1,492 @@
+components:
+  schemas:
+    # ── Deposit and lifecycle ─────────────────────────────────────────────
+
+    DepositState:
+      type: string
+      title: Deposit state
+      description: |
+        `BOOKED → ACTIVE` has a **normative rule**: a deposit becomes `ACTIVE` on its
+        `valueDate` with all verification complete. The rule is explicit so that two conformant
+        implementations agree on when interest starts.
+
+        Active in Phase 0: `BOOKED`, `ACTIVE`, `MATURITY_DUE`, `MATURED`, `RENEWED`,
+        `PRECLOSED`, `CLOSED`. Reserved: `LIEN_MARKED`, `CLAIM_SETTLED`, `UNCLAIMED`.
+
+        **A partial withdrawal is not a state.** A partly withdrawn deposit stays `ACTIVE` — it
+        can still mature, renew or be withdrawn from again — so a partial withdrawal is the
+        `PARTIALLY_WITHDRAWN` *lifecycle event*, and the deposit records it in
+        `partialWithdrawals`.
+      enum: [BOOKED, ACTIVE, MATURITY_DUE, MATURED, RENEWED, PRECLOSED, CLOSED, LIEN_MARKED, CLAIM_SETTLED, UNCLAIMED]
+      x-fd-active-values: [BOOKED, ACTIVE, MATURITY_DUE, MATURED, RENEWED, PRECLOSED, CLOSED]
+      x-fd-reserved-values: [LIEN_MARKED, CLAIM_SETTLED, UNCLAIMED]
+
+    PayoutScheduleEntry:
+      type: object
+      required: [dueDate, grossInterest]
+      properties:
+        dueDate: { $ref: '#/components/schemas/Date' }
+        grossInterest: { $ref: '#/components/schemas/Money' }
+        tds: { $ref: '#/components/schemas/Money' }
+        netPayable: { $ref: '#/components/schemas/Money' }
+        status: { type: string, enum: [SCHEDULED, PAID, FAILED, ADJUSTED] }
+
+    InsuranceCoverage:
+      type: object
+      description: >-
+        A per-deposit coverage statement, not a boolean. Aggregate exposure per depositor per
+        bank — the strongest consumer-protection argument the network has, and something no
+        single issuer can answer — is a Phase 1 network service; the shape is here from Phase 0.
+      required: [covered]
+      properties:
+        covered: { type: boolean }
+        scheme: { type: string, examples: [DICGC] }
+        coverageLimit: { $ref: '#/components/schemas/Money' }
+        coveredAmount: { $ref: '#/components/schemas/Money' }
+        uncoveredAmount: { $ref: '#/components/schemas/Money' }
+        aggregateAtIssuer:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: Phase 1.
+          x-fd-phase: P1
+
+    Lien:
+      type: object
+      description: 'Shape present in Phase 0, unused. Populated in Phase 1 alongside loan against deposit.'
+      x-fd-phase: P1
+      properties:
+        marked: { type: boolean, default: false }
+        markedBy: { type: string }
+        markedAt: { $ref: '#/components/schemas/Timestamp' }
+        amount: { $ref: '#/components/schemas/Money' }
+        reference: { type: string }
+
+    TaxProfile:
+      type: object
+      title: Tax profile
+      description: >-
+        A typed object — applicable TDS rate, threshold, financial-year-to-date deduction and
+        any active declaration — not a free-text string.
+      required: [applicableTdsRate, threshold, financialYear]
+      properties:
+        applicableTdsRate: { $ref: '#/components/schemas/Rate' }
+        threshold: { $ref: '#/components/schemas/Money' }
+        financialYear: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        fytdInterestCredited: { $ref: '#/components/schemas/Money' }
+        fytdTdsDeducted: { $ref: '#/components/schemas/Money' }
+        activeDeclarationId: { type: string }
+        crossDepositPositionAtIssuer:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: 'Phase 1 (UC-64): the aggregation that determines whether TDS applies at all.'
+          x-fd-phase: P1
+
+    TaxDeclaration:
+      type: object
+      title: Tax declaration
+      description: >-
+        Modelled in its actual direction — an **investor → issuer declaration** — with timing
+        relative to the first interest credit, a validity period, a per-financial-year scope, an
+        acceptance or a coded rejection, and a stated effect on TDS.
+      required: [declarationId, type, financialYear, partyId, declaredAt]
+      properties:
+        declarationId: { type: string }
+        type:
+          type: string
+          enum: [FORM_121]
+          description: 'The tax declaration form recognised in Phase 0.'
+        financialYear: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        partyId: { type: string }
+        declaredAt: { $ref: '#/components/schemas/Timestamp' }
+        validFrom: { $ref: '#/components/schemas/Date' }
+        validUntil: { $ref: '#/components/schemas/Date' }
+        estimatedTotalIncome: { $ref: '#/components/schemas/Money' }
+        state: { type: string, enum: [SUBMITTED, ACCEPTED, REJECTED, EXPIRED, SUPERSEDED] }
+        rejectionReason: { $ref: '#/components/schemas/RejectionReason' }
+        effectOnTds: { type: string, enum: [TDS_NOT_APPLICABLE, TDS_AT_REDUCED_RATE, NO_CHANGE] }
+        document: { $ref: '#/components/schemas/Document' }
+
+    Deposit:
+      type: object
+      title: Deposit
+      description: |
+        The booked instrument.
+
+        `bookingDate` and `valueDate` are **distinct fields with distinct meanings**: interest
+        accrues from `valueDate`, which is determined by when funds were realised against the
+        issuer's declared cut-off for the payment mode used. Collapsing the two, or leaving the
+        relationship unstated, is how two implementations end up computing different maturity
+        amounts for the same deposit.
+
+        A deposit is readable by **any investor app the investor has authorised**, not only the
+        one that booked it.
+
+        **It carries the terms it was sold on.** `prematureWithdrawalTerms` and
+        `partialWithdrawalTerms` are the terms quoted at booking, and `rateCardId` the card that
+        prices a withdrawal's run period. Schemes are versioned and rate cards superseded, so the
+        deposit records its own: a withdrawal is never priced on worse terms than these, and a
+        penalty component they do not disclose is never charged.
+      required: [depositId, issuerReferenceNumber, applicationId, issuerSubscriberId, state, principal, rate, effectiveYield, tenure, compounding, bookingDate, valueDate, maturityDate, maturityAmount, maturityInstruction, prematureWithdrawalTerms]
+      properties:
+        depositId:
+          type: string
+          description: The network identifier, issued by the issuer.
+        issuerReferenceNumber:
+          type: string
+          description: The issuer's own FD reference, as shown to the investor.
+        applicationId: { type: string, description: Permanent back-link. }
+        quoteId: { type: string, description: The quote the deposit was booked against. }
+        quoteDigest:
+          allOf: [ { $ref: '#/components/schemas/TermsDigest' } ]
+          description: >-
+            The `termsDigest` of that quote. With the issuer's signature on the quote, this is
+            the evidence that the deposit was booked on the terms offered.
+        schemeId: { type: string }
+        rateCardId:
+          type: string
+          description: >-
+            The rate card the deposit was booked on. It prices the run period of any withdrawal,
+            and stays retrievable through `discovery_ratecard_read` after it is superseded.
+        issuerSubscriberId: { type: string, format: hostname }
+        state: { $ref: '#/components/schemas/DepositState' }
+        principal:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: >-
+            The **outstanding** principal: what the deposit holds now. It falls with each partial
+            withdrawal, and interest accrues on it. `originalPrincipal` keeps what was booked.
+        originalPrincipal:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: The principal booked. Required once any partial withdrawal exists.
+        partialWithdrawals:
+          type: array
+          items: { $ref: '#/components/schemas/PartialWithdrawalRecord' }
+          description: >-
+            Every partial withdrawal, oldest first. The deposit stays `ACTIVE` through them,
+            keeps its `depositId` (unless the remainder was `REBOOKED`), and has its
+            `maturityAmount`, `payoutSchedule`, `insuranceCoverage` and accrual base recomputed
+            on the outstanding principal; payout entries still to come are marked `ADJUSTED`.
+        rate: { $ref: '#/components/schemas/Rate' }
+        effectiveYield: { $ref: '#/components/schemas/Rate' }
+        tenure: { $ref: '#/components/schemas/Tenure' }
+        compounding: { $ref: '#/components/schemas/Compounding' }
+        payoutFrequency: { $ref: '#/components/schemas/PayoutFrequency' }
+        bookingDate: { allOf: [ { $ref: '#/components/schemas/Date' } ], description: When the issuer created the deposit. }
+        valueDate: { allOf: [ { $ref: '#/components/schemas/Date' } ], description: '**When interest starts accruing.** Distinct from `bookingDate`.' }
+        maturityDate: { $ref: '#/components/schemas/Date' }
+        maturityAmount: { $ref: '#/components/schemas/Money' }
+        maturityInstruction: { $ref: '#/components/schemas/MaturityInstruction' }
+        prematureWithdrawalTerms:
+          allOf: [ { $ref: '#/components/schemas/PrematureWithdrawalTerms' } ]
+          description: '**Required.** The premature-withdrawal terms quoted at booking, unchanged.'
+        partialWithdrawalTerms:
+          allOf: [ { $ref: '#/components/schemas/PartialWithdrawalTerms' } ]
+          description: The partial-withdrawal terms quoted at booking, unchanged. Absent where the deposit was sold without them.
+        payoutSchedule:
+          type: array
+          items: { $ref: '#/components/schemas/PayoutScheduleEntry' }
+          description: Empty for cumulative deposits.
+        linkedAccount:
+          allOf: [ { $ref: '#/components/schemas/Account' } ]
+          description: '**Masked in all responses.** The full value is never returned after booking.'
+        taxProfile: { $ref: '#/components/schemas/TaxProfile' }
+        nomination:
+          allOf: [ { $ref: '#/components/schemas/Nomination' } ]
+          description: >-
+            The registered nomination, as the issuer last acknowledged it. It survives renewal
+            (Banking Companies (Nomination) Rules 2025, r.2(14)). Absent where the depositor
+            opted out instead — the two never appear together.
+        noNomineeDeclaration:
+          allOf: [ { $ref: '#/components/schemas/NoNomineeDeclaration' } ]
+          description: The depositor's opt-out, where they made one instead of a nomination.
+        parties:
+          type: array
+          items: { $ref: '#/components/schemas/Party' }
+        insuranceCoverage: { $ref: '#/components/schemas/InsuranceCoverage' }
+        lien: { $ref: '#/components/schemas/Lien' }
+        parentDepositId:
+          type: string
+          description: >-
+            **Active in Phase 0.** Set on a renewal, linking the new deposit to the matured one
+            it succeeded. Auto-renewal is a specified operation, not a label, and this is what
+            makes a renewal chain reconstructable years later.
+        closure: { $ref: '#/components/schemas/ClosureStatement' }
+        extensions: { $ref: '#/components/schemas/Extensions' }
+      allOf:
+        - not: { required: [nomination, noNomineeDeclaration] }
+        - if:
+            required: [partialWithdrawals]
+            properties: { partialWithdrawals: { minItems: 1 } }
+          then: { required: [originalPrincipal] }
+
+    PartialWithdrawalRecord:
+      type: object
+      title: Partial withdrawal record
+      description: One partial withdrawal, as it stands on the deposit.
+      required: [servicingRequestId, previewId, effectiveDate, principalWithdrawn, netCredited, principalAfter]
+      properties:
+        servicingRequestId: { type: string }
+        previewId: { type: string }
+        effectiveDate: { $ref: '#/components/schemas/Date' }
+        principalWithdrawn: { $ref: '#/components/schemas/Money' }
+        netCredited: { $ref: '#/components/schemas/Money' }
+        principalAfter: { $ref: '#/components/schemas/Money' }
+        statementDocumentId:
+          type: string
+          description: The `PARTIAL_WITHDRAWAL_STATEMENT` document.
+
+    RemainderProjection:
+      type: object
+      title: Remainder projection
+      description: >-
+        What the principal a partial withdrawal leaves behind becomes, computed by the
+        normative interest computation under the deposit's `remainderTreatment`.
+      required: [treatment, rate, maturityDate, maturityAmount]
+      properties:
+        treatment: { $ref: '#/components/schemas/RemainderTreatment' }
+        rate: { $ref: '#/components/schemas/Rate' }
+        maturityDate: { $ref: '#/components/schemas/Date' }
+        maturityAmount: { $ref: '#/components/schemas/Money' }
+        payoutSchedule:
+          type: array
+          items: { $ref: '#/components/schemas/PayoutScheduleEntry' }
+          description: The payouts still to come on the remainder. Empty for a cumulative deposit.
+
+    ClosureStatement:
+      type: object
+      title: Closure statement
+      description: >-
+        Uniform for maturity and for premature withdrawal alike, so an investor sees the same
+        shape either way. For a withdrawal it carries the money fields of the `ClosurePreview`
+        it executes, with the same meanings — `finalInterestPaid` is the preview's
+        `interestPayable`, `netAmountCredited` its `netPayable` and `closureDate` its
+        `asOfDate` — and equals that preview to the paisa, except where `tdsAdjustment` says
+        otherwise. Absent money fields mean zero.
+      required: [closureType, closureDate, netAmountCredited]
+      properties:
+        closureType: { type: string, enum: [MATURITY, PREMATURE_WITHDRAWAL, PARTIAL_WITHDRAWAL, RENEWAL, CLAIM_SETTLEMENT] }
+        closureDate: { $ref: '#/components/schemas/Date' }
+        previewId:
+          type: string
+          description: The `ClosurePreview` this withdrawal executed.
+        withdrawalBasis: { $ref: '#/components/schemas/WithdrawalBasis' }
+        principal:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: The principal paid out.
+        principalRemaining:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: The principal left in the deposit. Zero on a full closure.
+        bandApplied:
+          allOf: [ { $ref: '#/components/schemas/WithdrawalBand' } ]
+          description: The band that priced the withdrawal.
+        penaltyApplied: { $ref: '#/components/schemas/Money' }
+        rateApplied: { $ref: '#/components/schemas/Rate' }
+        interestAlreadyPaid: { $ref: '#/components/schemas/Money' }
+        finalInterestPaid: { $ref: '#/components/schemas/Money' }
+        excessInterestRecovered: { $ref: '#/components/schemas/Money' }
+        charges: { $ref: '#/components/schemas/Money' }
+        tdsDeducted: { $ref: '#/components/schemas/Money' }
+        tdsAdjustment:
+          type: object
+          description: >-
+            Present only where `tdsDeducted` differs from the preview this withdrawal executed —
+            which the preview's binding allows only because the investor's tax position changed
+            in between. States what the preview said, and why it moved.
+          required: [previewTdsDeducted, reason]
+          properties:
+            previewTdsDeducted: { $ref: '#/components/schemas/Money' }
+            reason: { type: string, enum: [TAX_DECLARATION_CHANGED, FYTD_POSITION_CHANGED] }
+        netAmountCredited: { $ref: '#/components/schemas/Money' }
+        destinationAccount:
+          allOf: [ { $ref: '#/components/schemas/Account' } ]
+          description: Masked.
+        remainder:
+          allOf: [ { $ref: '#/components/schemas/RemainderProjection' } ]
+          description: '`PARTIAL_WITHDRAWAL`: what the remaining principal became.'
+        successorDepositId: { type: string, description: 'On renewal, and on a partial withdrawal whose remainder was `REBOOKED`.' }
+      if:
+        required: [closureType]
+        properties: { closureType: { const: PARTIAL_WITHDRAWAL } }
+      then:
+        required: [previewId, principal, principalRemaining, remainder]
+
+    ClosurePreview:
+      type: object
+      title: Closure preview
+      description: |
+        What a withdrawal would pay and cost, computed from the deposit's own withdrawal terms by
+        the normative interest computation (`Compounding`) and quoted with a validity window. The
+        investor is entitled to know before they commit.
+
+        **The figures.** `asOfDate` is the withdrawal's effective date. `principal` is the
+        principal paid out — all of it for a full withdrawal, the requested amount for a partial
+        one — and `principalRemaining` what stays in the deposit.
+
+        - *Interest earned* is the normative computation on `principal`, from `valueDate` to
+          `asOfDate`, at `rateApplied`, the band's rate after any reduction.
+        - `interestAlreadyPaid` is interest the deposit has already paid out, attributed to the
+          withdrawn principal pro rata. Only a non-cumulative deposit has any: a cumulative
+          deposit's interest joined its balance and was never paid.
+        - `interestPayable` = max(0, interest earned − `interestAlreadyPaid`).
+        - `excessInterestRecovered` = max(0, `interestAlreadyPaid` − interest earned).
+        - `penaltyApplied` is **informational under `RATE_REDUCTION`** — the interest forgone,
+          already inside `rateApplied` — and **deducted under `FLAT_FEE`**.
+        - `netPayable` = `principal` + `interestPayable` − `excessInterestRecovered` −
+          `penaltyApplied` (`FLAT_FEE` only) − `charges` − `tdsDeducted`.
+
+        Absent money fields mean zero.
+
+        **The preview binds.** Executed within `validUntil` on `asOfDate`, the
+        `ClosureStatement` equals it to the paisa — except `tdsDeducted` where the investor's tax
+        position changed in between, which the statement states in `tdsAdjustment`. The request
+        that executes it cites `previewId`. An unknown or lapsed preview is rejected with
+        `PREVIEW_EXPIRED`, and a request that does not match its preview with
+        `PREVIEW_MISMATCH`.
+      required: [previewId, closureType, asOfDate, principal, rateApplied, penaltyApplied, interestPayable, tdsDeducted, netPayable, validUntil]
+      properties:
+        previewId:
+          type: string
+          description: '**Minted by the issuer.** The withdrawal request cites it, and the statement repeats it.'
+        closureType: { type: string, enum: [PREMATURE_FULL_WITHDRAWAL, PARTIAL_WITHDRAWAL] }
+        withdrawalBasis: { $ref: '#/components/schemas/WithdrawalBasis' }
+        asOfDate:
+          allOf: [ { $ref: '#/components/schemas/Date' } ]
+          description: The withdrawal's effective date.
+        principal:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: The principal paid out — all of it for a full withdrawal, the requested amount for a partial one.
+        principalRemaining:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: The principal left in the deposit. Zero for a full withdrawal.
+        contractedRate: { $ref: '#/components/schemas/Rate' }
+        bandApplied:
+          allOf: [ { $ref: '#/components/schemas/WithdrawalBand' } ]
+          description: The band of the deposit's withdrawal terms that prices this withdrawal.
+        rateApplied:
+          allOf: [ { $ref: '#/components/schemas/Rate' } ]
+          description: The rate for the period actually run, after any reduction.
+        penaltyBasis: { $ref: '#/components/schemas/PenaltyBasis' }
+        penaltyApplied: { $ref: '#/components/schemas/Money' }
+        interestAlreadyPaid: { $ref: '#/components/schemas/Money' }
+        interestPayable: { $ref: '#/components/schemas/Money' }
+        excessInterestRecovered: { $ref: '#/components/schemas/Money' }
+        charges:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: Charges the deposit's terms disclose for this withdrawal, deducted.
+        tdsDeducted: { $ref: '#/components/schemas/Money' }
+        netPayable: { $ref: '#/components/schemas/Money' }
+        remainder:
+          allOf: [ { $ref: '#/components/schemas/RemainderProjection' } ]
+          description: '`PARTIAL_WITHDRAWAL`: what the remaining principal will become.'
+        validUntil:
+          allOf: [ { $ref: '#/components/schemas/Timestamp' } ]
+          description: Confirming after this requires a fresh preview; recomputed interest moves with the date.
+      if:
+        required: [closureType]
+        properties: { closureType: { const: PARTIAL_WITHDRAWAL } }
+      then:
+        required: [principalRemaining, remainder]
+
+    LifecycleEventType:
+      type: string
+      title: Lifecycle event type
+      description: >-
+        Complete in Phase 0. Active: `INTEREST_ACCRUED`, `INTEREST_PAID`,
+        `INTEREST_PAYOUT_FAILED`, `TDS_DEDUCTED`, `MATURITY_DUE`, `MATURED`, `RENEWED`,
+        `PRECLOSED`, `CLOSED`, `PARTIALLY_WITHDRAWN`. Reserved: `LIEN_MARKED`, `LIEN_RELEASED`,
+        `CLAIM_SETTLED`, `RE_KYC_DUE`. `PARTIALLY_WITHDRAWN` is an event, not a state: the
+        deposit stays `ACTIVE`.
+      enum:
+        - INTEREST_ACCRUED
+        - INTEREST_PAID
+        - INTEREST_PAYOUT_FAILED
+        - TDS_DEDUCTED
+        - MATURITY_DUE
+        - MATURED
+        - RENEWED
+        - PRECLOSED
+        - CLOSED
+        - PARTIALLY_WITHDRAWN
+        - LIEN_MARKED
+        - LIEN_RELEASED
+        - CLAIM_SETTLED
+        - RE_KYC_DUE
+      x-fd-active-values: [INTEREST_ACCRUED, INTEREST_PAID, INTEREST_PAYOUT_FAILED, TDS_DEDUCTED, MATURITY_DUE, MATURED, RENEWED, PRECLOSED, CLOSED, PARTIALLY_WITHDRAWN]
+      x-fd-reserved-values: [LIEN_MARKED, LIEN_RELEASED, CLAIM_SETTLED, RE_KYC_DUE]
+
+    LifecycleEvent:
+      type: object
+      title: Lifecycle event
+      description: >-
+        The carrier for everything that happens to a deposit over time. The issuer emits, the
+        investor app consumes. Every event carries the figures the investor
+        needs — gross, TDS and net on a payout, the penalty and net payable on a closure — so
+        the investor app never has to recompute them.
+      required: [eventId, depositId, eventType, eventDate]
+      properties:
+        eventId: { type: string }
+        depositId: { type: string }
+        eventType: { $ref: '#/components/schemas/LifecycleEventType' }
+        eventDate: { $ref: '#/components/schemas/Date' }
+        valueDate: { $ref: '#/components/schemas/Date' }
+        emittedAt: { $ref: '#/components/schemas/Timestamp' }
+        amounts:
+          type: object
+          properties:
+            gross: { $ref: '#/components/schemas/Money' }
+            tds: { $ref: '#/components/schemas/Money' }
+            net: { $ref: '#/components/schemas/Money' }
+            principal: { $ref: '#/components/schemas/Money' }
+        payoutFailure:
+          type: object
+          description: >-
+            Present on `INTEREST_PAYOUT_FAILED`. A closed or frozen payout account must not
+            silently swallow a payout — the failure has an owner and a resolution path.
+          properties:
+            failureCode: { type: string }
+            obligedParty: { type: string }
+            resolutionPath: { type: string }
+            retryScheduledFor: { $ref: '#/components/schemas/Date' }
+        maturityNotice:
+          type: object
+          description: >-
+            Present on `MATURITY_DUE`, emitted at a configurable lead time so the investor can
+            change the instruction while it still matters. If the scheme has been withdrawn,
+            the issuer must name the substitute scheme or state that proceeds will be credited
+            — **here, in advance**, not at maturity.
+          properties:
+            leadDays: { type: integer }
+            currentInstruction: { $ref: '#/components/schemas/MaturityInstruction' }
+            instructionChangeableUntil: { $ref: '#/components/schemas/Date' }
+            schemeWithdrawn: { type: boolean }
+            substituteSchemeId: { type: string }
+            fallback: { type: string, enum: [RENEW_INTO_SUBSTITUTE, CREDIT_TO_LINKED_ACCOUNT] }
+        renewal:
+          type: object
+          description: '`RENEWED` must state all of this. Auto-renewal is a specified operation, not a label.'
+          properties:
+            newDepositId: { type: string }
+            parentDepositId: { type: string }
+            rateCardId: { type: string }
+            bucketApplied: { $ref: '#/components/schemas/RateBucket' }
+            newTenure: { $ref: '#/components/schemas/Tenure' }
+            newValueDate: { $ref: '#/components/schemas/Date' }
+            maturityInstructionCarried: { type: boolean }
+            nominationCarried:
+              type: boolean
+              description: >-
+                Whether the nomination passed to the renewed deposit. A nomination survives
+                renewal (Banking Companies (Nomination) Rules 2025, r.2(14)), so this is `true`
+                wherever the matured deposit carried one.
+        closure: { $ref: '#/components/schemas/ClosureStatement' }
+        partialWithdrawal:
+          allOf: [ { $ref: '#/components/schemas/ClosureStatement' } ]
+          description: >-
+            Required on `PARTIALLY_WITHDRAWN`: the statement of the withdrawal, `closureType:
+            PARTIAL_WITHDRAWAL`, equal to the preview it executed.
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/Document' }
+        state: { $ref: '#/components/schemas/DepositState' }
+      if:
+        required: [eventType]
+        properties: { eventType: { const: PARTIALLY_WITHDRAWN } }
+      then:
+        required: [partialWithdrawal]

@@ -1,0 +1,136 @@
+components:
+  schemas:
+    # ── Quote ─────────────────────────────────────────────────────────────
+
+    BindingCondition:
+      type: string
+      title: Binding condition
+      description: >-
+        **A closed list, not an escape hatch.** These three are the only things that may unbind
+        a quote in Phase 0. If an issuer needs a fourth, that is a specification change with a
+        review, not a line of free text in a payload.
+      enum:
+        - FUNDS_REALISED_WITHIN_VALIDITY
+        - CUSTOMER_CATEGORY_ELIGIBILITY_CONFIRMED
+        - ENTITY_CLASS_ACCEPTED
+
+    TermsDigest:
+      type: object
+      title: Terms digest
+      description: |
+        A fingerprint of a quote's binding fields, so that two parties can prove they are
+        talking about the same terms with one comparison.
+
+        **Computation — normative.**
+
+        1. Take the `Quote` object as issued and keep exactly these members, where present:
+           `quoteId`, `issuerSubscriberId`, `schemeId`, `rateCardId`, `requestedAmount`,
+           `tenure`, `payoutFrequency`, `customerCategory`, `interestRate`,
+           `effectiveYield`, `projectedMaturityDate`, `projectedMaturityAmount`,
+           `interestScheduleProjection`, `taxProjection`, `prematureWithdrawalTerms`,
+           `partialWithdrawalTerms`, `validFrom`, `validTill`, `bindingConditions`,
+           `previousQuoteId`. Arrays keep the order in which they were issued. Both sets of
+           withdrawal terms are covered because the deposit is booked on them;
+           `partialWithdrawalTerms` is covered from 0.1.3.
+        2. Serialise with the JSON Canonicalization Scheme (RFC 8785), UTF-8.
+        3. Hash with BLAKE2b-512 — the BLAKE-512 already used for the ONDC body digest.
+        4. Base64-encode (RFC 4648 §4, with padding).
+
+        Values are compared as issued: a timestamp re-serialised with a different offset or
+        precision is a different value. An investor app should therefore store the quote as
+        received rather than as re-parsed.
+
+        A new quote — including a re-quote after expiry — has a new digest. The digest is
+        never re-used across quotes.
+      required: [algorithm, value]
+      properties:
+        algorithm:
+          type: string
+          enum: [BLAKE2B-512-JCS]
+          description: Hash and canonicalisation, named together so either can change later without ambiguity.
+        value:
+          type: string
+          contentEncoding: base64
+          description: Base64 of the 64-byte digest.
+
+    Quote:
+      type: object
+      title: Quote
+      description: |
+        A binding priced offer to one investor, for a bounded window.
+
+        `quoteId` is carried on every subsequent action of the application and is recorded on
+        the booked deposit. That discipline exists for one reason: to make a post-approval term
+        change provable. A "final quote" with no identifier and no validity, as the original
+        requirements had, cannot be shown to have been broken.
+      required: [quoteId, issuerSubscriberId, schemeId, rateCardId, requestedAmount, tenure, payoutFrequency, customerCategory, interestRate, effectiveYield, projectedMaturityDate, projectedMaturityAmount, prematureWithdrawalTerms, validFrom, validTill, bindingConditions, termsDigest, signature, signatureKeyId]
+      properties:
+        quoteId: { type: string }
+        issuerSubscriberId: { type: string, format: hostname }
+        schemeId: { type: string }
+        rateCardId: { type: string }
+        requestedAmount: { $ref: '#/components/schemas/Money' }
+        tenure: { $ref: '#/components/schemas/Tenure' }
+        payoutFrequency: { $ref: '#/components/schemas/PayoutFrequency' }
+        customerCategory: { $ref: '#/components/schemas/CustomerCategory' }
+        interestRate: { $ref: '#/components/schemas/Rate' }
+        effectiveYield: { $ref: '#/components/schemas/Rate' }
+        projectedMaturityDate: { $ref: '#/components/schemas/Date' }
+        projectedMaturityAmount:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: >-
+            Computed by the normative interest computation (see `Compounding`), with the stated
+            rounding rule and day-count convention, from the value date the issuer expects.
+            **Two conformant implementations must agree to the paisa.**
+        interestScheduleProjection:
+          type: array
+          items: { $ref: '#/components/schemas/PayoutScheduleEntry' }
+          description: Empty for cumulative deposits.
+        taxProjection:
+          type: object
+          description: >-
+            TDS projected on **this deposit's own interest**, in each financial year the deposit
+            spans, against `threshold`. The issuer cannot see the investor's other income here,
+            so a projection of zero means only that this deposit alone does not cross the
+            threshold in any year.
+          properties:
+            applicableTdsRate: { $ref: '#/components/schemas/Rate' }
+            threshold: { $ref: '#/components/schemas/Money' }
+            projectedTds: { $ref: '#/components/schemas/Money' }
+        prematureWithdrawalTerms:
+          allOf: [ { $ref: '#/components/schemas/PrematureWithdrawalTerms' } ]
+          description: >-
+            **Required.** The premature-withdrawal terms the deposit will be booked on. They are
+            recorded on the deposit unchanged, and a withdrawal is never priced on worse terms.
+        partialWithdrawalTerms:
+          allOf: [ { $ref: '#/components/schemas/PartialWithdrawalTerms' } ]
+          description: >-
+            The partial-withdrawal terms the deposit will be booked on, where the scheme allows
+            partial withdrawal. Recorded on the deposit unchanged, like `prematureWithdrawalTerms`.
+        validFrom: { $ref: '#/components/schemas/Timestamp' }
+        validTill:
+          allOf: [ { $ref: '#/components/schemas/Timestamp' } ]
+          description: '**Mandatory.** Minimum validity 30 minutes — longer weakens issuer rate management, shorter breaks the new-to-bank journey.'
+        bindingConditions:
+          type: array
+          items: { $ref: '#/components/schemas/BindingCondition' }
+        previousQuoteId: { type: string }
+        termsDigest:
+          allOf: [ { $ref: '#/components/schemas/TermsDigest' } ]
+          description: >-
+            The digest of this quote's binding fields. Echoed by the investor app on
+            `application_confirm` and `payment_instruct`, recorded on the application and on
+            the booked deposit.
+        signature:
+          type: string
+          contentEncoding: base64
+          description: >-
+            The issuer's Ed25519 signature over the raw bytes of `termsDigest.value`, made with
+            the signing key named in `signatureKeyId`. Verified exactly as an ONDC message
+            signature is — by Registry lookup — so the quote remains verifiable after it has
+            left the message that carried it.
+        signatureKeyId:
+          type: string
+          pattern: '^[^|]+\|[^|]+\|ed25519$'
+          description: '`<subscriber_id>|<unique_key_id>|ed25519`, the ONDC `keyId` format.'
+          examples: ['fd.examplebank.in|k-2026-09|ed25519']

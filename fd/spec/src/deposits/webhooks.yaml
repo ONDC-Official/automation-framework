@@ -1,0 +1,146 @@
+webhooks:
+  on_deposit_booked:
+    post:
+      tags: [Deposits]
+      summary: 'Deposit booked'
+      description: |
+        **Unsolicited, issuer → investor app.** Journey step 12 and 13.
+
+        Confirmation is not booking. The deposit is created after funds are realised and any
+        remaining verification is complete — up to one business day after realisation — so
+        this arrives on its own clock rather than as the answer to a request.
+
+        The payload carries the `Deposit` with its `issuerReferenceNumber` as the investor
+        will see it, the `valueDate` from which interest accrues, the payout schedule, the
+        **explicit acknowledgement of nominee registration**, and the FD receipt as a
+        `Document`.
+
+        The deposit must appear in the investor app's portfolio **within one business day**.
+        That is a hard SLA, measured at network level, not a best effort.
+      operationId: onDepositBooked
+      x-fd-action: on_deposit_booked
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-37]
+      x-fd-requirements: [FD-MOD-04, FD-MOD-09, FD-DOC-01, FD-LIF-01, FD-LIF-02, FD-SLA-01]
+      x-fd-phase: P0
+      x-fd-sla: 'Deposit creation after funds realised: 1 business day. Portfolio reflection: 1 business day.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [application, deposit, nomineeAcknowledgement]
+                  properties:
+                    application: { $ref: '#/components/schemas/Application' }
+                    deposit: { $ref: '#/components/schemas/Deposit' }
+                    nomineeAcknowledgement: { $ref: '#/components/schemas/NomineeAcknowledgement' }
+                    receipt:
+                      allOf: [ { $ref: '#/components/schemas/Document' } ]
+                      description: 'The FD receipt, type `FD_RECEIPT`.'
+            examples:
+              booked:
+                $ref: '#/components/examples/OnDepositBooked'
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  on_lifecycle_event:
+    post:
+      tags: [Deposits]
+      summary: 'Deposit lifecycle event'
+      description: |
+        **Unsolicited, issuer → investor app.** The carrier for everything that happens to a
+        deposit over its life, so interest payouts, maturity and renewal reach the investor
+        app as they happen rather than being discovered on the next read.
+
+        Notable event semantics:
+
+        - `INTEREST_PAID` carries gross, TDS and net, per payout, for non-cumulative deposits.
+          `INTEREST_ACCRUED` is emitted at least quarterly for cumulative deposits.
+        - `INTEREST_PAYOUT_FAILED` is a **defined event with an owner and a resolution path**.
+          A closed or frozen payout account must not silently swallow a payout.
+        - `MATURITY_DUE` is emitted at a configurable lead time, so the investor can change the
+          maturity instruction while it still matters.
+        - `RENEWED` must state the rate card and bucket applied, the new tenure, the new
+          `depositId` with `parentDepositId` set to the matured deposit, the carried or reset
+          maturity instruction and the new `valueDate`. If the scheme has been withdrawn, the
+          issuer must already have named the substitute scheme or the credit alternative **in
+          the `MATURITY_DUE` event, in advance**. Auto-renewal is a specified operation, not a
+          label.
+        - `TDS_DEDUCTED` is emitted on each deduction, so the investor learns of it when it
+          happens rather than at year end.
+        - `PARTIALLY_WITHDRAWN` is emitted when a partial withdrawal executes. It carries the
+          withdrawal's statement in `partialWithdrawal` — equal to the preview the investor
+          accepted, with the `remainder` — and the `deposit` as it stands afterwards: still
+          `ACTIVE`, with the outstanding `principal`, `originalPrincipal`, the new
+          `partialWithdrawals` entry and the recomputed maturity amount, payout schedule and
+          insurance coverage. Its `documents` are the `PARTIAL_WITHDRAWAL_STATEMENT` and the
+          revised `FD_RECEIPT`. It is an event, not a state.
+
+        Emission is same-business-day; reflection in the investor app is within one business
+        day. An investor app must also reconcile against `deposit_events_read`
+        rather than assuming every push arrived.
+      operationId: onLifecycleEvent
+      x-fd-action: on_lifecycle_event
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: SERVICING
+      x-fd-use-cases: [UC-46, UC-47, UC-48, UC-49, UC-50, UC-51, UC-56, UC-63]
+      x-fd-requirements: [FD-MOD-11, FD-LIF-03, FD-LIF-06, FD-LIF-07, FD-LIF-08, FD-LIF-09, FD-LIF-10, FD-SRV-02, FD-CAP-04, FD-DOC-05]
+      x-fd-phase: P0
+      x-fd-sla: 'Emission: same business day. Reflection by N-01: 1 business day.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [event]
+                  properties:
+                    event: { $ref: '#/components/schemas/LifecycleEvent' }
+                    deposit:
+                      allOf: [ { $ref: '#/components/schemas/Deposit' } ]
+                      description: The deposit in its state after the event. Required on `PARTIALLY_WITHDRAWN`.
+              allOf:
+                - $ref: '#/components/schemas/FromIssuer'
+                - if:
+                    properties:
+                      message:
+                        required: [event]
+                        properties:
+                          event:
+                            required: [eventType]
+                            properties: { eventType: { const: PARTIALLY_WITHDRAWN } }
+                  then:
+                    properties:
+                      message: { required: [deposit] }
+            examples:
+              interestPaid:
+                $ref: '#/components/examples/OnLifecycleEventInterestPaid'
+              partiallyWithdrawn:
+                $ref: '#/components/examples/OnLifecycleEventPartiallyWithdrawn'
+              maturityDue:
+                $ref: '#/components/examples/OnLifecycleEventMaturityDue'
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

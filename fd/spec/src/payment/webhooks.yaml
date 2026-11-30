@@ -1,0 +1,105 @@
+webhooks:
+  on_payment_status:
+    post:
+      tags: [Payment]
+      summary: 'Payment status changed'
+      description: |
+        **Unsolicited, issuer → investor app.** The issuer's own view of the money, which is
+        the only authoritative one.
+
+        `PENDING` has a maximum dwell time, an obliged party and a mandatory terminal outcome.
+        An instruction that has been `PENDING` past that window must produce either a booking
+        or a refund; it may not simply stay pending.
+      operationId: onPaymentStatus
+      x-fd-action: on_payment_status
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-36, UC-41]
+      x-fd-requirements: [FD-PAY-05, FD-PAY-08, FD-PAY-09, FD-REF-04]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [application, paymentInstruction]
+                  properties:
+                    application: { $ref: '#/components/schemas/Application' }
+                    paymentInstruction: { $ref: '#/components/schemas/PaymentInstruction' }
+                    reconciliation: { $ref: '#/components/schemas/ReconciliationObligation' }
+                    error: { $ref: '#/components/schemas/Error' }
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  on_refund_status:
+    post:
+      tags: [Payment]
+      summary: 'Refund status changed'
+      description: |
+        **Unsolicited, issuer → investor app.** `Refund` is a first-class object with its own
+        state machine, SLA and reason code — not a note on a failed application.
+
+        Triggers, all defined in Phase 0, with the issuer obliged in every case:
+
+        | Trigger | SLA |
+        |---|---|
+        | VKYC not completed within the declared window | T+1 business day from expiry |
+        | Funds realised, deposit creation failed | T+1 business day |
+        | KYC rejected after funding | T+1 business day |
+        | Amount mismatch | T+1 business day |
+        | Eligibility rejection after funding | T+1 business day |
+        | Investor cancellation within the permitted window | T+2 business days |
+
+        A refund returns to the **source account**, and its state is visible to the investor
+        app throughout — the investor should never have to telephone a branch to find out
+        where their money is.
+
+        **Miss this webhook and nothing is lost.** `payment_read` on the application returns
+        every refund raised against it, keyed on the `applicationId` the investor app already
+        holds rather than on a `refundId` it would only know from the message it missed.
+      operationId: onRefundStatus
+      x-fd-action: on_refund_status
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-40]
+      x-fd-requirements: [FD-REF-01, FD-REF-02, FD-REF-03, FD-REF-04]
+      x-fd-phase: P0
+      x-fd-obliged-party: N-02 DEPOSIT_ISSUER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [refund]
+                  properties:
+                    refund: { $ref: '#/components/schemas/Refund' }
+                    application: { $ref: '#/components/schemas/Application' }
+            examples:
+              vkycSlaBreach:
+                $ref: '#/components/examples/OnRefundStatus'
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

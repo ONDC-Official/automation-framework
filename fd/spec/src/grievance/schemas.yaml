@@ -1,0 +1,103 @@
+components:
+  schemas:
+    GrievanceBody:
+      type: object
+      title: Grievance message
+      description: >-
+        The body of every grievance message the issuer sends the investor app — the
+        `on_grievance_raise` and `on_grievance_update` callbacks and the `on_grievance_status`
+        webhook. It carries the whole grievance, with its state history.
+      required: [context, fdEnvelope, message]
+      allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+      properties:
+        context: { $ref: '#/components/schemas/Context' }
+        fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+        message:
+          type: object
+          required: [grievance]
+          properties:
+            grievance: { $ref: '#/components/schemas/Grievance' }
+            error: { $ref: '#/components/schemas/Error' }
+
+    # ── Grievance ─────────────────────────────────────────────────────────
+
+    JourneyStage:
+      type: string
+      description: The stage at which the grievance arose. Linking to it is what makes routing and root-cause analysis possible.
+      enum: [DISCOVERY, QUOTE, CONSENT, ELIGIBILITY, KYC, ACCOUNT_LINKAGE, NOMINEE, REVIEW, FUNDING, BOOKING, LIFECYCLE, SERVICING, TAX_AND_DOCUMENTS, CLOSURE]
+
+    GrievanceCategory:
+      type: string
+      description: Each category has a defined default owner, so a grievance is never orphaned between two participants each believing it belongs to the other.
+      enum:
+        - DISCOVERY_OR_MIS_SELLING
+        - QUOTE_DEVIATION
+        - BOOKING_FAILURE
+        - PAYMENT_OR_REFUND
+        - KYC
+        - SERVICING
+        - PAYOUT
+        - TAX_AND_DOCUMENTS
+        - DATA_PROTECTION
+
+    GrievanceSeverity:
+      type: string
+      description: '**Money-stuck grievances are top severity by definition**, not by the discretion of whoever triages them.'
+      enum: [CRITICAL, HIGH, MEDIUM, LOW]
+
+    GrievanceState:
+      type: string
+      enum: [RAISED, ACKNOWLEDGED, IN_PROGRESS, ACTION_REQUIRED, RESOLVED, CLOSED, ESCALATED_IGM, ESCALATED_ODR]
+      x-fd-active-values: [RAISED, ACKNOWLEDGED, IN_PROGRESS, ACTION_REQUIRED, RESOLVED, CLOSED, ESCALATED_IGM]
+      x-fd-reserved-values: [ESCALATED_ODR]
+
+    GrievanceResolution:
+      type: object
+      required: [outcome, resolvedAt]
+      properties:
+        outcome: { type: string, enum: [RESOLVED_IN_FAVOUR, RESOLVED_AGAINST, PARTIALLY_RESOLVED, WITHDRAWN, NO_ACTION_REQUIRED] }
+        resolvedAt: { $ref: '#/components/schemas/Timestamp' }
+        description: { type: string }
+        remedyApplied: { type: string }
+        compensation: { $ref: '#/components/schemas/Money' }
+
+    Grievance:
+      type: object
+      title: Grievance
+      description: >-
+        A complaint, linked to what it is about. The identifier model is what makes that linkage
+        possible; without an application identifier, a complaint about a booking that failed has
+        nothing to point at.
+      required: [grievanceId, subjectType, subjectRef, journeyStage, category, severity, raisedBy, raisedAgainst, state, raisedAt]
+      properties:
+        grievanceId: { type: string }
+        subjectType: { type: string, enum: [APPLICATION, DEPOSIT, SERVICING_REQUEST] }
+        subjectRef: { type: string }
+        journeyStage: { $ref: '#/components/schemas/JourneyStage' }
+        category: { $ref: '#/components/schemas/GrievanceCategory' }
+        severity: { $ref: '#/components/schemas/GrievanceSeverity' }
+        raisedBy: { type: string, format: hostname }
+        raisedByParty: { type: string }
+        raisedAgainst: { type: string, format: hostname }
+        state: { $ref: '#/components/schemas/GrievanceState' }
+        raisedAt: { $ref: '#/components/schemas/Timestamp' }
+        description: { type: string }
+        slaDeadline: { $ref: '#/components/schemas/Timestamp' }
+        obligedParty: { type: string }
+        igmReference: { type: string, description: ONDC IGM routing reference. }
+        subjectStateHistory:
+          type: array
+          description: >-
+            The full state history of the subject, carried with the grievance so the resolving
+            party is not reconstructing the journey from screenshots.
+          items:
+            type: object
+            properties:
+              state: { type: string }
+              at: { $ref: '#/components/schemas/Timestamp' }
+              actor: { type: string }
+              action: { type: string }
+        resolution: { $ref: '#/components/schemas/GrievanceResolution' }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/Document' }

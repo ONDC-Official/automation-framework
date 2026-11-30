@@ -1,0 +1,67 @@
+components:
+  examples:
+    GrantConsentRequest:
+      summary: Eligibility check and booking, both naming this issuer
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: consent_grant
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: c1d2e3f4-5566-4778-8899-aabbccddeeff
+          timestamp: '2026-09-17T10:19:02.000+05:30'
+          ttl: PT30S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: SYNC
+          originatorRole: INVESTOR_APP
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412 }
+        message:
+          consents:
+            - consentId: CNS-EXAPP-0001
+              applicationId: APP-EXAPP-2026-0917-004412
+              grantedBy: PTY-1
+              grantedTo: fd.examplebank.in
+              purpose: ELIGIBILITY_CHECK
+              dataCategories: [IDENTITY]
+              validFrom: '2026-09-17T10:19:02.000+05:30'
+              validUntil: '2026-09-17T11:19:02.000+05:30'
+              state: GRANTED
+              capturedBy: fd.exampledistributor.in
+              capturedAt: '2026-09-17T10:19:01.000+05:30'
+              capturedMode: IN_APP_CHECKBOX
+              declarationTextVersion: consent-text-v2.1-en-IN
+              evidenceRef: EVD-EXAPP-88213
+              retentionPolicy: { retentionPeriod: P30D }
+              withdrawalConsequences:
+                - dataCategory: IDENTITY
+                  consequence: PROCESSING_STOPS
+                  explanation: The existing-customer check will not be performed or repeated.
+              dataFiduciary: fd.examplebank.in
+            - consentId: CNS-EXAPP-0002
+              applicationId: APP-EXAPP-2026-0917-004412
+              grantedBy: PTY-1
+              grantedTo: fd.examplebank.in
+              purpose: DEPOSIT_BOOKING
+              dataCategories: [IDENTITY, CONTACT, ADDRESS, FINANCIAL_ACCOUNT, TAX]
+              validFrom: '2026-09-17T10:19:02.000+05:30'
+              validUntil: '2027-09-17T10:19:02.000+05:30'
+              state: GRANTED
+              capturedBy: fd.exampledistributor.in
+              capturedAt: '2026-09-17T10:19:01.000+05:30'
+              capturedMode: IN_APP_CHECKBOX
+              declarationTextVersion: consent-text-v2.1-en-IN
+              evidenceRef: EVD-EXAPP-88214
+              withdrawalConsequences:
+                - dataCategory: FINANCIAL_ACCOUNT
+                  consequence: CANNOT_BE_UNWOUND
+                  explanation: >-
+                    Once the deposit is booked it is a contract with the bank; withdrawing consent
+                    does not close it. Use premature withdrawal instead.
+              dataFiduciary: fd.examplebank.in

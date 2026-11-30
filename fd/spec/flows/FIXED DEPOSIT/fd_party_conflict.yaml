@@ -1,0 +1,37 @@
+meta:
+  domain: ONDC:FIS14:FD
+  version: 0.1.4
+  flowId: fd_party_conflict
+  usecase: FIXED DEPOSIT
+  description: "Scenario 37, a second party_submit with a different PAN (issuer under test): FD-PROTOCOL-0012 with a fieldPath, and the established PAN stands"
+  underTest:
+    - DEPOSIT_ISSUER
+  tags:
+    - WORKBENCH
+steps:
+  - api: consent_grant
+    description: Grant consent
+  - api: quote_request
+    description: Request a binding quote
+  - api: application_create
+    description: Create an application
+  - api: on_application_create
+    description: Application accepted, or rejected with a coded reason
+  - api: eligibility_check
+    description: Check existing-customer status
+  - api: on_eligibility_check
+    description: ETB/NTB outcome
+  - api: party_submit
+    description: Submit the applicant
+  - api: on_party_submit
+    description: Parties accepted, or ACTION_REQUIRED naming what to correct
+  - api: party_submit
+    description: A second party_submit with a different PAN (scenario 37)
+    scenario:
+      mutate:
+        - $.message.parties[0].identifiers[0].value="ABCPX9999Z"
+      expectError: FD-PROTOCOL-0012
+  - api: on_party_submit
+    description: "The issuer refuses it: FD-PROTOCOL-0012 with a fieldPath; the established PAN stands"
+  - api: application_read
+    description: "Read the application back: the established PAN stands"

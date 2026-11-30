@@ -11,24 +11,24 @@
  *                        (`FLOW_STATUS_<txId>::<subscriberUrl>`) goes back to AVAILABLE once a
  *                        message the workbench sent is answered.
  *   mock service's part  POST flows/new, POST flows/proceed, GET flows/current-status, with the
- *                        mock's mapper and dispatch rules (mapper.ts). The workbench's own steps
- *                        are sent by its FD counterparty: as issuer, the simulator answers by
- *                        itself; as investor app, each request is built with the coverage
- *                        journey's builders (fd-scenarios Kit), carrying the flow's transaction_id.
+ *                        mock's mapper and dispatch rules (mapper.ts), over the session's flows
+ *                        (the FD build's, from the config service, as for any domain). The
+ *                        workbench's own steps are sent by its FD counterparty (steps.ts): as
+ *                        investor app, each request; as issuer, the webhooks the flow names (its
+ *                        callbacks the issuer answers by itself).
  */
 import { randomUUID } from "node:crypto";
 import type { Evidence, Exchange, JsonObject } from "@ondc-fd/fd-edge";
 import { uriWithin } from "@ondc-fd/fd-edge";
-import { Kit } from "@ondc-fd/fd-scenarios";
 import type { RunTarget } from "@ondc-fd/fd-scenarios";
 import type { Route } from "@ondc-fd/fd-routes";
 import type { PlaygroundParts } from "../scenarios.ts";
 import { scenarioTarget } from "../scenarios.ts";
-import type { Flow } from "./flows.ts";
-import { fdFlows } from "./flows.ts";
 import type { ApiData, FlowStatus, TransactionCache } from "./mapper.ts";
 import { buildFlowMap, DISPATCH, nextStep } from "./mapper.ts";
 import type { RedisClient } from "./redis.ts";
+import type { Carry, FlowConfig as Flow } from "./steps.ts";
+import { BEFORE_PARTICIPANT_STEP, ISSUER_SCRIPTS, learn, newCarry, sendInvestorStep, sendIssuerStep } from "./steps.ts";
 
 /** The website's session record (Redis `<sessionId>`), as the website's backend writes it. */
 interface SessionCache {
@@ -79,22 +79,7 @@ const parse = (text: string): JsonObject => {
   }
 };
 
-/** What the investor-app side carries across a session's flows (the booked deposit, consents). */
-interface Carry {
-  quote?: JsonObject;
-  applicationId?: string;
-  version: number;
-  resumeToken?: string;
-  consents: Record<string, string>;
-  depositId?: string;
-  deposit?: JsonObject;
-  servicingRequestId?: string;
-  grievanceId?: string;
-  documentId?: string;
-}
-
 export class WorkbenchEngine {
-  readonly flows: Flow[];
   private readonly o: EngineOptions;
   /** subscriberUrl → its session, for sessions this engine has seen. */
   private readonly sessions = new Map<string, { sessionId: string; npType: "BAP" | "BPP" }>();
@@ -104,13 +89,16 @@ export class WorkbenchEngine {
   private readonly current = new Map<string, string>();
   /** applicationId / depositId → transaction (webhooks carry their own transaction_id). */
   private readonly txOfObject = new Map<string, { sub: string; tx: string }>();
-  /** sessionId → what the workbench's investor app carries between flows. */
+  /** transaction → what the workbench's investor app has learnt in that flow. */
   private readonly carry = new Map<string, Carry>();
+  /** transaction → the workbench step it last sent, so a step that did not move the flow is not re-sent on its own. */
+  private readonly lastSent = new Map<string, string>();
+  /** Scenario set-ups already done (transaction|step). */
+  private readonly prepared = new Set<string>();
   private readonly queue = new Map<string, Promise<unknown>>();
 
   constructor(o: EngineOptions) {
     this.o = o;
-    this.flows = fdFlows(o.routes);
     o.evidence.onRecord((e) => void this.serial(`record`, () => this.onExchange(e)).catch(() => {}));
   }
 
@@ -159,6 +147,8 @@ export class WorkbenchEngine {
     await this.o.redis.setJson(this.txKey(tx, sub), t);
     await this.bind(sessionId, flowId, tx);
     this.current.set(sub, tx);
+    // The participant is the investor app: the workbench's issuer sends this flow's issuer-initiated steps when it reaches them.
+    if (npType === "BAP") this.o.parts().issuer?.script(tx, ISSUER_SCRIPTS[flowId] ?? {});
     return t;
   }
 
@@ -197,7 +187,9 @@ export class WorkbenchEngine {
       for (const sub of this.sessions.keys()) if (uriWithin(e.url, sub)) return sub;
       return undefined;
     }
-    const claimed = typeof ctx[e.role === "investor-app" ? "bpp_uri" : "bap_uri"] === "string" ? String(ctx[e.role === "investor-app" ? "bpp_uri" : "bap_uri"]) : undefined;
+    // The participant is the other end: the issuer (bpp_uri) when the workbench's investor app receives.
+    const field = e.role === "INVESTOR_APP" || e.role === "investor-app" ? "bpp_uri" : "bap_uri";
+    const claimed = typeof ctx[field] === "string" ? String(ctx[field]) : undefined;
     if (claimed) {
       for (const sub of this.sessions.keys()) if (claimed === sub || uriWithin(claimed, sub)) return sub;
       return undefined;
@@ -218,6 +210,11 @@ export class WorkbenchEngine {
     const linked = [corr["applicationId"], corr["depositId"]].map((v) => (typeof v === "string" ? this.txOfObject.get(v) : undefined)).find((v) => v && v.sub === sub);
     let tx = (typeof ctx["transaction_id"] === "string" ? (ctx["transaction_id"] as string) : undefined) ?? e.transactionId;
     let t = tx ? await this.o.redis.getJson<TransactionCache>(this.txKey(tx, sub)) : null;
+    if (!t && tx && e.direction === "in") {
+      // The participant starts a flow: the request the waiting flow expects.
+      const hit = await this.takeExpectation(sub, e.action);
+      if (hit) t = await this.newTransaction(hit.sessionId, hit.flowId, tx, sub, known.npType, "default");
+    }
     if (!t && linked) {
       // A webhook carries its own transaction_id: it belongs to the flow its application or deposit is in.
       tx = linked.tx;
@@ -227,18 +224,17 @@ export class WorkbenchEngine {
       tx = this.current.get(sub);
       t = tx ? await this.o.redis.getJson<TransactionCache>(this.txKey(tx, sub)) : null;
     }
-    if (!t && tx && e.direction === "in") {
-      // The participant starts a flow: the request the waiting flow expects.
-      const hit = await this.takeExpectation(sub, e.action);
-      if (hit) t = await this.newTransaction(hit.sessionId, hit.flowId, tx, sub, known.npType, "default");
-    }
     if (!t || !tx) return;
 
     const payloadId = randomUUID();
     const answer = parse(e.responseBody);
     const response: unknown = e.responseBody ? (Object.keys(answer).length ? answer : e.responseBody) : { status: e.status, error: e.error ?? null };
-    const timestamp = typeof ctx["timestamp"] === "string" ? (ctx["timestamp"] as string) : e.at;
-    const messageId = typeof ctx["message_id"] === "string" ? (ctx["message_id"] as string) : (e.messageId ?? `${e.method} ${e.url} ${e.seq}`);
+    // A deliberate replay (scenario 35) is a step of its own in its flow, placed when it happened: the
+    // history reducer would otherwise fold it into the original, whose message_id and timestamp it repeats.
+    const replay = e.edit?.startsWith("replay") === true;
+    const timestamp = !replay && typeof ctx["timestamp"] === "string" ? (ctx["timestamp"] as string) : e.at;
+    const sentId = typeof ctx["message_id"] === "string" ? (ctx["message_id"] as string) : (e.messageId ?? `${e.method} ${e.url} ${e.seq}`);
+    const messageId = replay ? `${sentId}#replay` : sentId;
     const entry: ApiData = { entryType: "API", action: e.action, payloadId, messageId, response, timestamp };
     t.apiList.push(entry);
     t.latestAction = e.action;
@@ -249,11 +245,11 @@ export class WorkbenchEngine {
     for (const id of [corr["applicationId"], corr["depositId"], obj(obj(answer["message"])["application"])["applicationId"], obj(obj(req["message"])["application"])["applicationId"]]) {
       if (typeof id === "string") this.txOfObject.set(id, { sub, tx });
     }
-    this.learn(t.sessionId, e, req, answer);
+    if (known.npType === "BPP") learn(this.carryOf(tx), e, true);
     await this.store(t.sessionId ?? known.sessionId, t.flowId, tx, e, req, answer, payloadId, messageId);
 
-    // A message from the participant moves the flow on (the mock's manual/:action → actUponFlow).
-    if (e.direction === "in" && t.sessionId) void this.serial(`flow:${tx}`, () => this.act(t!.sessionId!, tx!, sub)).catch(() => {});
+    // A message moves the flow on (the mock's manual/:action → actUponFlow, and its own steps' completion).
+    if (t.sessionId) void this.serial(`flow:${tx}`, () => this.act(t!.sessionId!, tx!, sub)).catch(() => {});
   }
 
   /** The payload, kept in automation-db as api-service keeps it. */
@@ -282,23 +278,9 @@ export class WorkbenchEngine {
     }
   }
 
-  /** What the workbench's investor app needs from the participant's answers, carried across flows. */
-  private learn(sessionId: string | undefined, e: Exchange, req: JsonObject, answer: JsonObject) {
-    if (!sessionId) return;
-    const c = this.carryOf(sessionId);
-    const m = e.direction === "in" ? obj(req["message"]) : obj(answer["message"]);
-    const app = obj(m["application"]);
-    if (typeof app["version"] === "number") c.version = app["version"] as number;
-    if (typeof app["resumeToken"] === "string") c.resumeToken = app["resumeToken"] as string;
-    if (isObj(m["deposit"]) && typeof m["deposit"]["depositId"] === "string") {
-      c.deposit = m["deposit"];
-      c.depositId = m["deposit"]["depositId"] as string;
-    }
-    if (Array.isArray(m["documents"]) && isObj(m["documents"][0])) c.documentId = String((m["documents"][0] as JsonObject)["documentId"]);
-  }
-  private carryOf(sessionId: string): Carry {
-    let c = this.carry.get(sessionId);
-    if (!c) this.carry.set(sessionId, (c = { version: 1, consents: {} }));
+  private carryOf(tx: string): Carry {
+    let c = this.carry.get(tx);
+    if (!c) this.carry.set(tx, (c = newCarry()));
     return c;
   }
 
@@ -311,7 +293,7 @@ export class WorkbenchEngine {
     this.remember(sessionId, s);
     const t = await this.o.redis.getJson<TransactionCache>(this.txKey(tx, s.subscriberUrl));
     if (!t) throw new HttpError(500, `Transaction not found: ${tx}`);
-    const flow = s.flowConfigs[t.flowId] ?? this.flows.find((f) => f.id === t.flowId);
+    const flow = s.flowConfigs[t.flowId];
     if (!flow) throw new HttpError(500, `Flow not found: ${t.flowId}`);
     return buildFlowMap(t, flow, await this.flowStatus(tx, s.subscriberUrl));
   }
@@ -347,28 +329,35 @@ export class WorkbenchEngine {
     const t = await this.o.redis.getJson<TransactionCache>(this.txKey(tx, sub));
     if (!s || !t) return undefined;
     const flow = s.flowConfigs[t.flowId];
-    return flow ? this.actOn(sessionId, s, flow, tx, t, false) : undefined;
+    return flow ? this.actOn(sessionId, s, flow, tx, t, false, true) : undefined;
   }
 
   /** process-flow.ts actOnFlowService, for FD steps (no forms, inputs or extras). */
-  private async actOn(sessionId: string, s: SessionCache, flow: Flow, tx: string, t: TransactionCache, fresh: boolean): Promise<ActionResponse> {
+  private async actOn(sessionId: string, s: SessionCache, flow: Flow, tx: string, t: TransactionCache, fresh: boolean, auto = false): Promise<ActionResponse> {
     const sub = s.subscriberUrl;
     const status = await this.flowStatus(tx, sub);
     if (status === "SUSPENDED") return { success: false, message: "Flow is suspended, cannot process further" };
     const next = nextStep(buildFlowMap(t, flow, status));
     if (next && DISPATCH.has(next.status) && status === "AVAILABLE") {
-      // The workbench's step. As issuer its simulator answers by itself; as investor app, send it.
-      if (s.npType === "BAP") return { success: true, message: "server is now responding with the mock data", jobIds: [] };
+      // The workbench's step. As issuer, a callback is answered by the issuer itself; anything else is sent.
+      if (s.npType === "BAP" && !this.isWebhook(next.actionType)) return { success: true, message: "server is now responding with the mock data", jobIds: [] };
+      // Sent already and the flow did not move (refused, or not recognised): Proceed tries again, auto does not.
+      if (auto && this.lastSent.get(tx) === next.actionId) return { success: true, message: "No actionable step for this subscriber" };
+      this.lastSent.set(tx, next.actionId);
       if (fresh) await this.newTransaction(sessionId, flow.id, tx, sub, s.npType, "manual");
       const jobId = randomUUID();
       await this.setFlowStatus(tx, sub, "WORKING");
-      void this.dispatch(sessionId, s, flow, tx, next.actionId).finally(async () => {
+      void this.dispatch(sessionId, s, flow, tx, next.actionId).then(async (sent) => {
+        // What was sent is in the transaction before the flow moves on (records are queued as they happen).
+        await this.serial("record", async () => {});
         await this.setFlowStatus(tx, sub, "AVAILABLE");
-        // A request the workbench sent is done: carry on (the next step may be the workbench's again).
-        await this.serial(`flow:${tx}`, () => this.act(sessionId, tx, sub)).catch(() => {});
+        // A step the workbench sent is done: carry on (the next step may be the workbench's again).
+        // One it could not send stays next, for Proceed to try again.
+        if (sent) await this.serial(`flow:${tx}`, () => this.act(sessionId, tx, sub)).catch(() => {});
       });
       return { success: true, message: "server is now responding with the mock data", jobIds: [jobId] };
     }
+    if (next?.status === "LISTENING" && s.npType === "BAP") this.prepare(flow.id, tx, next.actionId);
     if (next?.status === "LISTENING" && next.expect && t.sessionId) {
       try {
         await this.expect(sub, flow.id, sessionId, next.actionType);
@@ -382,172 +371,48 @@ export class WorkbenchEngine {
     return { success: true, message: "No actionable step for this subscriber" };
   }
 
-  // ── the workbench's investor app, step by step ─────────────────────────────────────────
+  // ── the workbench's own steps ─────────────────────────────────────────────────────────
 
+  private isWebhook(action: string) {
+    return this.o.routes.find((r) => r.action === action)?.kind === "webhook";
+  }
+
+  /** Scenario set-up before the participant's step (scenario 6: the quote expires first). */
+  private prepare(flowId: string, tx: string, stepKey: string) {
+    const what = BEFORE_PARTICIPANT_STEP[flowId]?.[stepKey];
+    if (!what || this.prepared.has(`${tx}|${stepKey}`)) return;
+    const issuer = this.o.parts().issuer;
+    const applicationId = issuer?.applicationIn(tx);
+    if (!issuer || !applicationId) return;
+    this.prepared.add(`${tx}|${stepKey}`);
+    if (what === "expireQuote") issuer.expireQuote(applicationId);
+  }
+
+  /** The participant's counterpart: the workbench's issuer, or the participant issuer as the workbench's investor app sees it. */
   private target(s: SessionCache): RunTarget {
     const parts = this.o.parts();
+    if (s.npType === "BAP") return scenarioTarget(parts);
     const p = parts.participants().find((x) => x.subscriber_url === s.subscriberUrl || (s.subscriberId && x.subscriber_id === s.subscriberId));
     if (!p) throw new Error(`${s.subscriberUrl} is not in the workbench's Registry`);
     return scenarioTarget(parts, p.subscriber_id);
   }
 
-  private async dispatch(sessionId: string, s: SessionCache, flow: Flow, tx: string, stepKey: string): Promise<void> {
+  private async dispatch(_sessionId: string, s: SessionCache, flow: Flow, tx: string, stepKey: string): Promise<boolean> {
     const step = flow.sequence.find((x) => x.key === stepKey);
-    if (!step) return;
-    const target = this.target(s);
-    const k = new FlowKit(target, tx);
-    const c = this.carryOf(sessionId);
-    const pan = "ZZZPZ9999Z";
-    const sim = target.simulator;
-    const m = (body: JsonObject) => body["message"] as JsonObject;
-    const needDeposit = () => {
-      if (!c.depositId) throw new Error("no deposit booked in this session yet: run the Booking flow first");
-      return c.depositId;
-    };
-    const purposeOf: Record<string, string> = { consent_grant_eligibility: "ELIGIBILITY_CHECK", consent_grant_kyc: "KYC", consent_grant_booking: "DEPOSIT_BOOKING", consent_grant_servicing: "SERVICING" };
-    const guarded = (action: string, change: (msg: JsonObject) => void = () => {}) => {
-      const body = k.onApplication(action, c.applicationId!, c.quote!, c.version);
-      change(m(body));
-      return k.send(action, body, { params: { applicationId: c.applicationId! } });
-    };
-
-    switch (step.type) {
-      case "quote_request": {
-        const { quote } = await k.quote();
-        c.quote = quote;
-        break;
+    if (!step) return false;
+    try {
+      if (s.npType === "BAP") {
+        const issuer = this.o.parts().issuer;
+        if (!issuer) throw new Error("the workbench has no issuer of its own");
+        await sendIssuerStep(this.target(s), issuer, flow.id, step, tx);
+      } else {
+        await sendInvestorStep(this.target(s), this.carryOf(tx), flow.id, step, tx);
       }
-      case "quote_read":
-        await k.send("quote_read", {}, { params: { quoteId: String(c.quote?.["quoteId"]) } });
-        break;
-      case "consent_grant": {
-        const purpose = purposeOf[step.key] ?? "DEPOSIT_BOOKING";
-        const g = await k.grant(c.applicationId ?? `APP-SW-${randomUUID().slice(0, 8)}`, purpose);
-        c.consents[purpose] = g.consentId;
-        break;
-      }
-      case "application_create": {
-        const applicationId = `APP-SC-${randomUUID().slice(0, 8).toUpperCase()}`;
-        const body = sim.compose("application_create", { applicationId, quoteId: String(c.quote?.["quoteId"]) });
-        const app = obj(m(body)["application"]);
-        app["depositTerms"] = { ...obj(app["depositTerms"]), principal: structuredClone(c.quote!["requestedAmount"]!), tenure: structuredClone(c.quote!["tenure"]!), payoutFrequency: c.quote!["payoutFrequency"]! };
-        c.applicationId = applicationId;
-        c.version = 1;
-        this.txOfObject.set(applicationId, { sub: s.subscriberUrl, tx });
-        await k.send("application_create", body);
-        break;
-      }
-      case "application_read":
-        await k.send("application_read", {}, { params: { applicationId: c.applicationId! } });
-        break;
-      case "application_resume": {
-        const body = sim.compose("application_resume", { applicationId: c.applicationId! });
-        m(body)["resumeToken"] = c.resumeToken ?? "";
-        await k.send("application_resume", body, { params: { applicationId: c.applicationId! } });
-        break;
-      }
-      case "eligibility_check":
-        await guarded("eligibility_check", (msg) => Object.assign(msg, { consentId: c.consents["ELIGIBILITY_CHECK"], identifiers: [{ type: "PAN", value: pan }] }));
-        break;
-      case "party_submit":
-      case "kyc_initiate":
-      case "kyc_assertion_submit":
-      case "account_link":
-      case "nominee_register":
-      case "application_confirm":
-      case "payment_instruct":
-      case "application_cancel":
-        await guarded(step.type);
-        break;
-      case "payment_report":
-        await guarded("payment_report", (msg) => {
-          msg["paymentInstructionId"] = "PAY-SW-REPORT";
-        });
-        break;
-      case "kyc_status_read": {
-        const body = sim.compose("kyc_status_read");
-        Object.assign(m(body), { consentId: c.consents["KYC"], identifiers: [{ type: "PAN", value: pan }] });
-        await k.send("kyc_status_read", body, { params: { issuerSubscriberId: target.issuer.subscriberId } });
-        break;
-      }
-      case "payment_read":
-        await k.send("payment_read", {}, { params: { applicationId: c.applicationId! } });
-        break;
-      case "deposit_read":
-      case "deposit_accrual_read":
-      case "deposit_events_read":
-      case "document_list":
-        await k.send(step.type, {}, { params: { depositId: needDeposit() } });
-        break;
-      case "document_read":
-        if (!c.documentId) throw new Error("no document listed yet");
-        await k.send("document_read", {}, { params: { documentId: c.documentId } });
-        break;
-      case "portfolio_query": {
-        const body = sim.compose("portfolio_query");
-        Object.assign(m(body), { consentId: c.consents["SERVICING"], identifiers: [{ type: "PAN", value: pan }] });
-        await k.send("portfolio_query", body);
-        break;
-      }
-      case "servicing_request_preview": {
-        const d = c.deposit ?? {};
-        const from = Date.parse(`${String(d["valueDate"])}T00:00:00Z`);
-        const to = Date.parse(`${String(d["maturityDate"])}T00:00:00Z`);
-        const date = Number.isFinite(from) && Number.isFinite(to) && to > from ? new Date(from + Math.floor((to - from) / 86_400_000 / 2) * 86_400_000).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
-        await k.preview(needDeposit(), { requestType: "PREMATURE_FULL_WITHDRAWAL", requestedEffectiveDate: date });
-        break;
-      }
-      case "servicing_request_create": {
-        const depositId = needDeposit();
-        const body = sim.compose("servicing_request_create", { depositId });
-        c.servicingRequestId = `SRQ-SW-${randomUUID().slice(0, 8).toUpperCase()}`;
-        Object.assign(obj(m(body)["servicingRequest"]), { depositId, servicingRequestId: c.servicingRequestId });
-        await k.send("servicing_request_create", body, { params: { depositId } });
-        break;
-      }
-      case "servicing_request_read":
-        await k.send("servicing_request_read", {}, { params: { servicingRequestId: c.servicingRequestId ?? "" } });
-        break;
-      case "consent_withdraw": {
-        const id = c.consents["DEPOSIT_BOOKING"] ?? "";
-        await k.send("consent_withdraw", sim.compose("consent_withdraw", { consentId: id }), { params: { consentId: id } });
-        break;
-      }
-      case "grievance_raise": {
-        c.grievanceId = `GRV-SW-${randomUUID().slice(0, 8).toUpperCase()}`;
-        const body = sim.compose("grievance_raise");
-        Object.assign(obj(m(body)["grievance"]), { grievanceId: c.grievanceId, raisedAgainst: target.issuer.subscriberId, raisedBy: target.edge.identity("INVESTOR_APP").subscriberId, subjectType: c.depositId ? "DEPOSIT" : "APPLICATION", subjectRef: c.depositId ?? c.applicationId ?? "" });
-        await k.send("grievance_raise", body);
-        break;
-      }
-      case "grievance_read":
-        await k.send("grievance_read", {}, { params: { grievanceId: c.grievanceId ?? "" } });
-        break;
-      case "grievance_update":
-        await k.send("grievance_update", sim.compose("grievance_update", { grievanceId: c.grievanceId ?? "" }), { params: { grievanceId: c.grievanceId ?? "" } });
-        break;
-      case "sla_escalation": {
-        const body = sim.compose("sla_escalation");
-        Object.assign(m(body), { subjectType: "GRIEVANCE", subjectRef: c.grievanceId ?? "" });
-        await k.send("sla_escalation", body);
-        break;
-      }
-      default:
-        throw new Error(`the workbench's investor app does not send ${step.type}`);
+      return true;
+    } catch (e) {
+      console.error(`[workbench] ${flow.id} ${step.key}: ${(e as Error).message}`);
+      return false;
     }
-  }
-}
-
-/** The coverage journey's builders, every message carrying the flow's transaction_id. */
-class FlowKit extends Kit {
-  private readonly tx: string;
-  constructor(t: RunTarget, tx: string) {
-    super(t, t.evidence.since(0).at(-1)?.seq ?? 0);
-    this.tx = tx;
-  }
-  override send(action: string, body: JsonObject, opts: Parameters<Kit["send"]>[2] = {}) {
-    if (Object.keys(body).length > 0) body["context"] = { ...obj(body["context"]), transaction_id: this.tx };
-    return super.send(action, body, opts);
   }
 }
 

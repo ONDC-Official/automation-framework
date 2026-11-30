@@ -1,0 +1,256 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # DEPOSITS — the booked instrument
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /deposits/query:
+    post:
+      tags: [Deposits]
+      operationId: queryPortfolio
+      summary: 'List deposits'
+      description: |
+        The portfolio read, and the call that makes deposits portable between investor apps.
+
+        A deposit is addressable and readable by **any investor app the investor has
+        authorised — not only the app that booked it.** An app that did not originate the
+        deposit presents a `GRANTED` consent with purpose `SERVICING` naming this issuer, and
+        the issuer serves the read. Without this, an investor who stops using one app loses
+        the servicing surface for a deposit that may have four more years to run.
+
+        A consolidated view **across** issuers is a Phase 1 network service; this call is
+        per-issuer.
+      x-fd-action: portfolio_query
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: SERVICING
+      x-fd-use-cases: [UC-44]
+      x-fd-requirements: [FD-MOD-10, FD-GOV-04]
+      x-fd-phase: P0
+      parameters:
+        - $ref: '#/components/parameters/GatewayAuthorization'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [consentId, identifiers]
+                  properties:
+                    consentId: { type: string, description: 'A GRANTED consent with purpose SERVICING naming this issuer.' }
+                    identifiers:
+                      type: array
+                      minItems: 1
+                      items: { $ref: '#/components/schemas/Identifier' }
+                    states:
+                      type: array
+                      items: { $ref: '#/components/schemas/DepositState' }
+                    page:
+                      type: object
+                      properties:
+                        pageNumber: { type: integer, minimum: 1, default: 1 }
+                        pageSize: { type: integer, minimum: 1, maximum: 200, default: 25 }
+      responses:
+        '200':
+          description: The investor's deposits at this issuer. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [deposits, totalCount]
+                        properties:
+                          deposits:
+                            type: array
+                            items: { $ref: '#/components/schemas/Deposit' }
+                          totalCount: { type: integer }
+                          aggregateInsuranceExposure:
+                            allOf: [ { $ref: '#/components/schemas/InsuranceCoverage' } ]
+                            description: >-
+                              Phase 1. Aggregate deposit-insurance exposure per depositor per bank.
+                              Reserved here so its later arrival is additive.
+                            x-fd-phase: P1
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /deposits/{depositId}:
+    parameters:
+      - $ref: '#/components/parameters/DepositId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Deposits]
+      operationId: readDeposit
+      summary: 'Get a deposit'
+      description: |
+        The full instrument: principal, absolute rate, effective yield, tenure and compounding
+        as typed objects; `bookingDate` and `valueDate` as **distinct fields with distinct
+        meanings** — interest accrues from `valueDate`, and a specification that offers both
+        dates without a transition rule invites two implementations to disagree about money;
+        the payout schedule; the masked linked account; the tax profile; the registered
+        nomination or the opt-out; the per-deposit insurance coverage statement; and
+        `parentDepositId`, set on renewal, linking a deposit to the matured one it succeeded.
+      x-fd-action: deposit_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: SERVICING
+      x-fd-use-cases: [UC-44, UC-73]
+      x-fd-requirements: [FD-MOD-09, FD-MOD-10, FD-LIF-01, FD-LIF-02, FD-PAY-04]
+      x-fd-phase: P0
+      x-fd-sla: P95 ≤ 2s
+      responses:
+        '200':
+          description: The deposit. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [deposit]
+                        properties:
+                          deposit: { $ref: '#/components/schemas/Deposit' }
+                  - $ref: '#/components/schemas/Ack'
+              examples:
+                activeCumulative:
+                  $ref: '#/components/examples/ReadDepositResponse'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /deposits/{depositId}/accrued-interest:
+    parameters:
+      - $ref: '#/components/parameters/DepositId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Deposits]
+      operationId: readAccruedInterest
+      summary: 'Get accrued interest'
+      description: |
+        Accrued interest is readable **on demand** for any `ACTIVE` deposit — not only at
+        payout, and not only at year end.
+
+        The computation is normative — the interest computation stated in `Compounding`, run
+        from `valueDate` to `asOf` on the deposit's outstanding principal — so the number here
+        and the number in the issuer's own statement are the same number. After a partial
+        withdrawal the accrual base is the remaining principal.
+      x-fd-action: deposit_accrual_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: SERVICING
+      x-fd-use-cases: [UC-46]
+      x-fd-requirements: [FD-LIF-04, FD-LIF-05]
+      x-fd-phase: P0
+      parameters:
+        - name: asOf
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/Date' }
+          description: Defaults to today.
+      responses:
+        '200':
+          description: Accrual position. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [depositId, asOf, accruedGross, tdsDeducted, accruedNet]
+                        properties:
+                          depositId: { type: string }
+                          asOf: { $ref: '#/components/schemas/Date' }
+                          accruedGross: { $ref: '#/components/schemas/Money' }
+                          tdsDeducted: { $ref: '#/components/schemas/Money' }
+                          accruedNet: { $ref: '#/components/schemas/Money' }
+                          dayCountConvention: { $ref: '#/components/schemas/DayCountConvention' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /deposits/{depositId}/events:
+    parameters:
+      - $ref: '#/components/parameters/DepositId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Deposits]
+      operationId: readLifecycleEvents
+      summary: 'Get deposit events'
+      description: |
+        Everything that has happened to the deposit since booking: accruals, payouts, failed
+        payouts, TDS deductions, maturity notice, maturity, renewal, pre-closure, closure.
+
+        `LifecycleEvent` is the single typed carrier for all of it, so an investor app can
+        render a deposit's whole history without inferring anything. Events are emitted by the
+        issuer on the same business day and must be reflected in the investor app within one
+        business day.
+
+        This read is the backstop for a missed webhook. A conformant investor app reconciles
+        against it rather than assuming every push arrived.
+      x-fd-action: deposit_events_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: SERVICING
+      x-fd-use-cases: [UC-46, UC-47, UC-48, UC-49, UC-50, UC-51, UC-63]
+      x-fd-requirements: [FD-MOD-11, FD-LIF-03, FD-LIF-06, FD-LIF-07, FD-SLA-01]
+      x-fd-phase: P0
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/Timestamp' }
+        - name: eventTypes
+          in: query
+          required: false
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/LifecycleEventType' }
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Events, oldest first. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [events]
+                        properties:
+                          events:
+                            type: array
+                            items: { $ref: '#/components/schemas/LifecycleEvent' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

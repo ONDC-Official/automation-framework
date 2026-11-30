@@ -5,7 +5,7 @@
 import type { Evidence, FdEdge, Identity, MemoryRegistry } from "@ondc-fd/fd-edge";
 import type { ErrorCodes } from "@ondc-fd/fd-errors";
 import type { RunTarget } from "@ondc-fd/fd-scenarios";
-import type { Simulator, TestClock } from "@ondc-fd/fd-simulator";
+import type { IssuerModel, Simulator, TestClock } from "@ondc-fd/fd-simulator";
 import type { Participant } from "./state.ts";
 
 export interface PlaygroundParts {
@@ -17,6 +17,8 @@ export interface PlaygroundParts {
   clock: TestClock;
   identities: Record<"DEPOSIT_ISSUER" | "INDEX" | "INVESTOR_APP", Identity>;
   participants: () => Participant[];
+  /** The playground's own issuer (FD on the Beckn workbench scripts its issuer-initiated steps). */
+  issuer?: IssuerModel;
   /** The playground issuer's worked-journey PAN, which it holds a relationship for. */
   knownPan?: string;
 }

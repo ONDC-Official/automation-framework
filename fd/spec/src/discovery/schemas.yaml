@@ -1,0 +1,665 @@
+components:
+  schemas:
+    # ── Scheme and rate card ──────────────────────────────────────────────
+
+    ProductClass:
+      type: string
+      description: >-
+        Complete in Phase 0. Accepted in Phase 0: `REGULAR` only, callable. `TAX_SAVER`,
+        `NON_CALLABLE` and `BULK` arrive in Phase 1 as populations of shapes already present;
+        `RECURRING` and `FLEXI` are Phase 2 because each needs an instalment or sweep construct
+        the term-deposit model does not contain, and building it speculatively would be
+        guessing.
+      enum: [REGULAR, TAX_SAVER, NON_CALLABLE, BULK, RECURRING, FLEXI]
+      x-fd-active-values: [REGULAR]
+      x-fd-reserved-values: [TAX_SAVER, NON_CALLABLE, BULK, RECURRING, FLEXI]
+
+    PayoutFrequency:
+      type: string
+      enum: [MONTHLY, QUARTERLY, HALF_YEARLY, ANNUAL, CUMULATIVE]
+
+    MaturityOption:
+      type: string
+      description: >-
+        The issuer's supported set, deliberately distinct in name and type from the investor's
+        chosen `maturityInstruction`. Conflating "what this product can do" with "what this
+        investor asked for" is how a renewal ends up happening that nobody instructed.
+      enum: [AUTO_RENEW_PRINCIPAL, AUTO_RENEW_PRINCIPAL_AND_INTEREST, CREDIT_TO_LINKED_ACCOUNT]
+
+    AmountBounds:
+      type: object
+      description: Declarative and machine-checkable, so an investor app can validate before it contacts the issuer.
+      required: [min, currency]
+      properties:
+        min: { $ref: '#/components/schemas/Money' }
+        max: { $ref: '#/components/schemas/Money' }
+        multiples: { $ref: '#/components/schemas/Money' }
+        currency: { type: string, const: INR }
+
+    PenaltyBasis:
+      type: string
+      title: Penalty basis
+      description: |
+        How a withdrawal penalty is charged.
+
+        - `RATE_REDUCTION` — the rate is reduced by `penaltyValue`, a `Rate`. The penalty is
+          already inside the reduced rate, so a preview's `penaltyApplied` is informational:
+          the interest forgone.
+        - `FLAT_FEE` — `penaltyValue`, a `Money`, is deducted from the payout.
+        - `NONE` — no penalty.
+      enum: [RATE_REDUCTION, FLAT_FEE, NONE]
+
+    WithdrawalRateBasis:
+      type: string
+      title: Withdrawal rate basis
+      description: |
+        Which rate a withdrawn amount earns for the period it actually ran.
+
+        - `CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY` — the rate the deposit's booked rate card
+          (`Deposit.rateCardId`) gives a deposit of the run period, in the amount slab
+          `rateSlabBasis` names, less the penalty. A bank pays "the rate applicable to the
+          amount and period for which the deposit remained with the bank" (RBI Commercial Banks
+          – Interest Rate on Deposits Directions 2025, ¶10(1)).
+        - `LOWEST_CARD_RATE_LESS_PENALTY` — the lowest rate on the booked rate card, less the
+          penalty: the NBFC-D fallback where the card has no rate for the run period (NBFC
+          Public Deposits Directions 2025, ¶40).
+        - `NO_INTEREST` — nothing for the period run.
+      enum: [CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY, NO_INTEREST, LOWEST_CARD_RATE_LESS_PENALTY]
+
+    WithdrawalBand:
+      type: object
+      title: Withdrawal band
+      description: >-
+        How a withdrawal is priced once the deposit has run **at least `holdingFrom` and less
+        than `holdingTo`**, measured from `valueDate` to the withdrawal's effective date with
+        the date arithmetic a tenure uses. An absent `holdingTo` runs to maturity. The bands of
+        one set do not overlap.
+      required: [holdingFrom, rateApplicable, penaltyBasis]
+      properties:
+        holdingFrom: { $ref: '#/components/schemas/Tenure' }
+        holdingTo: { $ref: '#/components/schemas/Tenure' }
+        rateApplicable: { $ref: '#/components/schemas/WithdrawalRateBasis' }
+        penaltyBasis: { $ref: '#/components/schemas/PenaltyBasis' }
+        penaltyValue:
+          description: A `Rate` under `RATE_REDUCTION`, a `Money` under `FLAT_FEE`, absent under `NONE`.
+          oneOf:
+            - { $ref: '#/components/schemas/Rate' }
+            - { $ref: '#/components/schemas/Money' }
+        label:
+          type: string
+          description: Display text for the band, such as "181 days to 1 year". Explanatory only — the typed fields are normative.
+      allOf:
+        - if: { required: [penaltyBasis], properties: { penaltyBasis: { const: RATE_REDUCTION } } }
+          then: { required: [penaltyValue], properties: { penaltyValue: { $ref: '#/components/schemas/Rate' } } }
+        - if: { required: [penaltyBasis], properties: { penaltyBasis: { const: FLAT_FEE } } }
+          then: { required: [penaltyValue], properties: { penaltyValue: { $ref: '#/components/schemas/Money' } } }
+        - if: { required: [penaltyBasis], properties: { penaltyBasis: { const: NONE } } }
+          then: { not: { required: [penaltyValue] } }
+
+    EmergencyWithdrawalTerms:
+      type: object
+      title: Emergency withdrawal terms
+      description: |
+        The route an NBFC-D offers **inside its lock-in** (NBFC Public Deposits Directions 2025,
+        ¶37). An individual depositor may withdraw up to `maxPercentOfPrincipal` of the
+        principal or `maxAmount`, whichever is lower, without interest (`EMERGENCY_EXPENSE`);
+        the whole principal for a critical illness where `fullPrincipalForCriticalIllness` is
+        true (`CRITICAL_ILLNESS`); and a deposit of `fullPrincipalUpTo` or less, in aggregate,
+        in full. A bank declares `available: false` or leaves the block out.
+
+        **The evidence never travels in a payload.** A critical illness is health data. The
+        issuer collects what it needs through `ActionRequired.actionUrl`, on its own surface,
+        and the protocol carries only the `WithdrawalBasis` the depositor chose.
+      required: [available]
+      properties:
+        available: { type: boolean }
+        maxPercentOfPrincipal: { type: number, minimum: 0, maximum: 100, examples: [50] }
+        maxAmount: { $ref: '#/components/schemas/Money' }
+        fullPrincipalForCriticalIllness: { type: boolean }
+        fullPrincipalUpTo: { $ref: '#/components/schemas/Money' }
+
+    PrematureWithdrawalTerms:
+      type: object
+      title: Premature withdrawal terms
+      description: |
+        **A typed object, not an array of prose strings.** Two implementations must compute the
+        same penalty.
+
+        **Bands.** `bands` prices a withdrawal by how long the deposit has run, one
+        `WithdrawalBand` per holding period. Without `bands`, the top-level `rateApplicable`,
+        `penaltyBasis` and `penaltyValue` are the single band that applies throughout; with
+        `bands`, they are absent.
+
+        **Before anything is priced**, three different terms decide three different things:
+        `Scheme.lockInPeriod` whether anything may be withdrawn at all, `minimumHoldingPeriod`
+        whether the issuer accepts the request, and `noInterestBefore` whether the run so far
+        earns anything. A withdrawal before `noInterestBefore` earns no interest, whatever the
+        band.
+
+        **Which rate.** The run period is priced from the rate card the deposit was booked on
+        (`Deposit.rateCardId`), in the amount slab `rateSlabBasis` names. A bank pays the rate
+        applicable to the amount and period for which the deposit remained with it (RBI
+        Commercial Banks – Interest Rate on Deposits Directions 2025, ¶10(1)). An NBFC-D pays no
+        interest on a withdrawal between three and six months and 2 % below the run-period rate
+        after that (NBFC Public Deposits Directions 2025, ¶40) — a `NO_INTEREST` band and a
+        `RATE_REDUCTION` band of 2.00, with `LOWEST_CARD_RATE_LESS_PENALTY` where the card has
+        no rate for the run period.
+
+        **Disclosed at booking, binding after it.** These terms are quoted on the `Quote` and
+        recorded on the `Deposit`. A withdrawal is never priced on worse terms than the
+        deposit's own, and a penalty component they do not disclose is never charged.
+      required: [allowed]
+      properties:
+        allowed: { type: boolean }
+        minimumHoldingPeriod:
+          allOf: [ { $ref: '#/components/schemas/Tenure' } ]
+          description: The issuer accepts no withdrawal request before the deposit has run this long. Absent means none.
+        noInterestBefore:
+          allOf: [ { $ref: '#/components/schemas/Tenure' } ]
+          description: >-
+            A withdrawal before the deposit has run this long is allowed, but earns no interest
+            (for a bank, RBI Commercial Banks – Interest Rate on Deposits Directions 2025, ¶10(2)).
+        bands:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/WithdrawalBand' }
+          description: The pricing by holding period, in ascending order, without overlap.
+        penaltyBasis:
+          allOf: [ { $ref: '#/components/schemas/PenaltyBasis' } ]
+          description: The single-band shorthand, when `bands` is absent.
+        penaltyValue:
+          description: A `Rate` when `penaltyBasis` is RATE_REDUCTION, a `Money` when FLAT_FEE.
+          oneOf:
+            - { $ref: '#/components/schemas/Rate' }
+            - { $ref: '#/components/schemas/Money' }
+        rateApplicable:
+          allOf: [ { $ref: '#/components/schemas/WithdrawalRateBasis' } ]
+          description: The single-band shorthand, when `bands` is absent. Which rate applies to the period actually run.
+        rateSlabBasis:
+          type: string
+          enum: [ORIGINAL_PRINCIPAL, AMOUNT_WITHDRAWN]
+          description: >-
+            Which amount slab of the booked rate card prices the run period: the deposit's
+            original principal, or the amount being withdrawn. For a full withdrawal they are the
+            same amount.
+        emergencyWithdrawal: { $ref: '#/components/schemas/EmergencyWithdrawalTerms' }
+      allOf:
+        - if: { required: [bands] }
+          then:
+            not:
+              anyOf:
+                - required: [rateApplicable]
+                - required: [penaltyBasis]
+                - required: [penaltyValue]
+
+    RemainderTreatment:
+      type: string
+      title: Remainder treatment
+      description: |
+        What happens to the principal a partial withdrawal leaves behind. Declared by the issuer
+        and disclosed at booking (`PartialWithdrawalTerms.remainderTreatment`).
+
+        - `CONTINUES_AT_CONTRACTED_RATE` — the remainder carries on as if it had been booked for
+          that amount on the original `valueDate`, at the contracted rate, to the original
+          maturity date. The `depositId` is unchanged.
+        - `REPRICED_FOR_REMAINING_AMOUNT` — the same, at the rate the booked rate card gives the
+          remaining amount for the original tenure. The `depositId` is unchanged.
+        - `REBOOKED` — the deposit closes, with `closure.successorDepositId`, and the remainder
+          is booked as a new deposit carrying `parentDepositId`, on the terms the preview's
+          `remainder` states.
+      enum: [CONTINUES_AT_CONTRACTED_RATE, REPRICED_FOR_REMAINING_AMOUNT, REBOOKED]
+
+    PartialWithdrawalTerms:
+      type: object
+      title: Partial withdrawal terms
+      description: |
+        Whether, how much and how often part of the **principal** may be withdrawn while the rest
+        stays on deposit (UC-56). Active from 0.1.3 for the sole resident holder. Declared on the
+        `Scheme`, quoted on the `Quote` and recorded on the `Deposit`, which is held to them.
+
+        An amount is always principal: the investor asks for ₹1,00,000 of principal and the
+        preview states the interest it earned, any interest recovered, and the net payable.
+        `allowed: true` here and `PARTIAL_WITHDRAWAL` in `capabilities.servicingActionsSupported`
+        go together; the schema checks it on `Scheme`.
+
+        The issuer checks every request against these terms and rejects, with a `fieldPath`:
+        below `minimumWithdrawal` (`WITHDRAWAL_BELOW_MINIMUM`); above `maximumWithdrawal`
+        (`WITHDRAWAL_ABOVE_MAXIMUM`); not in `multiples` (`WITHDRAWAL_NOT_IN_MULTIPLES`);
+        leaving less than `minimumRemainingBalance` — or, where that is absent, the scheme's
+        `amountBounds.min` (`REMAINDER_BELOW_MINIMUM`). Beyond `maxWithdrawals` it rejects with
+        `WITHDRAWAL_LIMIT_REACHED`; inside `minimumHoldingPeriod` or the scheme's lock-in, with
+        `WITHIN_LOCK_IN`; on a payout frequency outside `payoutFrequenciesEligible`, with
+        `PARTIAL_WITHDRAWAL_NOT_PERMITTED`.
+      x-fd-phase: P0
+      properties:
+        allowed: { type: boolean, default: false }
+        minimumWithdrawal:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: The least principal one withdrawal may take.
+        maximumWithdrawal:
+          type: object
+          description: The most principal one withdrawal may take. Where both are given, the lower binds.
+          properties:
+            amount: { $ref: '#/components/schemas/Money' }
+            percentOfPrincipal:
+              type: number
+              minimum: 0
+              maximum: 100
+              description: Of the deposit's original principal.
+        multiples:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: A withdrawal is a whole multiple of this.
+        minimumRemainingBalance:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: The least principal a withdrawal may leave. Absent means the scheme's `amountBounds.min`.
+        maxWithdrawals:
+          type: object
+          description: How many partial withdrawals a deposit may have.
+          properties:
+            perDeposit: { type: integer, minimum: 1 }
+            perFinancialYear: { type: integer, minimum: 1 }
+        minimumHoldingPeriod:
+          allOf: [ { $ref: '#/components/schemas/Tenure' } ]
+          description: The issuer accepts no partial withdrawal before the deposit has run this long.
+        withdrawnPortionTerms:
+          allOf: [ { $ref: '#/components/schemas/PrematureWithdrawalTerms' } ]
+          description: >-
+            How the withdrawn principal is priced. **Absent means the deposit's own
+            `prematureWithdrawalTerms`**, band for band.
+        remainderTreatment: { $ref: '#/components/schemas/RemainderTreatment' }
+        payoutFrequenciesEligible:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/PayoutFrequency' }
+          description: The payout frequencies a deposit may have and still be partly withdrawn. Absent means all.
+        charges:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: A charge per partial withdrawal, deducted from the payout. Absent means none.
+        cutOffTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: >-
+            IST, `HH:MM`. A request received after it takes effect on the next business day, and
+            the preview's `asOfDate` says so.
+          examples: ['15:00']
+      if:
+        required: [allowed]
+        properties: { allowed: { const: true } }
+      then:
+        required: [remainderTreatment]
+
+    DepositInsurance:
+      type: object
+      description: >-
+        Whether the deposit is insured, under which scheme and up to what limit. A covered
+        deposit always states its `coverageLimit`. An NBFC-D deposit is not covered.
+      required: [covered]
+      properties:
+        covered: { type: boolean }
+        scheme: { type: string, examples: [DICGC] }
+        coverageLimit: { $ref: '#/components/schemas/Money' }
+      if:
+        required: [covered]
+        properties: { covered: { const: true } }
+      then:
+        required: [coverageLimit]
+
+    SpecialOffer:
+      type: object
+      description: 'Typed, with its own validity window. Not a bare display string.'
+      required: [tagType, description, validFrom, validTo]
+      properties:
+        tagType: { type: string, enum: [LIMITED_PERIOD, FESTIVE, SPECIAL_TENURE, STAFF_ONLY, DIGITAL_ONLY] }
+        description: { type: string }
+        validFrom: { $ref: '#/components/schemas/Timestamp' }
+        validTo: { $ref: '#/components/schemas/Timestamp' }
+
+    SchemeCapabilities:
+      type: object
+      title: Scheme capability flags
+      description: >-
+        Wherever behaviour varies by issuer, there is a flag here to read. A buyer app must
+        never attempt an operation to learn whether it is supported.
+      required:
+        - entityClassesAccepted
+        - kycMethodsAccepted
+        - paymentModesAccepted
+        - servicingActionsSupported
+        - vkycSequencing
+        - etbCheckSupported
+        - nomination
+        - autoRenewalSupported
+        - loanAgainstDepositSupported
+      properties:
+        entityClassesAccepted:
+          type: array
+          items: { $ref: '#/components/schemas/EntityClass' }
+          description: >-
+            The classes this scheme accepts for a `HOLDER` or `OPERATOR` party. **It never
+            governs a nominee or an appointee**, whose classes the nomination rules fix (see
+            `Party`): a scheme that accepts only `INDIVIDUAL_RESIDENT` holders still accepts a
+            minor nominee.
+        kycMethodsAccepted:
+          type: array
+          items: { $ref: '#/components/schemas/KycMethod' }
+        paymentModesAccepted:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentMode' }
+        servicingActionsSupported:
+          type: array
+          items: { $ref: '#/components/schemas/ServicingRequestType' }
+        vkycSequencing:
+          type: string
+          enum: [BEFORE_FUNDING, AFTER_FUNDING, EITHER, NOT_REQUIRED]
+          description: >-
+            Declared per scheme with a **published** SLA window. If VKYC is not completed within
+            it the application moves to `REFUND_PENDING` with an obliged party and its own SLA.
+        vkycWindow:
+          type: string
+          description: 'ISO 8601 duration or business-day expression. Published, never issuer-private.'
+          examples: [P2BD]
+        kycWaiverRule:
+          allOf: [ { $ref: '#/components/schemas/KycWaiverRule' } ]
+          description: >-
+            The conditions under which the video KYC leg is waived. Declared so an investor app
+            can state the journey's friction before starting one.
+        etbCheckSupported: { type: boolean }
+        nomination:
+          allOf: [ { $ref: '#/components/schemas/NominationCapability' } ]
+          description: >-
+            What this scheme accepts in a nomination: how many nominees, which modes, whether a
+            minor nominee needs an appointee, and how the depositor may authenticate.
+        autoRenewalSupported: { type: boolean }
+        loanAgainstDepositSupported: { type: boolean }
+        sameDayCancellationAfterBooking:
+          type: object
+          description: Whether cancellation is permitted after booking but before `valueDate`, and on what terms.
+          properties:
+            allowed: { type: boolean }
+            terms: { type: string }
+
+    NominationCapability:
+      type: object
+      title: Nomination capability
+      description: |
+        What this scheme's issuer accepts in a nomination, declared so an investor app collects
+        a nomination the issuer will accept instead of learning the limits by rejection (DP-5).
+
+        A bank may accept up to four nominees, simultaneous or successive (Banking Companies
+        (Nomination) Rules 2025, r.2(1)). An NBFC-D currently accepts one, because the NBFC
+        Public Deposits Directions 2025 ¶50 still point to the 1985 Rules.
+      required: [maxNominees, modesSupported, authenticationMethodsAccepted]
+      properties:
+        maxNominees:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: >-
+            The issuer's ceiling, within the statutory ceiling of four that `Nomination` enforces.
+            A nomination over it is rejected with `NOMINEE_LIMIT_EXCEEDED`.
+        modesSupported:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/NominationMode' }
+          description: A nomination in any other mode is rejected with `NOMINATION_MODE_NOT_SUPPORTED`.
+        appointeeForMinorNominee:
+          type: string
+          enum: [OPTIONAL, REQUIRED]
+          default: OPTIONAL
+          description: >-
+            `OPTIONAL` is the protocol's position: the depositor *may* appoint (Banking Regulation
+            Act s.45ZA(3); Banking Companies (Nomination) Rules 2025, r.2(6)). `REQUIRED` is an
+            issuer's stricter policy, under which a minor nominee without an appointee is
+            rejected with `APPOINTEE_REQUIRED`.
+        authenticationMethodsAccepted:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/NominationAuthenticationMethod' }
+          description: >-
+            How a depositor may authenticate a nomination with this issuer. Any other method is
+            rejected with `NOMINATION_AUTHENTICATION_INSUFFICIENT`.
+
+    KycWaiverRule:
+      type: object
+      title: KYC waiver rule
+      description: |
+        **New in 0.1.1.** The conditions under which an issuer waives the video KYC leg,
+        declared in the catalog so an investor app can predict the journey's friction before it
+        starts one.
+
+        An issuer that waives on no terms sets `waiverAvailable: false`. An issuer that never
+        requires VKYC declares `vkycSequencing: NOT_REQUIRED` on `SchemeCapabilities` instead.
+
+        Without this, the waiver rule has nowhere to live: every issuer implements it as an
+        out-of-band exception and every investor app discovers it by failing — which is exactly
+        the "declared, never discovered at runtime" rule (DP-5) being broken on the one dimension
+        the investor feels most.
+      required: [waiverAvailable]
+      properties:
+        waiverAvailable: { type: boolean }
+        maxAmount:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: The deposit amount at or below which the leg is waived.
+        maxTenure:
+          allOf: [ { $ref: '#/components/schemas/Tenure' } ]
+          description: The tenure at or below which the leg is waived.
+        firstDepositExcluded:
+          type: boolean
+          default: false
+          description: >-
+            True where the waiver never applies to an investor's first deposit with this issuer,
+            however small.
+        existingRelationshipRequired:
+          type: boolean
+          default: false
+          description: True where the waiver applies only to an existing-to-bank investor.
+        conditionsText:
+          type: string
+          description: >-
+            Human-readable statement of the rule for investor-facing display. Explanatory only —
+            the typed fields above are normative.
+
+    Scheme:
+      type: object
+      title: Scheme
+      description: |
+        The issuer-owned product **blueprint**. **It carries no price.**
+
+        Separating the blueprint from the priced offer is what lets an issuer revise rates
+        weekly without touching the product, and what makes like-for-like comparison across
+        issuers possible.
+      required: [schemeId, issuerSubscriberId, name, version, productClass, tenureOptions, amountBounds, payoutFrequencies, compounding, maturityOptionsSupported, prematureWithdrawal, depositInsurance, capabilities, effectiveFrom]
+      properties:
+        schemeId: { type: string }
+        issuerSubscriberId: { type: string, format: hostname }
+        name: { type: string }
+        description: { type: string }
+        version: { type: string }
+        productClass: { $ref: '#/components/schemas/ProductClass' }
+        tenureOptions:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Tenure' }
+          description: '**Never free text.**'
+        amountBounds: { $ref: '#/components/schemas/AmountBounds' }
+        payoutFrequencies:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PayoutFrequency' }
+        compounding: { $ref: '#/components/schemas/Compounding' }
+        maturityOptionsSupported:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/MaturityOption' }
+        prematureWithdrawal: { $ref: '#/components/schemas/PrematureWithdrawalTerms' }
+        partialWithdrawal: { $ref: '#/components/schemas/PartialWithdrawalTerms' }
+        depositInsurance: { $ref: '#/components/schemas/DepositInsurance' }
+        lockInPeriod:
+          allOf: [ { $ref: '#/components/schemas/Tenure' } ]
+          description: |
+            **Nothing may be withdrawn before it ends** — neither the whole deposit nor any
+            part of it. Absent means no lock-in. An `NBFC_D` scheme declares at least three
+            months, because every NBFC-D public deposit has a three-month lock-in (NBFC Public
+            Deposits Directions 2025, ¶35). The exceptions are the depositor's death and, for an
+            NBFC-D, the emergency route (`prematureWithdrawal.emergencyWithdrawal`). A request
+            inside it is rejected with `WITHIN_LOCK_IN`.
+
+            Three terms, three meanings, never interchangeable:
+
+            | Term | Declared on | Before it ends |
+            |---|---|---|
+            | `lockInPeriod` | `Scheme` | Nothing may be withdrawn |
+            | `minimumHoldingPeriod` | `PrematureWithdrawalTerms`, `PartialWithdrawalTerms` | The issuer accepts no request |
+            | `noInterestBefore` | `PrematureWithdrawalTerms` | A withdrawal is allowed but earns no interest |
+        capabilities: { $ref: '#/components/schemas/SchemeCapabilities' }
+        specialOffer: { $ref: '#/components/schemas/SpecialOffer' }
+        effectiveFrom: { $ref: '#/components/schemas/Timestamp' }
+        effectiveTo: { $ref: '#/components/schemas/Timestamp' }
+        signature:
+          type: string
+          description: The issuer's signature over the canonicalised scheme, so an indexed copy is verifiable.
+        extensions: { $ref: '#/components/schemas/Extensions' }
+      # Partial withdrawal is declared in two places, and the two must agree.
+      if:
+        required: [partialWithdrawal]
+        properties:
+          partialWithdrawal:
+            required: [allowed]
+            properties: { allowed: { const: true } }
+      then:
+        properties:
+          capabilities:
+            properties:
+              servicingActionsSupported: { contains: { const: PARTIAL_WITHDRAWAL } }
+      else:
+        properties:
+          capabilities:
+            properties:
+              servicingActionsSupported: { not: { contains: { const: PARTIAL_WITHDRAWAL } } }
+
+    CustomerCategory:
+      type: string
+      description: >-
+        A **pricing dimension**, not an investor attribute. In discovery it is a filter; in a
+        quote it is a claim the issuer confirms against a verified attribute. `NRI` is reserved
+        and activated in Phase 1.
+      enum: [GENERAL, SENIOR_CITIZEN, SUPER_SENIOR, STAFF, EXISTING_CUSTOMER, NRI]
+      x-fd-active-values: [GENERAL, SENIOR_CITIZEN, SUPER_SENIOR, STAFF, EXISTING_CUSTOMER]
+      x-fd-reserved-values: [NRI]
+
+    RateBucket:
+      type: object
+      title: Rate bucket
+      required: [tenureFrom, tenureTo, customerCategory, callable, payoutFrequency, interestRate, effectiveYield, compounding]
+      properties:
+        tenureFrom: { $ref: '#/components/schemas/Tenure' }
+        tenureTo: { $ref: '#/components/schemas/Tenure' }
+        amountSlabFrom: { $ref: '#/components/schemas/Money' }
+        amountSlabTo: { $ref: '#/components/schemas/Money' }
+        customerCategory: { $ref: '#/components/schemas/CustomerCategory' }
+        callable:
+          type: boolean
+          description: 'Phase 0 prices callable deposits only; `false` is reserved for Phase 1 `NON_CALLABLE`.'
+        payoutFrequency: { $ref: '#/components/schemas/PayoutFrequency' }
+        interestRate:
+          allOf: [ { $ref: '#/components/schemas/Rate' } ]
+          description: '**Always absolute.** A senior-citizen premium is its own bucket, never a delta.'
+        effectiveYield:
+          allOf: [ { $ref: '#/components/schemas/Rate' } ]
+          description: >-
+            **Mandatory on every bucket**, computed by the normative interest computation (step
+            4 in `Compounding`). Cross-issuer comparison is the network's core value
+            proposition and is not achievable with an optional, undefined yield.
+        compounding: { $ref: '#/components/schemas/Compounding' }
+
+    RateCard:
+      type: object
+      title: Rate card
+      description: >-
+        A published, signed, versioned price matrix for one scheme. A rate revision is a **new
+        rate card**, not a rewrite of the scheme. Superseded cards are never overwritten and
+        remain retrievable for dispute forensics.
+      required: [rateCardId, issuerSubscriberId, schemeId, effectiveFrom, publishedAt, buckets]
+      properties:
+        rateCardId: { type: string }
+        issuerSubscriberId: { type: string, format: hostname }
+        schemeId: { type: string }
+        effectiveFrom: { $ref: '#/components/schemas/Timestamp' }
+        effectiveTo: { $ref: '#/components/schemas/Timestamp' }
+        publishedAt: { $ref: '#/components/schemas/Timestamp' }
+        buckets:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/RateBucket' }
+        signature: { type: string }
+
+    DiscoveryFilters:
+      type: object
+      title: Discovery filters
+      description: >-
+        **Query parameters, not investor identity.** Nothing here identifies a person. Every
+        field is optional: supply only the ones that narrow the query.
+      properties:
+        tenureFrom: { $ref: '#/components/schemas/Tenure' }
+        tenureTo: { $ref: '#/components/schemas/Tenure' }
+        amount:
+          allOf: [ { $ref: '#/components/schemas/Money' } ]
+          description: Selects the applicable amount slab. An intended amount, not a declared balance.
+        minimumInterestRate: { $ref: '#/components/schemas/Rate' }
+        customerCategory:
+          allOf: [ { $ref: '#/components/schemas/CustomerCategory' } ]
+          description: '"Show me this pricing", not "this investor is this".'
+        payoutFrequency: { $ref: '#/components/schemas/PayoutFrequency' }
+        productClass: { $ref: '#/components/schemas/ProductClass' }
+        issuerSubscriberIds:
+          type: array
+          items: { type: string, format: hostname }
+        issuerLicenceTypes:
+          type: array
+          items: { type: string, enum: [SCB, SFB, NBFC_D] }
+        insuredOnly: { type: boolean }
+        callableOnly: { type: boolean, default: true }
+        partialWithdrawalAllowed:
+          type: boolean
+          description: '`true` returns only schemes that allow partial withdrawal; `false`, only schemes that do not.'
+
+    DiscoveryResult:
+      type: object
+      title: Discovery result
+      description: >-
+        One scheme-and-bucket pair from one issuer, with an indicative price. It states, always,
+        what kind of entity the issuer is and whether the deposit is insured: an NBFC-D deposit
+        is not covered by deposit insurance, and the schema says so.
+      required: [issuerSubscriberId, issuerName, issuerLicenceType, schemeId, schemeName, bucket, rateCardId, depositInsurance, indicative]
+      properties:
+        issuerSubscriberId: { type: string, format: hostname }
+        issuerName: { type: string }
+        issuerLicenceType: { type: string, enum: [SCB, SFB, NBFC_D] }
+        schemeId: { type: string }
+        schemeName: { type: string }
+        schemeVersion: { type: string }
+        bucket: { $ref: '#/components/schemas/RateBucket' }
+        rateCardId: { type: string }
+        rateCardEffectiveFrom: { $ref: '#/components/schemas/Timestamp' }
+        depositInsurance: { $ref: '#/components/schemas/DepositInsurance' }
+        specialOffer: { $ref: '#/components/schemas/SpecialOffer' }
+        partialWithdrawalAllowed:
+          type: boolean
+          description: Whether the scheme allows part of the principal to be withdrawn. The terms are on the scheme.
+        indicative:
+          type: boolean
+          const: true
+          description: >-
+            Always `true`. An indexed rate is a copy and may have drifted; only a `Quote` binds.
+            An investor app must label it as indicative and must not present it as a bookable
+            commitment.
+      if:
+        required: [issuerLicenceType]
+        properties: { issuerLicenceType: { const: NBFC_D } }
+      then:
+        properties:
+          depositInsurance:
+            properties: { covered: { const: false } }

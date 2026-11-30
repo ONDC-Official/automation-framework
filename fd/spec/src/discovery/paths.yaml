@@ -1,0 +1,282 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # DISCOVERY — Investor App reads the index. No investor data.
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /discovery/schemes/query:
+    servers:
+      - url: https://{indexUrl}/fd/v0.1
+        description: The ONDC FD catalog index, operated by N-04 NETWORK_ADMIN.
+        variables:
+          indexUrl:
+            default: index.fd.ondc.org
+    post:
+      tags: [Discovery]
+      operationId: queryDiscovery
+      summary: 'Search deposits across issuers'
+      description: |
+        The one call behind "show me deposits" and "compare these". It returns matching
+        scheme-and-bucket pairs across every participating issuer, ranked on the requested
+        sort, each carrying the absolute `interestRate` and the mandatory `effectiveYield`
+        that make the comparison like-for-like.
+
+        **This call carries no investor data.** `customerCategory` here is a *filter*, not an
+        assertion about a person: passing `SENIOR_CITIZEN` means "show me senior-citizen
+        pricing", not "this investor is 60+". Age-derived pricing is only ever established
+        later, against a verified date of birth, at quote time.
+
+        Every rate returned is **indicative** and `indicative` is set `true` on each result.
+        An investor app must label them as such and must not present an indexed rate as a
+        bookable commitment. Only a `Quote` binds.
+
+        **Every filter is optional, and so is `filters` itself.** Omit it, or send it empty,
+        to browse the whole index: every indexed scheme-and-bucket pair, ranked on `sort` and
+        paged. Each filter supplied narrows the result set. An absent `filters` is treated as
+        an empty one, so `callableOnly` still defaults to `true`.
+
+        It is a `POST` because the query is a structured body, not because it changes
+        anything; the operation is safe, cacheable by the caller and carries no side effect.
+      x-fd-action: discovery_schemes_query
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: INDEX
+      x-fd-action-group: DISCOVERY
+      x-fd-use-cases: [UC-01, UC-02]
+      x-fd-requirements: [FD-PRD-05, FD-PRD-07, FD-PRD-08, DP-9, FD-NFR-02]
+      x-fd-phase: P0
+      x-fd-sla: P95 ≤ 1s
+      parameters:
+        - $ref: '#/components/parameters/GatewayAuthorization'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  properties:
+                    filters:
+                      allOf: [ { $ref: '#/components/schemas/DiscoveryFilters' } ]
+                      description: >-
+                        Optional. Omit it to query the whole index; an absent `filters` is
+                        treated as an empty one.
+                    sort:
+                      type: string
+                      default: EFFECTIVE_YIELD_DESC
+                      enum: [EFFECTIVE_YIELD_DESC, INTEREST_RATE_DESC, TENURE_ASC, ISSUER_NAME_ASC]
+                    page:
+                      type: object
+                      properties:
+                        pageNumber: { type: integer, minimum: 1, default: 1 }
+                        pageSize: { type: integer, minimum: 1, maximum: 200, default: 25 }
+            examples:
+              oneYearAboveSevenPercent:
+                $ref: '#/components/examples/DiscoveryQueryRequest'
+      responses:
+        '200':
+          description: Matching indicative offers. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [results, totalCount, indexAsOf]
+                        properties:
+                          results:
+                            type: array
+                            items: { $ref: '#/components/schemas/DiscoveryResult' }
+                          totalCount: { type: integer }
+                          indexAsOf:
+                            { $ref: '#/components/schemas/Timestamp',
+                              description: 'The index freshness watermark. An index is a copy; this states how stale it may be.' }
+                  - $ref: '#/components/schemas/Ack'
+              examples:
+                twoIssuers:
+                  $ref: '#/components/examples/DiscoveryQueryResponse'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /discovery/schemes/{schemeId}:
+    servers:
+      - url: https://{indexUrl}/fd/v0.1
+        description: The ONDC FD catalog index, operated by N-04 NETWORK_ADMIN.
+        variables:
+          indexUrl:
+            default: index.fd.ondc.org
+    parameters:
+      - $ref: '#/components/parameters/SchemeId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Discovery]
+      operationId: readScheme
+      summary: 'Get a deposit product'
+      description: |
+        The full blueprint for one product: tenure options as typed objects, machine-checkable
+        amount bounds, the compounding basis and day-count convention that make yields
+        comparable, the lock-in, the typed premature- and partial-withdrawal terms, the
+        deposit-insurance statement, and the capability block a buyer app must read before it
+        starts a journey — including what the issuer accepts in a nomination.
+
+        The `version` query parameter retrieves a superseded version for dispute forensics.
+      x-fd-action: discovery_scheme_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: INDEX
+      x-fd-action-group: DISCOVERY
+      x-fd-use-cases: [UC-01, UC-02, UC-06, UC-56]
+      x-fd-requirements: [FD-MOD-05, FD-MOD-06, FD-CAP-01, FD-CAP-04]
+      x-fd-phase: P0
+      parameters:
+        - name: version
+          in: query
+          required: false
+          schema: { type: string }
+          description: Retrieve a specific (possibly superseded) scheme version. Omit for current.
+      responses:
+        '200':
+          description: The scheme. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [scheme]
+                        properties:
+                          scheme: { $ref: '#/components/schemas/Scheme' }
+                  - $ref: '#/components/schemas/Ack'
+              examples:
+                bank:
+                  $ref: '#/components/examples/ReadSchemeResponse'
+                nbfc:
+                  $ref: '#/components/examples/ReadSchemeNbfcResponse'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /discovery/rate-cards/{rateCardId}:
+    servers:
+      - url: https://{indexUrl}/fd/v0.1
+        description: The ONDC FD catalog index, operated by N-04 NETWORK_ADMIN.
+        variables:
+          indexUrl:
+            default: index.fd.ondc.org
+    parameters:
+      - name: rateCardId
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Discovery]
+      operationId: readRateCard
+      summary: 'Get a rate card'
+      description: |
+        Rate cards are never deleted and never silently overwritten. A superseded card stays
+        retrievable by `rateCardId` for the full retention period, which is what makes a
+        later dispute about "what was the advertised rate on that Tuesday" answerable from
+        evidence rather than from memory.
+      x-fd-action: discovery_ratecard_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: INDEX
+      x-fd-action-group: DISCOVERY
+      x-fd-use-cases: [UC-01, UC-02, UC-05]
+      x-fd-requirements: [FD-PRD-04]
+      x-fd-phase: P0
+      responses:
+        '200':
+          description: The rate card. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [rateCard]
+                        properties:
+                          rateCard: { $ref: '#/components/schemas/RateCard' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /discovery/capability-profiles/{subscriberId}:
+    servers:
+      - url: https://{indexUrl}/fd/v0.1
+        description: The ONDC FD catalog index, operated by N-04 NETWORK_ADMIN.
+        variables:
+          indexUrl:
+            default: index.fd.ondc.org
+    parameters:
+      - name: subscriberId
+        in: path
+        required: true
+        schema: { type: string, format: hostname }
+        description: The participant's ONDC Registry `subscriber_id` (an FQDN).
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Discovery]
+      operationId: readCapabilityProfile
+      summary: 'Get an issuer''s capabilities'
+      description: |
+        What a counterparty supports, before any journey starts: action groups, roles held,
+        KYC methods accepted, payment modes, servicing actions, VKYC sequencing, grievance
+        nodal contact and conformance certificate reference.
+
+        This is the call that makes `DP-5` enforceable. An issuer receiving an action outside
+        its declaration returns a `PARTICIPANT` class error and the network records a
+        conformance defect **against the caller** — so reading this is not optional diligence,
+        it is how a caller stays certified.
+
+        Only the investor app sends this; every action has one direction, because the ONDC
+        gateway routes on the action name. An issuer reads an investor app's declared action
+        groups from the app's Registry profile, not through a protocol call.
+      x-fd-action: discovery_capability_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: INDEX
+      x-fd-action-group: DISCOVERY
+      x-fd-use-cases: [UC-06]
+      x-fd-requirements: [FD-PAR-03, FD-PAR-06, FD-CAP-01, FD-CAP-02]
+      x-fd-phase: P0
+      responses:
+        '200':
+          description: The capability profile. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [participant]
+                        properties:
+                          participant: { $ref: '#/components/schemas/Participant' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

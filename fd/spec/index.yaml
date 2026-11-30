@@ -1,0 +1,18 @@
+# The FD domain, as the workbench builds it (like a Beckn domain's config/index.yaml).
+# `npm run fd:build` reads this file and everything it points to; `npm run fd:load` puts the build
+# into automation-db, from where the config service serves FD's flows like any domain's.
+domain: ONDC:FIS14:FD
+version: 0.1.4
+title: ONDC Fixed Deposit Protocol
+description: ONDC Fixed Deposit Protocol
+usecases:
+  - FIXED DEPOSIT
+# Generate / View Report for FD sessions: off until the FD workbench serves FD's report.
+reporting: false
+# The protocol: spec/src/, bundled into this file (npm run spec:bundle).
+spec: ./ondc-fd-protocol.yaml
+# The flows: one file each, listed in order.
+flows: ./flows/index.yaml
+# Developer documentation, published with the build.
+docs: ./docs
+changelog: ./changelog

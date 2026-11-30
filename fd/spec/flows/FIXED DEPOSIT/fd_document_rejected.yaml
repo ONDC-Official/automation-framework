@@ -1,0 +1,64 @@
+meta:
+  domain: ONDC:FIS14:FD
+  version: 0.1.4
+  flowId: fd_document_rejected
+  usecase: FIXED DEPOSIT
+  description: "Scenario 8, a document rejected (investor app under test): during KYC the issuer raises on_action_required RESUBMIT_DOCUMENT; the app corrects with party_submit, isCorrection true, on the current version, and the journey books on the same application"
+  underTest:
+    - INVESTOR_APP
+  tags:
+    - WORKBENCH
+steps:
+  - api: consent_grant
+    description: Grant consent
+  - api: quote_request
+    description: Request a binding quote
+  - api: application_create
+    description: Create an application
+  - api: on_application_create
+    description: Application accepted, or rejected with a coded reason
+  - api: eligibility_check
+    description: Check existing-customer status
+  - api: on_eligibility_check
+    description: ETB/NTB outcome
+  - api: party_submit
+    description: Submit the applicant
+  - api: on_party_submit
+    description: Parties accepted, or ACTION_REQUIRED naming what to correct
+  - api: kyc_initiate
+    description: Start KYC
+  - api: on_kyc_initiate
+    description: The hosted URL, or a completed assertion where no interaction was needed
+  - api: on_action_required
+    description: "The issuer raises RESUBMIT_DOCUMENT for the address proof (scenario 8): ACTION_REQUIRED, a stall, not a rejection"
+  - api: party_submit
+    description: "The correction: party_submit with isCorrection true, on the version the action moved the application to; it does not restart the application"
+    scenario:
+      userInputs:
+        isCorrection: true
+  - api: on_party_submit
+    description: Parties accepted, or ACTION_REQUIRED naming what to correct
+  - api: on_kyc_status
+    description: KYC outcome
+  - api: account_link
+    description: Link a bank account
+  - api: on_account_link
+    description: Verification outcome, with the account masked
+  - api: nominee_register
+    description: Register nominees
+  - api: on_nominee_register
+    description: Explicit issuer acknowledgement of the registration
+  - api: application_confirm
+    description: Confirm the application
+  - api: on_application_confirm
+    description: Terms locked and funding permitted, or rejected with a coded reason
+  - api: payment_instruct
+    description: Instruct funding
+  - api: on_payment_instruct
+    description: Provider reference and, where applicable, the payment handoff
+  - api: on_payment_status
+    description: Payment status changed
+  - api: on_deposit_booked
+    description: Deposit booked
+  - api: application_read
+    description: Get an application

@@ -304,43 +304,72 @@ itself: an upheld one is followed by a new decision, with a waiver where that is
 
 FD is tested on the website exactly as a Beckn domain is: Scenario Testing → New session (domain
 **Fixed Deposit (FIS14:FD)**, your role, your subscriber URL) → the same `/flow-testing` screen,
-flows, Start / proceed, Request / Response tabs. Only the services behind it differ: the FD
-workbench stands in for the Beckn domain's services, over the same shared Redis and automation-db.
+flows, Start / proceed, Request / Response tabs. FD's flows come from its build like any domain's.
+Only one service differs: FD is REST, not Beckn, so the FD workbench is FD's mock service and
+api-service, over the same shared Redis and automation-db.
 
-| A Beckn domain has | For FD, the FD workbench (`apps/playground/src/workbench/`) |
+| A Beckn domain has | For FD |
 |---|---|
-| config service `/ui/flow` | `GET /control/workbench/ui/flow` (flows.ts). **Interim:** the flows are the coverage journey split by action group (Booking, Application cancel, Servicing, Documents, Grievance); on the Beckn model they belong in an FD build in automation-specifications, served by the config service. Which build is the owner's to decide. |
-| mock service `flows/new`, `flows/proceed`, `flows/current-status` | `/control/workbench/mock/flows/*` (engine.ts, mapper.ts): the mock's mapper, pending-step truth table, dispatch rules and messages. As issuer the simulator answers by itself; as investor app each request is built by the coverage journey's builders (fd-scenarios `Kit`) with the flow's `transaction_id`. |
-| api-service: receives the participant's calls, records them | The issuer at `<origin>/api-service/ONDC:FIS14:FD/0.1.4/seller/<spec path>`, the investor app at `…/buyer/…` (what the website shows as "Send your calls to"). Every message in a flow goes to the transaction's apiList (Redis `<txId>::<subscriberUrl>`) and its payload to automation-db (`POST /payload`); the first request of a flow the participant starts binds the expectation (Redis `<subscriberUrl>`); the session's `flowMap` / `transactionIds` and `FLOW_STATUS_*` are kept. Webhooks join their flow through `fdEnvelope.correlation` (application or deposit id). |
+| its build in automation-db, served by the config service at `/ui/flow` | The same: the FD 0.1.4 build (13 flows; tags `ISSUER-UNDER-TEST` / `INVESTOR-UNDER-TEST` show as filter chips, 8 flows per role). Nothing FD-specific. |
+| mock service `flows/new`, `flows/proceed`, `flows/current-status` | The FD workbench's `/control/workbench/mock/flows/*` (`apps/playground/src/workbench/`: engine.ts, mapper.ts): the mock's mapper, pending-step truth table, dispatch rules and messages, over the session's flows. The workbench plays the participant's counterparty and sends its own steps (steps.ts): as investor app, each request; as issuer, the webhooks the flow names (callbacks the issuer answers by itself). |
+| api-service: receives the participant's calls, records them | The issuer at `<origin>/api-service/ONDC:FIS14:FD/0.1.4/seller/<spec path>`, the investor app at `…/buyer/…`. Every message in a flow goes to the transaction's apiList (Redis `<txId>::<subscriberUrl>`) and its payload to automation-db (`POST /payload`); the first request of a flow the participant starts binds the expectation (Redis `<subscriberUrl>`); the session's `flowMap` / `transactionIds` and `FLOW_STATUS_*` are kept. Webhooks join their flow through `fdEnvelope.correlation`. |
 
 The website's backend has one switch (automation-frontend `backend/src/services/fdWorkbenchService.ts`):
-with `FD_WORKBENCH_URL` set, an FD session's flows and flow calls go to the FD workbench, with its
-control token. Without it FD takes the config and mock services like any domain.
+with `FD_WORKBENCH_URL` set, an FD session's flow calls go to the FD workbench, with its control
+token, in place of the mock service. Without it nothing changes for any domain.
 
-**Run it locally** (your Docker Beckn stack keeps running; this uses its Redis and automation-db):
+**Where the spec and the flows are.** The protocol: `spec/ondc-fd-protocol.yaml` (pinned by
+`spec/ondc-fd-protocol.yaml.sha256`; workbench error codes in `spec/supplements/error-codes.yaml`).
+The flows: the FD 0.1.4 build in automation-db (`protocol-specs/specs/ONDC:FIS14:FD/0.1.4`, from
+branch `draft-FIS14FD-0.1.4`), which the config service serves. Every other domain keeps its build's
+source in automation-specifications, one branch per domain (`config/flows/<USECASE>/*.yaml`,
+`config/actions`, `config/attributes`, `config/errors`); FD's branch is not in that repo yet. A copy
+of the served flows is the test fixture `apps/playground/test/fixtures/fd-flows.json`.
+
+**What each flow plays** (the build's flow descriptions; steps.ts `VARIANTS`, `ISSUER_SCRIPTS`):
+scenario 34 (stale version), 35 (byte-identical replay), 36 (replaced quote's digest), 37
+(second PAN), 103 (answer-time samples) with the issuer under test; 6 (quote expires, re-quote),
+8 (RESUBMIT_DOCUMENT, correction), 11 (VKYC window lapses, refund), 12 (on_deposit_booked
+delivered five times), 38 (on_kyc_status overtakes on_kyc_initiate) with the investor app under
+test; booking, 101 (cancelled after funding, refund) and 102 (consent withdrawn) with either.
+The issuer behaviour these need is in the issuer model as P-13 (re-quote re-binds the
+application) and P-14 (a flow's issuer-initiated steps sent when the flow reaches them).
+
+Two adaptations of the mock's rules, both because of FD: a step's answer is SUCCESS for an ACK or
+for a SYNC result without an `error`; a deliberate replay (scenario 35) is kept as its own step,
+where the history reducer would fold it into the original whose `message_id` it repeats.
+
+**The test participant** plays the participant under test, so you can run any flow without an FD
+app of your own. Its page (http://localhost:7445) shows what to enter on the website, lets you
+start a flow as investor app or issuer, and shows each step and message. Or from a terminal:
+`npm run participant:run -- --flow fd_booking --role investor-app` (`--manual`, then
+`npm run participant:next -- --run <id>` per step). As investor app: start the flow on the website
+first, then here. As issuer: start here first, then on the website.
+
+**Run it locally** (your Docker Beckn stack keeps running; this uses its Redis, automation-db and
+config service):
 
 ```bash
 # 1. the workbench, in workbench mode                                    (fd/)
 FD_WORKBENCH_REDIS=redis://localhost:6379/0 FD_WORKBENCH_DB=http://localhost:5001 \
 FD_WORKBENCH_DB_KEY=<automation-db API key> npm run playground          # https://localhost:7443
-# 2. a pretend participant; it puts both its roles in the workbench's Registry   (fd/)
-npm run participant                                                      # https://localhost:7444
+# 2. the test participant; both its roles go in the workbench's Registry  (fd/)
+CONFIG_SERVICE=http://localhost:5556 npm run participant                 # https://localhost:7444, page :7445
 # 3. the website's backend (automation-frontend/backend), .env with:
 #    FD_WORKBENCH_URL=https://localhost:7443  FD_CONTROL_TOKEN=<fd/.playground/control-token>
 #    FD_WORKBENCH_INSECURE_TLS=true
 npm run dev
-# 4. the website (automation-frontend/frontend), .env with VITE_BACKEND_URL=<the backend> and
-#    VITE_BASE_URL=https://localhost:7443/api-service (what "Send your calls to" shows)
+# 4. the website (automation-frontend/frontend)
 npm run dev -- --port 5173
 ```
 
-A participant's signing key is looked up in the workbench's Registry (`/registry/v2.0/lookup`),
-where `npm run participant` puts the pretend one; a real one is registered there with `POST
-/control/participants`.
+"Send your calls to" on the session page is `VITE_BASE_URL/ONDC:FIS14:FD/0.1.4/seller|buyer`. On
+a deployment the api gateway routes that prefix to the FD workbench; locally the test participant
+finds the workbench through its Registry entry and does not need it.
 
-Also added: `npm run participant:drive` (the pretend investor app sends the coverage journey to the
-workbench issuer, `POST /control/sweep`), `GET /control/runs/:id/report` (`{html}`), and
-`counterpart` in the session view.
+Tests: `apps/playground/test/workbench.test.ts` runs every flow in every role its tags name, end
+to end (a Redis like the website's, the website's calls, the test participant), and checks what
+each flow's description says happens.
 
 ## Independent harness
 

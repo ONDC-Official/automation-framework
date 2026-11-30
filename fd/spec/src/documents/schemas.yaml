@@ -1,0 +1,155 @@
+components:
+  schemas:
+    # ── Documents ─────────────────────────────────────────────────────────
+
+    DocumentType:
+      type: string
+      description: >-
+        Active in Phase 0: `FD_RECEIPT`, `INTEREST_CERTIFICATE`, `TDS_CERTIFICATE`,
+        `CLOSURE_STATEMENT`, `PARTIAL_WITHDRAWAL_STATEMENT`, `TAX_DECLARATION`, plus the identity
+        types used during KYC. A partial withdrawal produces a `PARTIAL_WITHDRAWAL_STATEMENT`
+        and a revised `FD_RECEIPT` for the remainder.
+        Reserved: `TAX_SAVER_CERTIFICATE`, `LIEN_LETTER`, `CLAIM_SETTLEMENT_STATEMENT`,
+        `AUTHORITY_ARTEFACT`.
+      enum:
+        - FD_RECEIPT
+        - INTEREST_CERTIFICATE
+        - TDS_CERTIFICATE
+        - CLOSURE_STATEMENT
+        - TAX_DECLARATION
+        - PARTIAL_WITHDRAWAL_STATEMENT
+        - PAN
+        - AADHAAR_MASKED
+        - PASSPORT
+        - ADDRESS_PROOF
+        - PHOTOGRAPH
+        - SIGNATURE
+        - FATCA_CRS_DECLARATION
+        - TAX_SAVER_CERTIFICATE
+        - LIEN_LETTER
+        - CLAIM_SETTLEMENT_STATEMENT
+        - AUTHORITY_ARTEFACT
+      x-fd-active-values: [FD_RECEIPT, INTEREST_CERTIFICATE, TDS_CERTIFICATE, CLOSURE_STATEMENT, TAX_DECLARATION, PARTIAL_WITHDRAWAL_STATEMENT, PAN, AADHAAR_MASKED, PASSPORT, ADDRESS_PROOF, PHOTOGRAPH, SIGNATURE, FATCA_CRS_DECLARATION]
+      x-fd-reserved-values: [TAX_SAVER_CERTIFICATE, LIEN_LETTER, CLAIM_SETTLEMENT_STATEMENT, AUTHORITY_ARTEFACT]
+
+    DocumentFormat:
+      type: string
+      enum: [PDF, JPEG, PNG, JSON, XML]
+
+    DocumentSource:
+      type: string
+      enum: [ISSUER, INVESTOR, CKYC, KYC_PROVIDER, DATA_PROVIDER, NETWORK]
+
+    DocumentProtectionScheme:
+      type: string
+      description: >-
+        How the artefact is protected. `PDF_STANDARD_SECURITY` is the only value active in
+        Phase 0 — a password-protected PDF, which is what an Indian issuer's document pipeline
+        produces. `ZIP_AES` is reserved: it implies a container the `DocumentFormat` enum does
+        not yet carry, so activating it means adding `ZIP` there at the same time.
+      enum: [PDF_STANDARD_SECURITY, ZIP_AES]
+      x-fd-active-values: [PDF_STANDARD_SECURITY]
+      x-fd-reserved-values: [ZIP_AES]
+
+    DocumentProtection:
+      type: object
+      title: Document protection
+      description: |
+        Declares that an artefact is password-protected, and tells the recipient how the
+        password is formed.
+
+        **The protocol never carries the password itself, in any field, in either direction.**
+        There is no field for it here and none may be added. Transport is already secured by the
+        ONDC signing scheme, so a password on the wire would protect nothing while putting the
+        secret everywhere the message goes: replayed on a repeated `message_id`, written to the
+        structured event every action must emit, and carried into a grievance's subject history.
+
+        What travels instead is `hint` — display text for the investor, not a machine
+        instruction. This is deliberate. In practice these passwords are formed by a convention
+        the issuer states in words, and no closed enum of derivation components stays complete:
+        the first issuer to key on something unanticipated would need a specification revision
+        to say so. A typed `derivation` block may be added later for apps that want to fill the
+        password automatically; it is additive inside this object and breaks nobody.
+      required: [protected]
+      properties:
+        protected:
+          type: boolean
+          description: >-
+            False, or the whole block absent, means the artefact opens without a password. An
+            artefact sent with `protected: true` and no `hint` is a dead end for the investor,
+            so the hint is required whenever this is true.
+        scheme: { $ref: '#/components/schemas/DocumentProtectionScheme' }
+        hint:
+          type: string
+          maxLength: 500
+          description: |
+            **Required when `protected` is true. Display text, not a code** — the recipient shows
+            it to the investor, who types the password. It is localisable under FD-NFR-09 and is
+            sent in the issuer's own language; an investor app may translate it for display.
+
+            **It must be self-demonstrating.** "PAN and date of birth" is not a usable hint:
+            which case, which date format, joined how? A hint carries a worked example of the
+            form the password takes, so no ambiguity survives:
+
+            *Your PAN in lower case, followed by your date of birth as DDMMYYYY. For example:
+            abcpe1234f01011970*
+
+            The example illustrates the shape. It is never this investor's actual password, and
+            never real identity data.
+          examples:
+            - 'Your PAN in lower case, followed by your date of birth as DDMMYYYY. For example: abcpe1234f01011970'
+            - 'The last four digits of your registered mobile number, followed by your date of birth as DDMM. For example: 32101103'
+
+    Document:
+      type: object
+      title: Document
+      description: |
+        Any artefact, embedded or referenced. The FD receipt is a document **in its own right**,
+        not merely a set of fields — modelling it as fields only left the investor with nothing
+        they could save or produce as evidence. Every document carries a `hash` so it can be
+        verified against what the issuer issued.
+
+        **Artefacts SHOULD be transmitted unprotected.** Transport is already secured, so a
+        password adds nothing on the wire and costs the recipient the ability to render what it
+        was sent. Where a document pipeline cannot produce an unprotected copy — which is the
+        common case for an issuer whose receipts and certificates come out of the same system
+        that emails them — `protection` declares it, so the recipient can tell the investor how
+        to open the file instead of handing them a document that will not open.
+
+        The same applies in the other direction. An investor forwarding a bank statement or a
+        tax certificate straight from their email is forwarding a protected file, and without
+        `protection` the issuer's pipeline fails on it with nothing to say to the investor.
+
+        **Inline or by reference.** A document travels inline — `isDataInline: true`, base64
+        `data` — only while the whole message carrying it stays within the FD body limit of
+        **8 MiB (8,388,608 bytes)**, request or response. That is the ONDC gateway's limit in its
+        default configuration: it rejects a larger request with HTTP `413`, and a larger relayed
+        response fails at its internal message cap. Base64 adds a third, so a file over about
+        6 MiB never fits inline, and several documents in one message share the limit. Anything
+        that would take a message over it goes by reference — `isDataInline: false`, a
+        time-limited `url` and its `urlExpiresAt`. `hash` is taken the same way in both cases.
+      required: [documentId, type, format, source, isDataInline]
+      properties:
+        documentId: { type: string }
+        type: { $ref: '#/components/schemas/DocumentType' }
+        format: { $ref: '#/components/schemas/DocumentFormat' }
+        source: { $ref: '#/components/schemas/DocumentSource' }
+        name: { type: string }
+        isDataInline: { type: boolean }
+        data: { type: string, contentEncoding: base64, description: 'Present when `isDataInline` is true, and only while the message stays within 8 MiB.' }
+        url: { type: string, format: uri, description: 'Present when `isDataInline` is false: for any document that would take the message over 8 MiB. Time-limited; see `urlExpiresAt`.' }
+        urlExpiresAt: { $ref: '#/components/schemas/Timestamp' }
+        issuedAt: { $ref: '#/components/schemas/Timestamp' }
+        validUntil: { $ref: '#/components/schemas/Timestamp' }
+        protection: { $ref: '#/components/schemas/DocumentProtection' }
+        hash:
+          type: object
+          description: >-
+            Taken over the bytes **as transmitted**. Where the artefact is protected, that is the
+            protected bytes, not the cleartext inside them — so the same logical document issued
+            twice under different passwords hashes differently, and a recipient verifies what it
+            received rather than what it can decrypt.
+          required: [algorithm, value]
+          properties:
+            algorithm: { type: string, enum: [SHA-256, BLAKE-512] }
+            value: { type: string }

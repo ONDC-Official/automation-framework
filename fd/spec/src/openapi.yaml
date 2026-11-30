@@ -1,0 +1,356 @@
+openapi: 3.1.0
+
+info:
+  title: ONDC Fixed Deposit Protocol
+  version: 0.1.4-draft
+  summary: >-
+    An FD-native protocol for two parties — an Investor App and a Deposit Issuer — to do
+    business in fixed deposits on the ONDC network. Not built on the Beckn
+    search / select / init / confirm construct.
+  description: |
+    # ONDC Fixed Deposit Protocol
+
+    > ### ✅ This is the current version of the FD protocol — v0.1.4-draft
+    >
+    > **Status:** Current · Draft for review · Phase 0 surface · Generated from PRD v3.5
+    > (23 October 2026).
+    >
+    > The other versions are kept for the record — under `spec/alternatives/`, or in git history
+    > for v0.1.2 and v0.1.3 — and none of them supersedes this one:
+    >
+    > | Version | Status | What it is |
+    > |---|---|---|
+    > | **v0.1.4** | **Current** | v0.1.3 on ONDC transport: every body carries an ONDC `context` beside `fdEnvelope`, holding only the fields the ONDC gateway needs to route it; action names use underscores, never dots; a discovery query may omit the issuer to be broadcast; every action keeps its v0.1.3 resource path; every acknowledgement is ONDC's; and every action has one direction. The protocol's behaviour is otherwise unchanged |
+    > | v0.1.3 | Superseded by v0.1.4 | v0.1.2 with minor nominees and appointees, a nominee cap and successive nomination, a single writer and capture evidence for a nomination, a normative interest computation, binding withdrawal previews with banded terms, and partial withdrawal for the sole resident holder. Keeps all of v0.1.2's state integrity; the quote digest also covers the partial-withdrawal terms |
+    > | v0.1.2 | Superseded by v0.1.3 | v0.1.1 plus state integrity: an issuer-assigned application `version` with an optimistic version guard on every state-changing booking action, a signed quote `termsDigest` echoed on confirmation and payment, and the cross-call consistency rule (FD-IDN-06) with its own error codes |
+    > | v0.1.1 | Superseded by v0.1.2 | v0.1.0 with the catalog publication surface and the change feed removed, an issuer-scoped KYC status read added, the closure preview generalised by request type, and tax folded into servicing |
+    > | v0.1.0 | Alternative — superseded | The first complete Phase 0 surface. 41 request actions. Retains the catalog publication APIs, the dedicated tax endpoints and the closure-only preview |
+    > | v0.2.0 | Alternative — divergent branch | A separate line off v0.1.0 that additionally fused `eligibility.check` into `quote.request`, merged `nominee.register` into `party.upsert`, and dropped `application.resume` and `funding-account`. Those fusions are **not** in the current version |
+    > | v0.3.0 | Alternative — abandoned | Built on v0.2.0 by mistake rather than on v0.1.0. Retained only so the reasoning in its changelog is not lost |
+    >
+    > If the two lines are ever reconciled, the open question is whether v0.2.0's journey
+    > fusions should be brought into this one. See `VERSIONS.md`.
+
+    This specification defines the wire contract by which two network participants —
+    an **Investor App** (`INVESTOR_APP`, N-01) and a **Deposit Issuer** (`DEPOSIT_ISSUER`, N-02) —
+    discover, price, book and service a term deposit, together with the catalog surface
+    through which issuers publish and investor apps query.
+
+    ## What this protocol is not
+
+    It is **not** a Beckn profile. There is no `search` / `select` / `init` / `confirm`
+    quartet, no `Catalog → Provider → Item → Offer` hierarchy, no `order` object and no
+    `tags` bag. Those constructs describe a retail purchase: a short-lived, single-shot
+    transaction over an inventory item. A fixed deposit is a multi-year, consent-bearing,
+    regulated contract between a depositor and a licensed deposit-accepting entity, with
+    its own lifecycle, its own servicing surface and its own obligation model. Forcing it
+    into a commerce shape is what produced the problems catalogued in FIS14 — load-bearing
+    data living in untyped tag strings, derived rather than declared state, and cancellation
+    semantics retrofitted onto a generic `update`.
+
+    What this protocol takes from Beckn 2.0 is **discipline, not schema**: envelope
+    separated from payload and versioned separately (T1), one named action per operation
+    (T2), asynchronous by default with a declared synchronous subset (T3), and a
+    release-quality specification from which the action inventory and error catalogue are
+    generated (T4).
+
+    What it takes from OCEN 4.0 is **structure**: a single mandatory envelope on every
+    call, the message identifier as an idempotency key with an explicit replay rule, the split between
+    a product blueprint and a priced offer, capability flags that switch optional
+    sub-journeys on and off rather than forking the protocol, and `ACTION_REQUIRED` as a
+    first-class outcome alongside success and rejection. It deliberately avoids OCEN's
+    recorded pitfalls: caller and callee are machine-readable here (`x-fd-caller` /
+    `x-fd-callee`), request/response legs are modelled as `callbacks` and `webhooks` rather
+    than as doubled paths, the auth headers are in the specification rather than in prose,
+    and there is a real error taxonomy classified by responsible party.
+
+    ## Two layers
+
+    Every FD message travels in two layers, governed and versioned separately.
+
+    **Layer 1 — ONDC transport. Inherited verbatim; this protocol does not redefine it.**
+
+    | Element | Mechanism |
+    |---|---|
+    | Identity | `subscriber_id` (an FQDN), resolved through Registry `v2.0/lookup` on `subscriber_id` + `unique_key_id` |
+    | Message integrity | BLAKE-512 digest of the raw request body |
+    | Message authenticity | `Authorization: Signature keyId="<subscriber_id>\|<unique_key_id>\|ed25519", algorithm="ed25519", created="…", expires="…", headers="(created)(expires)digest", signature="…"` |
+    | Intermediary accountability | `X-Gateway-Authorization`, added alongside and never replacing the originator's `Authorization` |
+    | Routing and message metadata | `context` — `domain`, `location`, `version`, `action`, the `bap_id` / `bap_uri` and `bpp_id` / `bpp_uri` endpoints, `transaction_id`, `message_id`, `timestamp` and `ttl`. See the `Context` schema |
+    | Message validity | `context.timestamp` + `context.ttl` |
+
+    There is **no mutual TLS and no bilateral IP allowlisting** between participants.
+    Trust is asymmetric-key plus Registry lookup. Where a participant's perimeter requires
+    a single stable counterparty, that is the ONDC Tunnel's concern, not the protocol's.
+
+    `context` carries **only** what ONDC shared infrastructure needs to authenticate,
+    validate and route a message, under ONDC's own field names, so the gateway, logs and
+    Tunnel policy read FD traffic without a translation table. Every FD request, response,
+    callback and webhook carries it at the top level of the body.
+
+    **Layer 2 — the FD envelope** (`fdEnvelope`), carried beside `context` in every request,
+    response, callback and webhook body. It holds everything FD-specific about the message:
+    the envelope and payload versions, the mode, the role being acted in, the reply linkage
+    (`inReplyTo`) and the correlation block. See the `FdEnvelope` schema.
+
+    The `correlation` block is FD-native — ONDC has no equivalent, because a retail order
+    has no application, quote or servicing request to correlate against.
+
+    ## Transaction model
+
+    Each operation declares its mode in `x-fd-mode`, and the same value is echoed in
+    `fdEnvelope.mode`. Which mode applies is **declared per action, never left to
+    convention**.
+
+    - **`SYNC`** — reads and pricing. Rate-card and scheme reads, discovery queries, quote
+      requests, application/deposit/servicing status reads, document reads. The business
+      result is in the `200` body, or a `NACK` rejecting the request.
+    - **`ASYNC_ACK_CALLBACK`** — every state change. The callee returns `202` with an
+      `ACK` and nothing else, or `200` with a `NACK`; the business result arrives later as a
+      `POST` to the caller's registered `callback_url`, given in `context.bap_uri`.
+      The paired response leg is declared in the operation's
+      `callbacks` block, not as a second path.
+
+    Unsolicited pushes — lifecycle events, the server-to-server leg of the KYC dual-callback
+    contract, payment realisation, refund progress, grievance status and SLA escalation — are
+    declared under top-level `webhooks`. Each has one direction: the `on_*` webhooks go issuer →
+    investor app, and `sla_escalation` investor app → issuer. A participant must implement every
+    webhook addressed to it whose action group it has declared support for.
+
+    ## Idempotency
+
+    `context.message_id` is the idempotency key on every state-changing action. **A
+    repeated `message_id` must not produce a second effect; the recipient replays the
+    original response.** ONDC does not mandate this rule on `message_id`. This protocol
+    does, because without it a redelivered payment callback books two deposits.
+
+    ## State and consistency
+
+    The protocol is designed to keep the benefits of statelessness: any party can tell,
+    from what it holds and what it receives, exactly which state a message refers to, and
+    can recover after a lost or out-of-order message without guesswork. Each call carries
+    identifiers and the one step it performs, and the **issuer's record is the system of
+    record** for the application. The three rules below make sure every party can prove it
+    is acting on the same state.
+
+    1. **Optimistic version guard.** Every application carries an issuer-assigned
+       `version`, incremented by exactly one on every change to the application record,
+       whoever caused it. Every issuer-emitted message about an application states it in
+       `correlation.applicationVersion`. Every state-changing booking action marked
+       `x-fd-version-guard: application` must send, in `correlation.applicationVersion`,
+       the version the investor app last saw. A different or absent value is rejected with
+       `FD-PROTOCOL-0011 STALE_APPLICATION_STATE`; the investor app re-reads with
+       `application_read` and decides again. The idempotency replay check runs first, so a
+       retried `message_id` always receives its original response. An investor app discards
+       any application snapshot whose `version` is lower than the one it already holds,
+       which makes out-of-order callbacks and webhooks harmless.
+    2. **Quote digest.** Every `Quote` carries a `termsDigest` — BLAKE2b-512 over the RFC
+       8785 canonical form of its binding fields — signed by the issuer's Registry key.
+       `application_confirm` and `payment_instruct` echo it, and the issuer rejects a
+       mismatch with `FD-PRODUCT-0011 QUOTE_DIGEST_MISMATCH`. One comparison proves the
+       investor is confirming and paying for exactly the terms that were offered, and the
+       signed digest is evidence either party can produce in a dispute.
+    3. **Cross-call consistency (FD-IDN-06).** Once a field is *established* on an
+       application (see `Application`), a later call that supplies a different value is
+       rejected with `FD-PROTOCOL-0012 DATA_MISMATCH_WITHIN_APPLICATION` and a `fieldPath`,
+       never silently accepted or silently overwritten. The only way to change an
+       established field is the path the protocol defines for it — a re-quote for deposit
+       terms, or a correction the issuer has itself asked for through `ActionRequired`.
+
+    ## Capability declaration
+
+    A buyer app must never attempt an operation to learn whether it is supported. Every
+    behavioural variation between issuers is declared ahead of the journey, on the
+    participant's capability profile and on `Scheme.capabilities`, and is readable from the
+    catalog index before any investor data exists. An issuer receiving an action outside its
+    declaration returns a `PARTICIPANT` class error and the network records a conformance
+    defect **against the caller**.
+
+    ## Phase 0 and reserved shapes
+
+    This document is the **Phase 0** surface: one investor, one issuer, one deposit, end to
+    end. Every Phase 1 and Phase 2 concept has a reserved shape here — an object, a field,
+    an enum value or a state — present from day one and marked as reserved, so that Phase 1
+    is population rather than revision. Reserved enum values are listed in each enum's
+    description and in `x-fd-reserved-values`; a Phase 0 implementation must reject them
+    with an `ELIGIBILITY` or `PRODUCT` class error rather than treat them as unknown.
+
+    **A value can be active for some party roles only.** Where it is, the enum carries
+    `x-fd-value-scope`, naming the `PartyRole` values on which the value is accepted; on any
+    other role it is treated as reserved. `EntityClass.INDIVIDUAL_MINOR`, for instance, is
+    accepted on a `NOMINEE` and rejected on a `HOLDER`.
+
+    ## Reading order
+
+    1. `FdEnvelope`, `Ack` and `Error` — the frame every call shares.
+    2. The **Discovery** and **Catalog** tags — how product and price reach an investor app
+       without any investor data being disclosed.
+    3. The **Quote** tag — the binding offer, and the guarantee that the rate quoted is the
+       rate booked.
+    4. The **Booking** tag, in journey order.
+    5. **Deposits**, **Servicing**, **Documents & Tax**, **Grievance** — the whole-life surface.
+    6. **Webhooks** — what an investor app must be able to receive.
+  contact:
+    name: ONDC Financial Services — FD Protocol Working Group
+    url: https://ondc.org
+  license:
+    name: To be assigned before publication
+  x-fd-source-documents:
+    - fd-prd-v3.md (v3.5, 23 October 2026) — normative source for every requirement id cited here
+    - ondc-shared-infrastructure.md — Registry, Gateway, Tunnel, GCR
+    - reference/Beckn_2.0_tenets_reference.md — design tenets adopted, adapted or rejected
+    - reference/OCEN_4.0_reference.md — structural patterns carried over and pitfalls avoided
+  x-fd-status: CURRENT
+  x-fd-supersedes: v0.1.3-draft
+  x-fd-alternatives:
+    v0.1.3-draft: Superseded by this version, which includes all of it. Not snapshotted; see CHANGELOG-v0.1.3.md and git history.
+    v0.1.2-draft: Superseded by this version, which includes all of it. Not snapshotted; see CHANGELOG-v0.1.2.md and git history.
+    v0.1.1-draft: Superseded by v0.1.2. spec/alternatives/v0.1.1/
+    v0.1.0-draft: Superseded. spec/alternatives/v0.1.0/
+    v0.2.0-draft: Divergent branch off v0.1.0, not merged. spec/alternatives/v0.2.0/
+    v0.3.0-draft: Abandoned — built on v0.2.0 in error. spec/alternatives/v0.3.0/
+  x-fd-envelope-version: '1.0'
+  x-fd-payload-version: '1.0'
+  x-fd-phase: P0
+  x-fd-open-decisions:
+    D-15: >-
+      Where catalog publication lives, now that the publication surface is withdrawn in 0.1.1.
+      Three options, in order of preference: (a) extend the ONDC Registry subscriber record to
+      carry an FD capability block — cleanest, but a change to shared infrastructure ONDC must
+      agree, the same class of ask as D-13; (b) an FD index publication API, which is what 0.1.0
+      had; (c) out-of-band publication with the index populated operationally. The read side is
+      unaffected, but no issuer can onboard a scheme until this is settled.
+    D-01: Serialisation discipline — JSON Schema with a namespaced field dictionary (this document assumes that recommendation)
+    D-13: Registry expression of KYC_PROVIDER, DATA_PROVIDER and REGULATOR — unresolved, blocks Phase 1
+    D-14: The ONDC `domain` code FD participants subscribe under — unresolved, gates registry onboarding. `Context` uses `ONDC:FIS14:FD` pending allocation
+
+externalDocs:
+  description: FD Protocol PRD v3.5 — personas, use cases, journeys, state machines and SLAs
+  url: https://ondc.org/fd-protocol/prd
+
+servers:
+  - url: https://{subscriberUrl}/fd/v0.1
+    description: >-
+      A participant's own FD endpoint. `subscriberUrl` is the counterparty's
+      `subscriber_url` as recorded in the ONDC Registry and resolved through
+      `v2.0/lookup`; it is never configured bilaterally. Every action is addressed to its
+      own resource path under it, such as `POST /applications/{applicationId}/confirm`.
+    variables:
+      subscriberUrl:
+        default: issuer.example.com
+        description: The callee's ONDC Registry `subscriber_url`, without scheme.
+
+tags:
+  - name: Discovery
+    description: |
+      **Investor App → Index.** Query, compare and read indexed products and prices.
+
+      Discovery requires **no investor data whatsoever**. Filters — tenure band, minimum
+      rate, customer category, amount — are filters in the request, not identity. Indexed rates
+      are explicitly **indicative** and must be labelled as such in any investor-facing
+      surface. Only a `Quote` binds.
+  - name: Quote
+    description: |
+      **Investor App → Issuer.** The binding, time-bound priced offer.
+
+      If an application reaches `BOOKED` while its quote is within `validTill` and its
+      stated `bindingConditions` hold, **the issuer must book at the quoted rate**. Any
+      deviation is a protocol violation, reportable and measurable. `bindingConditions` is a
+      closed list, not an escape hatch.
+
+      Every quote carries a signed `termsDigest`. The investor app echoes it on confirmation
+      and on the payment instruction, so "these are the terms that were offered" is a single
+      comparison and a verifiable signature rather than a field-by-field argument.
+  - name: Consent
+    description: |
+      **Investor App → Issuer.** Purpose-scoped, evidenced, revocable permission.
+
+      Consent is a first-class artefact with a closed purpose enum. The existing-to-bank
+      check is gated behind it: an issuer-side PAN lookup may occur **only after** the
+      investor has selected that issuer's product and granted consent naming that issuer.
+      Never during discovery, and never across multiple issuers on one investor action.
+  - name: Booking
+    description: |
+      **Investor App → Issuer.** The application spine, in journey order.
+
+      The `Application` has its own identifier, its own state machine and its own resume
+      path. It is resumable and self-describing: any participant may re-read its full state
+      at any time, and no participant may require the investor to restart because state was
+      lost on the other side. Every step has a defined failure path with a coded error, an
+      obliged party and an SLA; the investor may abandon at any step and the application
+      moves to a stalled state with a resume path, never to silent loss.
+
+      Every state-changing action on an existing application is **version-guarded**: it
+      states the `applicationVersion` it was decided against, and a stale one is rejected
+      rather than applied. Data that contradicts an established field of the application is
+      rejected with a coded error, never silently accepted. See *State and consistency*.
+  - name: Payment
+    description: |
+      **Investor App ↔ Issuer.** The funding instruction and its realisation.
+
+      All investor funds move **directly** to the issuer's designated account. Neither the
+      investor app, nor the issuer's app, nor the network, nor any partner holds or routes
+      investor funds at any point. The payment provider is a participant role because the
+      protocol observably depends on its state, not because it touches network money.
+
+      `PENDING` has a maximum dwell time, an obliged party and a **mandatory terminal
+      outcome**. No application may rest indefinitely in a state where the investor's money
+      has left their account and no deposit exists.
+  - name: Deposits
+    description: |
+      **Investor App → Issuer.** The booked instrument, its accruals and its event history.
+
+      A deposit is addressable and readable by **any investor app the investor has
+      authorised** — not only the app that booked it. Servicing-surface portability is a
+      Phase 0 requirement: an investor who changes app keeps access to deposits booked
+      elsewhere.
+  - name: Servicing
+    description: |
+      **Investor App → Issuer.** Every post-booking instruction, typed.
+
+      All servicing runs through `ServicingRequest` with a typed `requestType`, its own
+      state machine and its own SLA. Adding a servicing action in a later phase adds an
+      enum value, not a protocol revision.
+  - name: Documents & Tax
+    description: |
+      **Investor App ↔ Issuer.** Verifiable artefacts and the tax position.
+
+      The FD receipt is a `Document` in its own right — retrievable, verifiable,
+      downloadable — in addition to the structured deposit fields, so the investor has
+      something they can save and produce as evidence.
+  - name: Grievance
+    description: |
+      **Investor App ↔ Issuer.** A complaint, linked to what it is about.
+
+      The investor app raises, updates and reads; the issuer acknowledges and reports
+      progress and resolution on `on_grievance_status`. **Every action has one direction:**
+      the ONDC gateway routes an `on_*` action to the investor app and any other action to
+      the issuer, and `bap_id` / `bpp_id` never swap. A dispute between participants goes to
+      ONDC IGM directly.
+
+      Every grievance references its subject — an application, a deposit or a servicing
+      request — **and** the journey stage at which it arose, and carries the full state
+      history of that subject so the resolving party is not reconstructing the journey from
+      screenshots. Routing is to ONDC IGM; both participants name a nodal officer in the
+      Registry.
+
+x-fd-action-groups:
+  description: >-
+    A participant's Registry profile declares which action groups it supports. Counterparties
+    must honour the declaration and must not send actions outside it. A participant may
+    implement discovery only, booking only, or servicing only.
+  values: [DISCOVERY, BOOKING, SERVICING, DOCUMENTS, GRIEVANCE]
+
+x-fd-roles:
+  N-01: INVESTOR_APP — investor-facing distribution surface. Phase 0, transacting.
+  N-02: DEPOSIT_ISSUER — RBI-regulated deposit-accepting entity. Phase 0, transacting.
+  N-03: PAYMENT_PROVIDER — executes the funding instruction and any refund; never holds or routes network funds. Phase 0, off-network, addressed only through N-01/N-02.
+  N-04: NETWORK_ADMIN — registry, onboarding, conformance, certification. Phase 0 operational only; API surface is Phase 1.
+  N-05: TSP — builds and operates integrations for a principal; always acts under the principal's subscriber_id. Non-transacting.
+  N-06: KYC_PROVIDER — reserved in the role enum, inactive in Phase 0.
+  N-07: DATA_PROVIDER — reserved in the role enum, inactive in Phase 0.
+  N-08: REGULATOR — reserved in the role enum, inactive in Phase 0.
+  INDEX: Network catalog index operated by N-04. Read/write surface only; holds no transaction state.
+
+security:
+  - ondcSignature: []

@@ -9,7 +9,7 @@
  * ACK (`message.ack.status`). An FD SYNC operation answers with its result instead of an ACK, so
  * SUCCESS also covers an answer without an `error` (HTTP 2xx).
  */
-import type { Flow, SequenceStep } from "./flows.ts";
+import type { FlowConfig as Flow, FlowStep as SequenceStep } from "./steps.ts";
 
 export type FlowStatus = "AVAILABLE" | "WORKING" | "SUSPENDED";
 

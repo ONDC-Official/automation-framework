@@ -1,0 +1,77 @@
+components:
+  schemas:
+    # ── Consent ───────────────────────────────────────────────────────────
+
+    ConsentPurpose:
+      type: string
+      description: >-
+        A **closed enum**. Adding a purpose is an explicit, reviewed change, because purpose is
+        what bounds the data a participant may then ask for.
+      enum: [ELIGIBILITY_CHECK, KYC, ACCOUNT_VERIFICATION, DEPOSIT_BOOKING, SERVICING, TAX_REPORTING]
+
+    ConsentState:
+      type: string
+      enum: [REQUESTED, GRANTED, DECLINED, EXPIRED, WITHDRAWN]
+
+    DataCategory:
+      type: string
+      enum: [IDENTITY, CONTACT, ADDRESS, FINANCIAL_ACCOUNT, TAX, RELATIONSHIP, DEPOSIT_HOLDINGS, KYC_DOCUMENTS]
+
+    Consent:
+      type: object
+      title: Consent
+      description: |
+        A purpose-scoped, evidenced, revocable permission artefact. It is what gates the
+        existing-to-bank PAN lookup: an investor browsing rates never has their PAN disclosed
+        to an issuer they have not chosen and named in a consent.
+
+        A participant may request **only** the data categories its declared purpose requires.
+      required: [consentId, grantedBy, grantedTo, purpose, dataCategories, validFrom, validUntil, state, capturedBy, capturedAt, capturedMode, declarationTextVersion]
+      properties:
+        consentId: { type: string }
+        applicationId: { type: string }
+        depositId: { type: string }
+        grantedBy: { type: string, description: 'The `partyId` granting.' }
+        grantedTo:
+          type: string
+          format: hostname
+          description: '**The named issuer.** A consent that does not name its grantee cannot gate anything.'
+        purpose: { $ref: '#/components/schemas/ConsentPurpose' }
+        dataCategories:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/DataCategory' }
+        validFrom: { $ref: '#/components/schemas/Timestamp' }
+        validUntil: { $ref: '#/components/schemas/Timestamp' }
+        state: { $ref: '#/components/schemas/ConsentState' }
+        capturedBy: { type: string, format: hostname }
+        capturedAt: { $ref: '#/components/schemas/Timestamp' }
+        capturedMode: { type: string, enum: [IN_APP_CHECKBOX, IN_APP_OTP, ESIGN, VOICE, ASSISTED] }
+        declarationTextVersion:
+          type: string
+          description: '**The exact version of the text presented to the investor.** "They agreed" is not a consent record.'
+        evidenceRef: { type: string }
+        retentionPolicy:
+          type: object
+          description: >-
+            Declared per data category. Default: abandoned application data is purged within 30
+            days unless a regulatory retention obligation applies **and is cited**.
+          properties:
+            retentionPeriod: { type: string, examples: [P30D, P8Y] }
+            regulatoryBasis: { type: string }
+        withdrawalConsequences:
+          type: array
+          description: >-
+            Stated **at capture time**, including the cases where withdrawal cannot unwind a
+            completed regulated action — so the investor learns it here rather than discovering
+            it later.
+          items:
+            type: object
+            properties:
+              dataCategory: { $ref: '#/components/schemas/DataCategory' }
+              consequence: { type: string, enum: [PROCESSING_STOPS, DATA_PURGED, CANNOT_BE_UNWOUND, RETAINED_UNDER_OBLIGATION] }
+              explanation: { type: string }
+        dataFiduciary:
+          type: string
+          format: hostname
+          description: Data-fiduciary responsibility is allocated explicitly between the investor app and the issuer, per data category, and published.

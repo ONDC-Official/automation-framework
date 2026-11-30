@@ -1,0 +1,58 @@
+meta:
+  domain: ONDC:FIS14:FD
+  version: 0.1.4
+  flowId: fd_replaced_quote_digest
+  usecase: FIXED DEPOSIT
+  description: "Scenario 36, confirm with the digest of a replaced quote (issuer under test): after a re-quote, a confirm echoing the old quote's termsDigest gets FD-PRODUCT-0011; the confirm on the new quote goes through"
+  underTest:
+    - DEPOSIT_ISSUER
+  tags:
+    - WORKBENCH
+steps:
+  - api: consent_grant
+    description: Grant consent
+  - api: quote_request
+    description: Request a binding quote
+  - api: application_create
+    description: Create an application
+  - api: on_application_create
+    description: Application accepted, or rejected with a coded reason
+  - api: eligibility_check
+    description: Check existing-customer status
+  - api: on_eligibility_check
+    description: ETB/NTB outcome
+  - api: party_submit
+    description: Submit the applicant
+  - api: on_party_submit
+    description: Parties accepted, or ACTION_REQUIRED naming what to correct
+  - api: kyc_initiate
+    description: Start KYC
+  - api: on_kyc_initiate
+    description: The hosted URL, or a completed assertion where no interaction was needed
+  - api: on_kyc_status
+    description: KYC outcome
+  - api: account_link
+    description: Link a bank account
+  - api: on_account_link
+    description: Verification outcome, with the account masked
+  - api: nominee_register
+    description: Register nominees
+  - api: on_nominee_register
+    description: Explicit issuer acknowledgement of the registration
+  - api: quote_request
+    description: "Re-quote within the application: previousQuoteId and applicationId"
+    scenario:
+      userInputs:
+        requote: true
+  - api: application_read
+    description: Re-read the application after the re-quote
+  - api: application_confirm
+    description: application_confirm echoing the replaced quote's termsDigest (scenario 36)
+    scenario:
+      wrongDigest: true
+  - api: on_application_confirm
+    description: "The issuer refuses it: FD-PRODUCT-0011"
+  - api: application_confirm
+    description: Confirm again, on the new quote's digest
+  - api: on_application_confirm
+    description: Terms locked and funding permitted, or rejected with a coded reason

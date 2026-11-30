@@ -1,0 +1,259 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # PAYMENT — funding, realisation, refund
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /applications/{applicationId}/payment-instruction:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Payment]
+      operationId: instructPayment
+      summary: 'Instruct funding'
+      description: |
+        Journey step 10.
+
+        Funds move **investor → issuer directly**. Neither the investor app, nor the issuer's
+        app, nor the network, nor any partner holds or routes investor funds at any point.
+        The payment provider is a participant role because the protocol observably depends on
+        its state — instruction reference, realisation, failure, refund — not because it sits
+        between the investor and their money.
+
+        `amount` must equal the quoted principal **exactly**. A mismatch is a coded error,
+        not a rounding conversation. The request also echoes the quote's `termsDigest` as
+        `quoteDigest`, so the money is provably instructed against the confirmed terms and not
+        against a quote that has since been replaced.
+
+        The callback returns the provider reference and, where the mode requires one, the
+        payment URL or UPI intent to hand to the investor. Realisation arrives separately on
+        the `on_payment_status` webhook, because it happens on the rails' clock, not on the
+        request's.
+
+        The issuer declares, per payment mode, its **realisation cut-off** and the resulting
+        value-date rule — which is what determines the date interest starts accruing, and is
+        therefore a term of the contract rather than an operational detail.
+      x-fd-action: payment_instruct
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-36]
+      x-fd-requirements: [FD-PAY-01, FD-PAY-05, FD-PAY-06, FD-PAY-07, FD-PAY-08, FD-PAY-09, DP-13, FD-IDN-06]
+      x-fd-phase: P0
+      x-fd-idempotency: 'context.message_id. A replayed instruction must not debit twice.'
+      x-fd-obliged-party: A-01 investor (state FUNDING_PENDING), within quote validity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [paymentInstruction, quoteDigest]
+                  properties:
+                    paymentInstruction: { $ref: '#/components/schemas/PaymentInstruction' }
+                    quoteDigest:
+                      allOf: [ { $ref: '#/components/schemas/TermsDigest' } ]
+                      description: >-
+                        The `termsDigest` of the quote the application was confirmed against. A
+                        mismatch is `FD-PRODUCT-0011`.
+            examples:
+              upiFunding:
+                $ref: '#/components/examples/InstructPaymentRequest'
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_payment_instruct:
+          '{$request.body#/context/bap_uri}/on_payment_instruct':
+            post:
+              summary: Provider reference and, where applicable, the payment handoff
+              operationId: onPaymentInstruct
+              x-fd-action: on_payment_instruct
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [context, fdEnvelope, message]
+                      allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+                      properties:
+                        context: { $ref: '#/components/schemas/Context' }
+                        fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                        message:
+                          type: object
+                          required: [application, paymentInstruction]
+                          properties:
+                            application: { $ref: '#/components/schemas/Application' }
+                            paymentInstruction: { $ref: '#/components/schemas/PaymentInstruction' }
+                            paymentUrl: { type: string, format: uri }
+                            upiIntent: { type: string }
+                            error: { $ref: '#/components/schemas/Error' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+    get:
+      tags: [Payment]
+      operationId: readPaymentInstruction
+      summary: 'Get payment status'
+      description: |
+        The state machine is `INITIATED → PENDING → REALISED | FAILED | REVERSED`.
+
+        **`PENDING` has a maximum dwell time, an obliged party and a mandatory terminal
+        outcome.** For any instruction sitting in `PENDING` or `REALISED` with no corresponding
+        deposit after the declared window, a reconciliation obligation falls on the issuer,
+        with a terminal outcome of `BOOKED` or `REFUNDED` and nothing else permitted. No
+        application may rest indefinitely in a state where the investor's money has left
+        their account and no deposit exists. This is the single most important operational
+        requirement in the protocol, and the network measures it at zero.
+
+        **This is also where a refund is read.** `Refund` has no read action of its own and
+        needs none: the `refundId` is minted by the issuer and first appears on
+        `on_refund_status`, so an investor app that missed that webhook does not hold the
+        identifier a dedicated read would be keyed on. It does hold the `applicationId`, which
+        is what this call takes. Any refund open or closed on the application is returned in
+        `refunds`, so a missed push is always recoverable.
+      x-fd-action: payment_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-36, UC-41]
+      x-fd-requirements: [FD-PAY-08, FD-REF-04]
+      x-fd-phase: P0
+      responses:
+        '200':
+          description: The instruction, its state, and any reconciliation obligation open on it. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [paymentInstruction]
+                        properties:
+                          paymentInstruction: { $ref: '#/components/schemas/PaymentInstruction' }
+                          reconciliation: { $ref: '#/components/schemas/ReconciliationObligation' }
+                          refunds:
+                            type: array
+                            items: { $ref: '#/components/schemas/Refund' }
+                            description: >-
+                              **Every refund raised on this application, open or closed** — and the
+                              recovery path for a missed `on_refund_status`. Where a refund exists
+                              the issuer **must** return it here; omitting it leaves the investor
+                              app blind on the one state in which the investor's money has left
+                              their account and no deposit exists. Empty where none was raised.
+
+                              An array rather than a single object because a refund to a closed
+                              source account can fail and be reissued, and `RefundState.FAILED` is
+                              reachable with no defined exit. One refund is the ordinary case, not
+                              a guarantee.
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/payment-instruction/report:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Payment]
+      operationId: reportPaymentOutcome
+      summary: 'Report payment outcome'
+      description: |
+        The investor app reports what the payment provider told it — a UPI transaction
+        reference, a net-banking confirmation, or a failure code.
+
+        This is **advisory, never authoritative**. The issuer books on its own realisation of
+        funds into its own account, not on this report. The report exists to shorten the gap
+        between the investor seeing "paid" on their phone and the issuer seeing the credit,
+        and to give reconciliation a second reference to work from when the rails are slow.
+      x-fd-action: payment_report
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-36, UC-41]
+      x-fd-requirements: [FD-PAY-05, FD-PAY-08, FD-REF-04, FD-IDN-06]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [paymentInstructionId, providerOutcome]
+                  properties:
+                    paymentInstructionId: { type: string }
+                    providerOutcome:
+                      type: object
+                      required: [state, reportedAt]
+                      properties:
+                        state: { $ref: '#/components/schemas/PaymentState' }
+                        providerReference: { type: string }
+                        reportedAt: { $ref: '#/components/schemas/Timestamp' }
+                        failureCode: { type: string }
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_payment_report:
+          '{$request.body#/context/bap_uri}/on_payment_report':
+            post:
+              summary: The issuer's own view of the instruction after the report
+              operationId: onPaymentReport
+              x-fd-action: on_payment_report
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [context, fdEnvelope, message]
+                      allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+                      properties:
+                        context: { $ref: '#/components/schemas/Context' }
+                        fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                        message:
+                          type: object
+                          required: [application, paymentInstruction]
+                          properties:
+                            application: { $ref: '#/components/schemas/Application' }
+                            paymentInstruction: { $ref: '#/components/schemas/PaymentInstruction' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }

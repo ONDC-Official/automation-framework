@@ -1,0 +1,125 @@
+components:
+  examples:
+    QuoteRequest:
+      summary: ₹5,00,000 for one year, cumulative, senior-citizen pricing requested
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: quote_request
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+          timestamp: '2026-09-17T10:18:30.000+05:30'
+          ttl: PT10S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: SYNC
+          originatorRole: INVESTOR_APP
+          correlation: {}
+        message:
+          schemeId: SCH-EXBANK-REGULAR-001
+          customerCategory: SENIOR_CITIZEN
+          depositTerms:
+            principal: { amount: '500000.00', currency: INR, minorUnits: 2 }
+            tenure: { duration: 1, unit: YEAR }
+            payoutFrequency: CUMULATIVE
+            maturityInstruction: { instruction: CREDIT_TO_LINKED_ACCOUNT }
+
+    QuoteResponse:
+      summary: Binding for 45 minutes, with three closed conditions and the withdrawal terms
+      description: >-
+        The issuer expects funds on 17 September and a value date of 18 September 2026, so the
+        maturity amount is the normative computation from that date: ₹5,41,216.04 (see
+        `Compounding`). The deposit's interest in FY 2026-27 and in FY 2027-28 is each far below
+        the ₹1,00,000 senior-citizen threshold, so no TDS is projected.
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: quote_request
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+          timestamp: '2026-09-17T10:18:31.180+05:30'
+          ttl: PT10S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: SYNC
+          originatorRole: DEPOSIT_ISSUER
+          inReplyTo: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+          correlation: { quoteId: QT-EXBANK-77120031 }
+        message:
+          quote:
+            quoteId: QT-EXBANK-77120031
+            issuerSubscriberId: fd.examplebank.in
+            schemeId: SCH-EXBANK-REGULAR-001
+            rateCardId: RC-EXBANK-2026-W38
+            requestedAmount: { amount: '500000.00', currency: INR, minorUnits: 2 }
+            tenure: { duration: 1, unit: YEAR }
+            payoutFrequency: CUMULATIVE
+            customerCategory: SENIOR_CITIZEN
+            interestRate: { value: '8.00', basis: PER_ANNUM }
+            effectiveYield: { value: '8.24', basis: PER_ANNUM }
+            projectedMaturityDate: '2027-09-18'
+            projectedMaturityAmount: { amount: '541216.04', currency: INR, minorUnits: 2 }
+            interestScheduleProjection: []
+            taxProjection:
+              applicableTdsRate: { value: '10.00', basis: PER_ANNUM }
+              threshold: { amount: '100000.00', currency: INR, minorUnits: 2 }
+              projectedTds: { amount: '0.00', currency: INR, minorUnits: 2 }
+            prematureWithdrawalTerms:
+              allowed: true
+              noInterestBefore: { duration: 7, unit: DAY }
+              rateSlabBasis: ORIGINAL_PRINCIPAL
+              bands:
+                - label: 7 days to 180 days
+                  holdingFrom: { duration: 7, unit: DAY }
+                  holdingTo: { duration: 181, unit: DAY }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '0.50', basis: PER_ANNUM }
+                - label: 181 days to 1 year
+                  holdingFrom: { duration: 181, unit: DAY }
+                  holdingTo: { duration: 1, unit: YEAR }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '1.00', basis: PER_ANNUM }
+                - label: 1 year and above
+                  holdingFrom: { duration: 1, unit: YEAR }
+                  rateApplicable: CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY
+                  penaltyBasis: RATE_REDUCTION
+                  penaltyValue: { value: '0.75', basis: PER_ANNUM }
+            partialWithdrawalTerms:
+              allowed: true
+              minimumWithdrawal: { amount: '10000.00', currency: INR, minorUnits: 2 }
+              maximumWithdrawal: { percentOfPrincipal: 50 }
+              multiples: { amount: '1000.00', currency: INR, minorUnits: 2 }
+              minimumRemainingBalance: { amount: '10000.00', currency: INR, minorUnits: 2 }
+              maxWithdrawals: { perDeposit: 2, perFinancialYear: 1 }
+              minimumHoldingPeriod: { duration: 7, unit: DAY }
+              remainderTreatment: CONTINUES_AT_CONTRACTED_RATE
+              payoutFrequenciesEligible: [MONTHLY, QUARTERLY, CUMULATIVE]
+              charges: { amount: '0.00', currency: INR, minorUnits: 2 }
+              cutOffTime: '15:00'
+            validFrom: '2026-09-17T10:18:31.180+05:30'
+            validTill: '2026-09-17T11:03:31.180+05:30'
+            bindingConditions:
+              - FUNDS_REALISED_WITHIN_VALIDITY
+              - CUSTOMER_CATEGORY_ELIGIBILITY_CONFIRMED
+              - ENTITY_CLASS_ACCEPTED
+            termsDigest:
+              algorithm: BLAKE2B-512-JCS
+              value: JYU9Q4B+09KZUbvBLHjwCCNBuHzHzNkPC+Jz2B0MNN9w6c//sSwrS2ec/JDB4NDYycHdDN0CiHu3EXW+DM5+rg==
+            signature: 'MEQCIG…'
+            signatureKeyId: 'fd.examplebank.in|k-2026-09|ed25519'

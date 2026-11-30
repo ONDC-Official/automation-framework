@@ -1,0 +1,191 @@
+components:
+  schemas:
+    # ── Participant and capability ────────────────────────────────────────
+
+    ParticipantRole:
+      type: string
+      title: Participant role
+      description: |
+        Complete in Phase 0 even where roles are inactive, so that activating one later is not
+        a breaking change to the envelope.
+
+        Active and transacting in Phase 0: `INVESTOR_APP`, `DEPOSIT_ISSUER`, `PAYMENT_PROVIDER`.
+        `NETWORK_ADMIN` is operational only. `TSP` is registered but never a counterparty on
+        the wire — it always acts under its principal's `subscriber_id`.
+
+        **`KYC_PROVIDER`, `DATA_PROVIDER` and `REGULATOR` are reserved and inactive.** Their
+        activation in Phase 1 is blocked by an unresolved question (D-13): the ONDC Registry
+        admits only buyer app, seller app, both, and gateway as subscriber types, and none of
+        these three maps to any of them. That must be resolved before the Phase 1 build, not
+        during it.
+      enum:
+        - INVESTOR_APP
+        - DEPOSIT_ISSUER
+        - PAYMENT_PROVIDER
+        - NETWORK_ADMIN
+        - TSP
+        - KYC_PROVIDER
+        - DATA_PROVIDER
+        - REGULATOR
+      x-fd-active-values: [INVESTOR_APP, DEPOSIT_ISSUER, PAYMENT_PROVIDER, NETWORK_ADMIN, TSP]
+      x-fd-reserved-values: [KYC_PROVIDER, DATA_PROVIDER, REGULATOR]
+
+    ActionGroup:
+      type: string
+      description: >-
+        Participation is composable: a participant may implement discovery only, booking only,
+        or servicing only. Counterparties route accordingly and must not send actions outside
+        the declaration.
+      enum: [DISCOVERY, BOOKING, SERVICING, DOCUMENTS, GRIEVANCE]
+
+    Participant:
+      type: object
+      title: Participant
+      description: A network actor in one role, with its declared capabilities.
+      required: [subscriberId, role, legalName, actionGroups, declarationVersion, declarationEffectiveFrom]
+      properties:
+        subscriberId: { type: string, format: hostname }
+        role: { $ref: '#/components/schemas/ParticipantRole' }
+        legalName: { type: string }
+        organisationName:
+          type: string
+          description: >-
+            Where one organisation holds several roles, each role is a distinct `subscriberId`
+            under the same organisation. This field is how they are recognised as related.
+        regulatoryLicence:
+          type: object
+          description: 'Required for `DEPOSIT_ISSUER`: eligibility is licence-gated to RBI-regulated deposit-accepting entities.'
+          properties:
+            regulator: { type: string, examples: [RBI] }
+            licenceType: { type: string, enum: [SCB, SFB, NBFC_D] }
+            licenceNumber: { type: string }
+        distributionBasis:
+          type: string
+          description: >-
+            Required for `INVESTOR_APP`: the declared regulatory basis on which the app
+            distributes deposits and earns distribution income.
+        actionGroups:
+          type: array
+          items: { $ref: '#/components/schemas/ActionGroup' }
+        capabilities: { $ref: '#/components/schemas/ParticipantCapabilities' }
+        grievanceContact:
+          type: object
+          required: [nodalOfficerName, email]
+          properties:
+            nodalOfficerName: { type: string }
+            email: { type: string, format: email }
+            phone: { type: string }
+            igmEndpoint: { type: string, format: uri }
+        conformanceCertificateRef:
+          type: string
+          description: Reference to the published evidence-based certification record.
+        declarationVersion: { type: string }
+        declarationEffectiveFrom:
+          allOf: [ { $ref: '#/components/schemas/Timestamp' } ]
+          description: >-
+            Declarations are versioned and dated, and a change takes effect at a declared time,
+            **never retroactively**. A quote priced under an earlier declaration remains
+            honourable.
+        declarationEffectiveTo: { $ref: '#/components/schemas/Timestamp' }
+        extensions: { $ref: '#/components/schemas/Extensions' }
+
+    ParticipantCapabilities:
+      type: object
+      description: What this participant supports, readable before any journey starts.
+      properties:
+        supportedProductClasses:
+          type: array
+          items: { $ref: '#/components/schemas/ProductClass' }
+        entityClassesAccepted:
+          type: array
+          items: { $ref: '#/components/schemas/EntityClass' }
+          description: >-
+            The classes this participant accepts for a `HOLDER` or `OPERATOR` party. **It never
+            governs a nominee or an appointee**, whose classes the nomination rules fix (see
+            `Party`).
+        kycMethodsAccepted:
+          type: array
+          items: { $ref: '#/components/schemas/KycMethod' }
+        paymentModesAccepted:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentMode' }
+        servicingActionsSupported:
+          type: array
+          items: { $ref: '#/components/schemas/ServicingRequestType' }
+        etbCheckSupported: { type: boolean }
+        webhooksSupported:
+          type: array
+          items: { type: string }
+          description: The `x-fd-action` names of the webhooks this participant can receive.
+        slaCommitments:
+          type: array
+          description: >-
+            Every SLA is published and machine-readable. **None may be issuer-private:** an
+            undisclosed window is unenforceable, and invisible to the investor it
+            constrains.
+          items:
+            type: object
+            required: [obligation, window]
+            properties:
+              obligation: { type: string, examples: ['quote.response', 'deposit.creation.after.realisation'] }
+              window: { type: string, description: 'ISO 8601 duration, or business-day expression.', examples: [PT3S, P1BD] }
+        fieldConstraints:
+          type: array
+          items: { $ref: '#/components/schemas/FieldConstraint' }
+          description: >-
+            **The shape of the data this participant will accept**, where it is stricter than the
+            specification — the length of an address line, the characters permitted in a name.
+            Declared here, on the participant rather than on each scheme, because these limits
+            come from the issuer's core banking system and not from the product: they are the
+            same for every scheme, and they bind servicing requests as much as bookings.
+
+            Read before the journey through `discovery_capability_read`, so an investor app
+            validates before it sends rather than learning the limit by rejection (DP-5). A
+            participant that declares nothing is bound by the specification as written. A
+            payload that breaks a declared constraint is rejected with
+            `FIELD_CONSTRAINT_VIOLATED`.
+
+    FieldConstraint:
+      type: object
+      title: Field constraint
+      description: |
+        One limit on one field, declared by the participant that will enforce it.
+
+        **Stricter than the specification, never looser.** A constraint may only narrow what the
+        schema already permits. One that would widen it — a longer `maxLength` than the schema's,
+        an `enumSubset` value the enum does not contain — is void, and the specification applies.
+
+        The field is named by schema, not by payload position — `Address.line1`, not
+        `/message/parties/0/address/0/line1` — because the same object appears at different
+        positions in different actions, and the limit follows the object wherever it goes: a
+        party on `party_submit`, a nominee on a `NOMINEE_UPDATE` servicing request.
+
+        An investor app must not satisfy a constraint by silently truncating. Identity data has
+        to match the KYC record, and a shortened address line becomes a
+        `DATA_MISMATCH_WITHIN_APPLICATION` later. Ask the investor to shorten it instead.
+      required: [field]
+      properties:
+        field:
+          type: string
+          pattern: '^[A-Z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$'
+          description: '`Schema.property` — the schema name as it appears in this specification, and one of its properties.'
+          examples: ['Address.line1', 'Party.name', 'Account.accountHolderName']
+        maxLength: { type: integer, minimum: 1 }
+        minLength: { type: integer, minimum: 0 }
+        pattern:
+          type: string
+          description: ECMA-262 regular expression the value must match — typically the permitted character set.
+          examples: ["^[A-Za-z0-9 ,./#()-]*$"]
+        enumSubset:
+          type: array
+          minItems: 1
+          items: { type: string }
+          description: The values of the field's enum this participant accepts, where it accepts fewer than the enum allows.
+        note:
+          type: string
+          description: Human-readable explanation for implementers. Explanatory only — the typed fields are normative.
+      anyOf:
+        - required: [maxLength]
+        - required: [minLength]
+        - required: [pattern]
+        - required: [enumSubset]

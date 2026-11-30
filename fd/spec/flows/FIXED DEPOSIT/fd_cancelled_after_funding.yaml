@@ -1,0 +1,70 @@
+meta:
+  domain: ONDC:FIS14:FD
+  version: 0.1.4
+  flowId: fd_cancelled_after_funding
+  usecase: FIXED DEPOSIT
+  description: "Scenario 101 (workbench), cancelled after funding while VKYC is outstanding (either participant under test): VERIFICATION_PENDING and COMPLETE_VKYC; the investor cancels, the application goes REFUND_PENDING, and the refund is pushed to the source account and read back on payment_read"
+  underTest:
+    - INVESTOR_APP
+    - DEPOSIT_ISSUER
+  tags:
+    - WORKBENCH
+steps:
+  - api: consent_grant
+    description: Grant consent
+  - api: quote_request
+    description: Request a binding quote
+  - api: application_create
+    description: Create an application
+  - api: on_application_create
+    description: Application accepted, or rejected with a coded reason
+  - api: eligibility_check
+    description: Check existing-customer status
+  - api: on_eligibility_check
+    description: ETB/NTB outcome
+  - api: party_submit
+    description: Submit the applicant
+  - api: on_party_submit
+    description: Parties accepted, or ACTION_REQUIRED naming what to correct
+  - api: kyc_initiate
+    description: Start KYC
+  - api: on_kyc_initiate
+    description: The hosted URL, or a completed assertion where no interaction was needed
+  - api: on_kyc_status
+    description: KYC outcome
+  - api: account_link
+    description: Link a bank account
+  - api: on_account_link
+    description: Verification outcome, with the account masked
+  - api: nominee_register
+    description: Register nominees
+  - api: on_nominee_register
+    description: Explicit issuer acknowledgement of the registration
+  - api: application_confirm
+    description: Confirm the application
+  - api: on_application_confirm
+    description: Terms locked and funding permitted, or rejected with a coded reason
+  - api: payment_instruct
+    description: Instruct funding
+  - api: on_payment_instruct
+    description: Provider reference and, where applicable, the payment handoff
+  - api: on_payment_status
+    description: Payment status changed
+  - api: on_application_state_change
+    description: "Funds realised, VKYC outstanding (vkycSequencing AFTER_FUNDING): VERIFICATION_PENDING"
+    scenario:
+      userInputs:
+        state: VERIFICATION_PENDING
+  - api: on_action_required
+    description: "COMPLETE_VKYC: the investor owes the video call"
+  - api: application_cancel
+    description: The investor cancels instead, before the deposit's value date (FD-JRN-04)
+  - api: on_application_cancel
+    description: "REFUND_PENDING: funds were realised, so the refund obligation falls on the issuer (T+2 business days)"
+  - api: on_refund_status
+    description: The refund, INVESTOR_CANCELLATION, initiated back to the source account
+    scenario:
+      userInputs:
+        refundState: INITIATED
+  - api: payment_read
+    description: The refund is visible on payment_read

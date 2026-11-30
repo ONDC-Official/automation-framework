@@ -1,0 +1,184 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # CONSENT
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /consents:
+    post:
+      tags: [Consent]
+      operationId: grantConsent
+      summary: 'Grant consent'
+      description: |
+        Journey step 2, and a precondition for anything that follows.
+
+        The investor app captures consent from the investor and registers the resulting
+        artefact with the named issuer. The artefact carries verifiable evidence: the
+        timestamp, the mode of capture, the capturing participant and **the exact version of
+        the text presented**. "The investor agreed" is not a consent record; this is.
+
+        `purpose` is a closed enum, and it is what bounds the data the grantee may then ask
+        for. A participant may request only the data categories its declared purpose
+        requires. In particular, an issuer-side PAN lookup runs under `ELIGIBILITY_CHECK` and
+        may occur **only after** the investor has selected that issuer's product and granted
+        this consent naming that issuer — never during discovery, and never across several
+        issuers on one investor action.
+
+        `withdrawalConsequences` must state, at capture time, the cases in which withdrawal
+        cannot unwind a completed regulated action. The investor learns that here rather than
+        discovering it later.
+
+        This operation is `SYNC` because it registers an artefact the investor app has
+        already captured; there is no issuer-side processing to wait for. The issuer either
+        accepts and stores it, or rejects it with a `CONSENT` class error.
+      x-fd-action: consent_grant
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-07]
+      x-fd-requirements: [FD-CON-01, FD-CON-02, FD-CON-03, FD-CON-04, FD-CON-06, FD-CON-08]
+      x-fd-phase: P0
+      parameters:
+        - $ref: '#/components/parameters/GatewayAuthorization'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [consents]
+                  properties:
+                    consents:
+                      type: array
+                      minItems: 1
+                      items: { $ref: '#/components/schemas/Consent' }
+            examples:
+              eligibilityAndBooking:
+                $ref: '#/components/examples/GrantConsentRequest'
+      responses:
+        '200':
+          description: Consents accepted and stored. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [consents]
+                        properties:
+                          consents:
+                            type: array
+                            items: { $ref: '#/components/schemas/Consent' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /consents/{consentId}/withdraw:
+    parameters:
+      - name: consentId
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Consent]
+      operationId: withdrawConsent
+      summary: 'Withdraw consent'
+      description: |
+        Withdrawal is asynchronous because its consequences are not uniform: some are
+        immediate and mechanical (stop processing under this purpose), and some cannot be
+        applied at all because the regulated action they authorised has already completed —
+        a booked deposit does not un-book because consent to book was later withdrawn.
+
+        The callback states, per data category, what was stopped, what was purged, and what
+        could not be unwound and why. Those consequences must match what was disclosed in
+        `withdrawalConsequences` at capture time.
+      x-fd-action: consent_withdraw
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-07]
+      x-fd-requirements: [FD-CON-07, FD-CON-05]
+      x-fd-phase: P0
+      x-fd-sla: 1 business day
+      x-fd-obliged-party: N-02 DEPOSIT_ISSUER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [withdrawnBy, withdrawnAt]
+                  properties:
+                    withdrawnBy: { type: string, description: 'The `partyId` withdrawing.' }
+                    withdrawnAt: { $ref: '#/components/schemas/Timestamp' }
+                    reason: { type: string }
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_consent_withdraw:
+          '{$request.body#/context/bap_uri}/on_consent_withdraw':
+            post:
+              summary: Withdrawal outcome, per data category
+              operationId: onConsentWithdraw
+              x-fd-action: on_consent_withdraw
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [context, fdEnvelope, message]
+                      allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+                      properties:
+                        context: { $ref: '#/components/schemas/Context' }
+                        fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                        message:
+                          type: object
+                          required: [consent, consequences]
+                          properties:
+                            consent: { $ref: '#/components/schemas/Consent' }
+                            consequences:
+                              type: array
+                              items:
+                                type: object
+                                required: [dataCategory, outcome]
+                                properties:
+                                  dataCategory: { $ref: '#/components/schemas/DataCategory' }
+                                  outcome:
+                                    type: string
+                                    enum: [PROCESSING_STOPPED, PURGED, RETAINED_UNDER_OBLIGATION, CANNOT_BE_UNWOUND]
+                                  regulatoryBasis:
+                                    type: string
+                                    description: Required when the outcome is RETAINED_UNDER_OBLIGATION or CANNOT_BE_UNWOUND.
+                                  retainedUntil: { $ref: '#/components/schemas/Timestamp' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }

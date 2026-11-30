@@ -1,0 +1,35 @@
+webhooks:
+  on_grievance_status:
+    post:
+      tags: [Grievance]
+      summary: 'Grievance progressed or resolved'
+      description: |
+        **Issuer → investor app.** The issuer's own updates to a grievance the investor app
+        raised: progress, a request for information, a resolution, or its escalation to IGM.
+        Carries the whole grievance, with its state history.
+
+        An issuer sends this rather than `grievance_update`, because every grievance action
+        has one direction: an `on_*` action always goes issuer → investor app. The investor
+        app replies with an `Ack` only. The investor's answer to a resolution — accepting it,
+        rejecting it, escalating — is a `grievance_update`.
+      operationId: onGrievanceStatus
+      x-fd-action: on_grievance_status
+      x-fd-mode: WEBHOOK
+      x-fd-caller: N-02 DEPOSIT_ISSUER
+      x-fd-callee: N-01 INVESTOR_APP
+      x-fd-action-group: GRIEVANCE
+      x-fd-use-cases: [UC-71]
+      x-fd-requirements: [FD-MOD-14, FD-GRV-03, FD-GRV-05]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GrievanceBody' }
+            examples:
+              resolved:
+                $ref: '#/components/examples/OnGrievanceStatusResolved'
+      responses:
+        '200': { $ref: '#/components/responses/AckOnly' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

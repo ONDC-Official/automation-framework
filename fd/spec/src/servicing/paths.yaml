@@ -1,0 +1,343 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # SERVICING
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /deposits/{depositId}/servicing-requests:
+    parameters:
+      - $ref: '#/components/parameters/DepositId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Servicing]
+      operationId: createServicingRequest
+      summary: 'Raise a servicing request'
+      description: |
+        One operation carries every servicing action, because each is a typed
+        `ServicingRequest` with its own `requestType`, its own state machine, its own obliged
+        party and its own published SLA. Adding a servicing action in a later phase adds an
+        **enum value**, not a protocol revision, so an integration built against this
+        surface keeps working.
+
+        Active in Phase 0:
+
+        | `requestType` | Use case | Note |
+        |---|---|---|
+        | `MATURITY_INSTRUCTION_UPDATE` | UC-52 | Any time before maturity |
+        | `NOMINEE_UPDATE` | UC-53 | `payload.nomination` — the **complete** new nomination, with its `capture` evidence — or `payload.noNomineeDeclaration`; never a delta. The `on_servicing_request` that completes it carries the issuer's `nomineeAcknowledgement` |
+        | `PAYOUT_ACCOUNT_CHANGE` | UC-54 | **Re-verification mandatory.** The most common servicing request over a multi-year tenure |
+        | `PREMATURE_FULL_WITHDRAWAL` | UC-55 | Penalty, recomputed interest and net payable must be disclosed **before** confirmation — see `servicing_request_preview` |
+        | `DOCUMENT_REQUEST` | UC-61 | |
+        | `TAX_DECLARATION_SUBMIT` | UC-62 | **The only path for a tax declaration from 0.1.1.** The dedicated tax endpoints were folded into servicing: the declaration travels as `payload.taxDeclaration`, and the acceptance or coded rejection returns on `on_servicing_request` with the resulting `taxProfile`, so the decision and its effect on the applicable TDS rate arrive together |
+        | `PARTIAL_WITHDRAWAL` | UC-56 | **Active from 0.1.3**, for the sole resident holder. `payload.partialWithdrawal` withdraws an amount of **principal** and keeps the rest on deposit, executing the preview it cites. The deposit stays `ACTIVE` |
+
+        Every request type populates its own `payload` block and no other.
+
+        **Withdrawals, full or partial.** Each executes a `ClosurePreview` it cites by
+        `previewId`, and the issuer guards it:
+
+        - **One at a time.** While a withdrawal request on a deposit is in flight, another is
+          rejected with `REQUEST_IN_PROGRESS`. A replayed `message_id` replays the original
+          response and never withdraws twice.
+        - **Not yet, or not any more.** Inside `Scheme.lockInPeriod` or the terms'
+          `minimumHoldingPeriod` a request is rejected with `WITHIN_LOCK_IN`, unless it takes an
+          NBFC-D's emergency route (`withdrawalBasis`); a `MATURED` deposit is rejected with
+          `SERVICING_NOT_PERMITTED_IN_STATE`; a deposit past `maxWithdrawals`, with
+          `WITHDRAWAL_LIMIT_REACHED`.
+        - **The amount** (partial): below the minimum, above the maximum, not in multiples, or
+          leaving less than the minimum remaining balance is rejected with
+          `WITHDRAWAL_BELOW_MINIMUM`, `WITHDRAWAL_ABOVE_MAXIMUM`, `WITHDRAWAL_NOT_IN_MULTIPLES`
+          or `REMAINDER_BELOW_MINIMUM`, with a `fieldPath`. A deposit whose terms or payout
+          frequency do not allow it is rejected with `PARTIAL_WITHDRAWAL_NOT_PERMITTED`.
+        - **The preview.** A lapsed or unknown one is rejected with `PREVIEW_EXPIRED`; a
+          request that does not match it, with `PREVIEW_MISMATCH`.
+
+        The `on_servicing_request` that completes a withdrawal carries the `deposit` as it
+        stands afterwards. A partial withdrawal is then pushed as a `PARTIALLY_WITHDRAWN`
+        lifecycle event with its statement, and the issuer issues a
+        `PARTIAL_WITHDRAWAL_STATEMENT` and a revised `FD_RECEIPT` for the remainder; any TDS
+        is pushed as `TDS_DEDUCTED`, as usual.
+
+        Reserved and declared unsupported in Phase 0: `CLAIM_INITIATE`, `LIEN_MARK`,
+        `LIEN_RELEASE`, `LOAN_AGAINST_DEPOSIT`, `RE_KYC`. An issuer receiving one returns a
+        `SERVICING` class error; the enum value exists so that activating it later breaks
+        nobody.
+
+        Which types an issuer supports is declared in `Scheme.capabilities.servicingActionsSupported`
+        and must be read before calling.
+      x-fd-action: servicing_request_create
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: SERVICING
+      x-fd-use-cases: [UC-52, UC-53, UC-54, UC-55, UC-56, UC-61, UC-62]
+      x-fd-requirements: [FD-MOD-12, FD-SRV-01, FD-SRV-02, FD-LIF-10, FD-CAP-02, FD-CAP-04, DP-7]
+      x-fd-phase: P0
+      x-fd-sla: 'Acknowledgement: 1 business day. Resolution: per type, published.'
+      x-fd-obliged-party: N-02 DEPOSIT_ISSUER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [servicingRequest]
+                  properties:
+                    servicingRequest: { $ref: '#/components/schemas/ServicingRequest' }
+              allOf:
+                - $ref: '#/components/schemas/FromInvestorApp'
+                # A nomination is made here, so it carries the evidence of its capture.
+                - properties:
+                    message:
+                      properties:
+                        servicingRequest:
+                          properties:
+                            payload:
+                              properties:
+                                nomination: { required: [capture] }
+            examples:
+              payoutAccountChange:
+                $ref: '#/components/examples/ServicingRequestPayoutAccountChange'
+              maturityInstructionUpdate:
+                $ref: '#/components/examples/ServicingRequestMaturityInstruction'
+              nomineeUpdate:
+                $ref: '#/components/examples/ServicingRequestNomineeUpdate'
+              nomineeOptOut:
+                $ref: '#/components/examples/ServicingRequestNomineeOptOut'
+              prematureFullWithdrawal:
+                $ref: '#/components/examples/ServicingRequestPrematureFullWithdrawal'
+              criticalIllnessWithdrawal:
+                $ref: '#/components/examples/ServicingRequestCriticalIllnessWithdrawal'
+              partialWithdrawal:
+                $ref: '#/components/examples/ServicingRequestPartialWithdrawal'
+              documentRequest:
+                $ref: '#/components/examples/ServicingRequestDocumentRequest'
+              taxDeclaration:
+                $ref: '#/components/examples/ServicingRequestTaxDeclaration'
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_servicing_request:
+          '{$request.body#/context/bap_uri}/on_servicing_request':
+            post:
+              summary: Acknowledgement, progress, or resolution of the servicing request
+              description: >-
+                Sent at least twice for a request that is not resolved on acknowledgement: once
+                to acknowledge within the SLA, and again on resolution. Every send carries the
+                current `state`, the `obligedParty` and the `slaDeadline`.
+              operationId: onServicingRequest
+              x-fd-action: on_servicing_request
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/ServicingCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /servicing-requests/{servicingRequestId}:
+    parameters:
+      - name: servicingRequestId
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Servicing]
+      operationId: readServicingRequest
+      summary: 'Get a servicing request'
+      description: >-
+        Current state, obliged party, SLA deadline, resolution and any attached documents.
+        As with the application read, the response always names who owes the next move and by
+        when — a state nobody is obliged to resolve is not a state, it is a leak.
+      x-fd-action: servicing_request_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: SERVICING
+      x-fd-use-cases: [UC-52, UC-53, UC-54, UC-55, UC-56]
+      x-fd-requirements: [FD-MOD-12, FD-SRV-02, FD-LIF-10, FD-CAP-04, DP-7]
+      x-fd-phase: P0
+      responses:
+        '200':
+          description: The servicing request. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [servicingRequest]
+                        properties:
+                          servicingRequest: { $ref: '#/components/schemas/ServicingRequest' }
+                  - $ref: '#/components/schemas/Ack'
+              examples:
+                inProgress:
+                  $ref: '#/components/examples/ReadServicingRequestInProgress'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /deposits/{depositId}/servicing-requests/preview:
+    parameters:
+      - $ref: '#/components/parameters/DepositId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Servicing]
+      operationId: previewServicingRequest
+      summary: 'Preview a servicing request'
+      description: |
+        **The typed, general form of the 0.1.0 closure preview.** An investor is entitled to find
+        out what a servicing instruction costs without having started to execute it, and that is
+        true of more than premature closure: partial withdrawal, a claim settlement and a loan
+        against deposit each carry figures the investor must see first. In 0.1.0 the preview was
+        hard-coded to closure, so every one of those would have arrived as a new endpoint. Here
+        `requestType` is a `ServicingRequestType` and they arrive as enum values.
+
+        Premature withdrawal must disclose the penalty, the recomputed interest and the net
+        payable **before** the investor confirms. The figures are computed from the deposit's own
+        `prematureWithdrawalTerms` — the terms it was booked on, with the band that applies to
+        how long it has run — by the normative interest computation, rather than from an array of
+        prose strings that each implementation reads differently. `ClosurePreview` defines every
+        figure, and how `netPayable` is composed from them.
+
+        **The preview binds, and has an identifier.** The issuer mints `previewId`, and the
+        request that executes the withdrawal cites it. Executed within `validUntil`, on the
+        preview's `asOfDate`, the closure statement equals the preview to the paisa — TDS
+        excepted where the investor's tax position changed in between, which the statement
+        states. Confirming after the preview lapses requires a fresh one, because the recomputed
+        interest moves with the date: a lapsed or unknown preview is rejected with
+        `PREVIEW_EXPIRED`, and a request that does not match its preview with `PREVIEW_MISMATCH`.
+
+        **Partial withdrawal** (`PARTIAL_WITHDRAWAL`) previews an `amount` of **principal**. The
+        withdrawn principal is priced by the deposit's `partialWithdrawalTerms` — their
+        `withdrawnPortionTerms`, or else the deposit's `prematureWithdrawalTerms` — and
+        `closurePreview.remainder` states what the remaining principal becomes under the
+        declared `remainderTreatment`: its rate, maturity date, maturity amount and remaining
+        payouts.
+
+        `withdrawalBasis` previews an NBFC-D's emergency route inside its lock-in
+        (`EMERGENCY_EXPENSE` or `CRITICAL_ILLNESS`). No evidence travels with it: the issuer
+        collects any it needs through `ActionRequired.actionUrl`.
+
+        A `requestType` the issuer has not declared in `servicingActionsSupported`, or one that is
+        reserved in Phase 0, returns a `SERVICING` class error. A `requestType` with no cost
+        consequence — `NOMINEE_UPDATE`, `DOCUMENT_REQUEST` — returns `previewApplicable: false`
+        and no figures, rather than an error.
+      x-fd-action: servicing_request_preview
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: SERVICING
+      x-fd-use-cases: [UC-55, UC-56]
+      x-fd-requirements: [FD-SRV-01, FD-SRV-02, FD-MOD-05, FD-LIF-09, FD-LIF-10, FD-CAP-04]
+      x-fd-phase: P0
+      x-fd-sla: 'P95 ≤ 3s (proposed, as for quotes — issuer sign-off required)'
+      x-fd-supersedes: [servicing.closure.preview]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [requestType]
+                  properties:
+                    requestType:
+                      allOf: [ { $ref: '#/components/schemas/ServicingRequestType' } ]
+                      description: >-
+                        The instruction being previewed. Phase 0 produces figures for
+                        `PREMATURE_FULL_WITHDRAWAL` and `PARTIAL_WITHDRAWAL`; the reserved types
+                        produce figures as they activate, with no new action.
+                    requestedEffectiveDate: { $ref: '#/components/schemas/Date' }
+                    amount:
+                      allOf: [ { $ref: '#/components/schemas/Money' } ]
+                      description: >-
+                        `PARTIAL_WITHDRAWAL`, and required there: the **principal** to withdraw,
+                        not the net proceeds. Reserved for loan against deposit.
+                      x-fd-phase: P0
+                    withdrawalBasis:
+                      allOf: [ { $ref: '#/components/schemas/WithdrawalBasis' } ]
+                      description: For a withdrawal. Absent means `STANDARD`.
+              allOf:
+                - $ref: '#/components/schemas/FromInvestorApp'
+                - if:
+                    properties:
+                      message:
+                        required: [requestType]
+                        properties: { requestType: { const: PARTIAL_WITHDRAWAL } }
+                  then:
+                    properties:
+                      message: { required: [amount] }
+            examples:
+              prematureFullWithdrawal:
+                $ref: '#/components/examples/PreviewPrematureFullWithdrawalRequest'
+              partialWithdrawal:
+                $ref: '#/components/examples/PreviewPartialWithdrawalRequest'
+              nomineeUpdate:
+                $ref: '#/components/examples/PreviewNomineeUpdateRequest'
+      responses:
+        '200':
+          description: The cost of the instruction, itemised. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [requestType, previewApplicable]
+                        properties:
+                          requestType: { $ref: '#/components/schemas/ServicingRequestType' }
+                          previewApplicable:
+                            type: boolean
+                            description: False for a request type with no cost consequence. `closurePreview` is then absent.
+                          closurePreview:
+                            allOf: [ { $ref: '#/components/schemas/ClosurePreview' } ]
+                            description: 'Present for `PREMATURE_FULL_WITHDRAWAL` and `PARTIAL_WITHDRAWAL`.'
+                        allOf:
+                          - if:
+                              required: [previewApplicable]
+                              properties: { previewApplicable: { const: true } }
+                            then: { required: [closurePreview] }
+                            else: { not: { required: [closurePreview] } }
+                  - $ref: '#/components/schemas/Ack'
+              examples:
+                prematureFullWithdrawal:
+                  $ref: '#/components/examples/PreviewPrematureFullWithdrawalResponse'
+                partialWithdrawal:
+                  $ref: '#/components/examples/PreviewPartialWithdrawalResponse'
+                partialWithdrawalNonCumulative:
+                  $ref: '#/components/examples/PreviewPartialWithdrawalNonCumulativeResponse'
+                partialWithdrawalRebooked:
+                  $ref: '#/components/examples/PreviewPartialWithdrawalRebookedResponse'
+                nomineeUpdateNotApplicable:
+                  $ref: '#/components/examples/PreviewNomineeUpdateResponse'
+                rejectedWithdrawalBelowMinimum:
+                  $ref: '#/components/examples/PreviewRejectedWithdrawalBelowMinimum'
+                rejectedWithinLockIn:
+                  $ref: '#/components/examples/PreviewRejectedWithinLockIn'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

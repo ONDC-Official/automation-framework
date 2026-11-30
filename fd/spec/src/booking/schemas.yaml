@@ -1,0 +1,1028 @@
+components:
+  schemas:
+    SlaEscalation:
+      type: object
+      title: SLA escalation
+      description: >-
+        An obligation that has passed its published SLA: what it concerns, its state, who owed
+        the next move and by when. One shape for both directions — `on_sla_escalation` from the
+        issuer, `sla_escalation` from the investor app.
+      required: [subjectRef, subjectType, state, obligedParty, slaDeadline, breachedAt]
+      properties:
+        subjectRef: { type: string }
+        subjectType:
+          type: string
+          enum: [APPLICATION, PAYMENT_INSTRUCTION, REFUND, SERVICING_REQUEST, GRIEVANCE, LIFECYCLE_EVENT]
+        state: { type: string }
+        obligedParty: { type: string }
+        slaDeadline: { $ref: '#/components/schemas/Timestamp' }
+        breachedAt: { $ref: '#/components/schemas/Timestamp' }
+        escalationLevel: { type: integer, minimum: 1 }
+
+    # ── Party ─────────────────────────────────────────────────────────────
+
+    PartyRole:
+      type: string
+      description: >-
+        Complete in Phase 0. Active: `HOLDER`, `OPERATOR`, `NOMINEE`, `APPOINTEE`. A `NOMINEE`
+        and an `APPOINTEE` travel only inside a `Nomination`, written by `nominee_register` or
+        by a `NOMINEE_UPDATE` servicing request, never by `party_submit`. An `APPOINTEE` is the
+        adult a depositor appoints to receive on a minor nominee's behalf; see `Party`.
+        `CLAIMANT` is reserved from day one specifically because a protocol that cannot express
+        "this deposit was paid to a claimant rather than to the depositor" is incomplete for the
+        instrument, and adding a terminal party role after launch is a breaking change for every
+        implementation.
+      enum: [HOLDER, OPERATOR, NOMINEE, APPOINTEE, BENEFICIAL_OWNER, CLAIMANT, ASSISTED_BY]
+      x-fd-active-values: [HOLDER, OPERATOR, NOMINEE, APPOINTEE]
+      x-fd-reserved-values: [BENEFICIAL_OWNER, CLAIMANT, ASSISTED_BY]
+
+    EntityClass:
+      type: string
+      description: |
+        Complete in Phase 0. For a **holder or operating party**, Phase 0 accepts
+        `INDIVIDUAL_RESIDENT` only. Joint holders, NRI, minor, HUF and corporate holders arrive
+        in Phase 1 — each needs a capability Phase 0 does not have (multi-party authorisation,
+        FEMA handling, guardianship artefacts, signatory quorum), and each was previously
+        specified as a field list without the process that makes the field list usable.
+        Shipping the unified Party model now and the classes next delivers them sooner and
+        correctly, at zero protocol cost.
+
+        **Some values are active for some roles only**, as `x-fd-value-scope` states.
+        `INDIVIDUAL_MINOR` is active on a `NOMINEE` only: a minor may be nominated, but a minor
+        holder is rejected with `ENTITY_CLASS_NOT_SUPPORTED` until Phase 1, and an `APPOINTEE`
+        is never a minor. `INDIVIDUAL_NRI` is active on a `NOMINEE` and an `APPOINTEE` only: a
+        non-resident may be nominated or appointed, but an NRI holder waits for Phase 1 and its
+        FEMA handling.
+
+        Active: `INDIVIDUAL_RESIDENT`, `INDIVIDUAL_MINOR` (nominees only), `INDIVIDUAL_NRI`
+        (nominees and appointees only). Reserved: `HUF`, `CORPORATE`, `TRUST`, `SOCIETY`,
+        `PARTNERSHIP_FIRM`, `LLP`, `SOLE_PROPRIETORSHIP`.
+      enum:
+        - INDIVIDUAL_RESIDENT
+        - INDIVIDUAL_NRI
+        - INDIVIDUAL_MINOR
+        - HUF
+        - CORPORATE
+        - TRUST
+        - SOCIETY
+        - PARTNERSHIP_FIRM
+        - LLP
+        - SOLE_PROPRIETORSHIP
+      x-fd-active-values: [INDIVIDUAL_RESIDENT, INDIVIDUAL_NRI, INDIVIDUAL_MINOR]
+      x-fd-reserved-values: [HUF, CORPORATE, TRUST, SOCIETY, PARTNERSHIP_FIRM, LLP, SOLE_PROPRIETORSHIP]
+      x-fd-value-scope:
+        INDIVIDUAL_NRI: [NOMINEE, APPOINTEE]
+        INDIVIDUAL_MINOR: [NOMINEE]
+
+    ResidencyStatus:
+      type: string
+      description: >-
+        Where a party lives, for tax and FEMA purposes. `NON_RESIDENT` describes a person and is
+        active on a `NOMINEE` and an `APPOINTEE` only, as `x-fd-value-scope` states, so a
+        non-resident relative can be nominated. `NRI_NRE` and `NRI_NRO` describe how a
+        non-resident **holder's** deposit is designated, and stay reserved until NRI holders
+        arrive in Phase 1. Active: `RESIDENT`, `NON_RESIDENT` (nominees and appointees only).
+        Reserved: `NRI_NRE`, `NRI_NRO`.
+      enum: [RESIDENT, NRI_NRE, NRI_NRO, NON_RESIDENT]
+      x-fd-active-values: [RESIDENT, NON_RESIDENT]
+      x-fd-reserved-values: [NRI_NRE, NRI_NRO]
+      x-fd-value-scope:
+        NON_RESIDENT: [NOMINEE, APPOINTEE]
+
+    OperatorAuthority:
+      type: string
+      description: >-
+        The **operating party primitive**. Guardian, Karta, power-of-attorney holder and
+        authorised signatory are all instances of one concept — a party legally entitled to
+        instruct the issuer who is not the holder — rather than four bespoke field sets. That
+        single abstraction is why the entity-class list can grow without a protocol revision.
+        `AGENT_MANDATE` is reserved for a non-human initiator acting under a recorded mandate:
+        cheap to allow now, expensive to retrofit.
+      enum: [SELF, GUARDIANSHIP, HUF_DECLARATION, POWER_OF_ATTORNEY, BOARD_RESOLUTION, AGENT_MANDATE]
+      x-fd-active-values: [SELF]
+      x-fd-reserved-values: [GUARDIANSHIP, HUF_DECLARATION, POWER_OF_ATTORNEY, BOARD_RESOLUTION, AGENT_MANDATE]
+
+    HoldingPattern:
+      type: string
+      enum: [SOLE, JOINT_EITHER_OR_SURVIVOR, JOINT_JOINTLY, JOINT_FORMER_OR_SURVIVOR]
+      x-fd-active-values: [SOLE]
+      x-fd-reserved-values: [JOINT_EITHER_OR_SURVIVOR, JOINT_JOINTLY, JOINT_FORMER_OR_SURVIVOR]
+
+    Relationship:
+      type: string
+      description: >-
+        What a party is to the person `relationshipToHolder` measures it against: the holder,
+        or for an appointee the minor nominee. The value names this party's side, so a nominee
+        who is the holder's son is `SON`, and an appointee who is the minor's father is
+        `FATHER`. `GRANDPARENT` and `GRANDCHILD` cover both genders, `OTHER_RELATIVE` covers a
+        relative not listed, and `OTHER` covers a party who is not a relative, since a nominee
+        need not be one. Active: `FATHER`, `MOTHER`, `SPOUSE`, `SON`, `DAUGHTER`, `BROTHER`,
+        `SISTER`, `GRANDPARENT`, `GRANDCHILD`, `OTHER_RELATIVE`, `OTHER`. Reserved, for the
+        operating parties Phase 1 brings (a guardian, an HUF's Karta and coparceners, a
+        company's directors and signatories, a power-of-attorney holder):
+        `COURT_APPOINTED_GUARDIAN`, `KARTA`, `COPARCENER`, `DIRECTOR`, `AUTHORISED_SIGNATORY`,
+        `ATTORNEY`.
+      enum:
+        - FATHER
+        - MOTHER
+        - SPOUSE
+        - SON
+        - DAUGHTER
+        - BROTHER
+        - SISTER
+        - GRANDPARENT
+        - GRANDCHILD
+        - OTHER_RELATIVE
+        - COURT_APPOINTED_GUARDIAN
+        - KARTA
+        - COPARCENER
+        - DIRECTOR
+        - AUTHORISED_SIGNATORY
+        - ATTORNEY
+        - OTHER
+      x-fd-active-values:
+        [FATHER, MOTHER, SPOUSE, SON, DAUGHTER, BROTHER, SISTER, GRANDPARENT, GRANDCHILD, OTHER_RELATIVE, OTHER]
+      x-fd-reserved-values:
+        [COURT_APPOINTED_GUARDIAN, KARTA, COPARCENER, DIRECTOR, AUTHORISED_SIGNATORY, ATTORNEY]
+
+    IdentifierType:
+      type: string
+      description: >-
+        **One typed list, not one column per entity type.** `FORM_60` is a first-class
+        identifier here; it was previously referenced twice in attribute descriptions and
+        modelled nowhere.
+      enum: [PAN, FORM_60, AADHAAR_VID, PASSPORT, CIN, HUF_PAN, TAN, LLPIN, VOTER_ID, DRIVING_LICENCE]
+
+    Identifier:
+      type: object
+      description: >-
+        **Sufficiency rule:** `value` on submission, `maskedValue` in any response once the
+        identifier has been verified. At least one must be present, and a response must never
+        carry `value`.
+      required: [type]
+      properties:
+        type: { $ref: '#/components/schemas/IdentifierType' }
+        value:
+          type: string
+          description: The identifier as submitted. Never returned in a response.
+        maskedValue:
+          type: string
+          description: Returned in place of `value` in any response after the identifier has been verified.
+      anyOf:
+        - required: [value]
+        - required: [maskedValue]
+
+    AddressPurpose:
+      type: string
+      enum: [RESIDENTIAL, OVERSEAS, REGISTERED, COMMUNICATION]
+
+    Address:
+      type: object
+      description: >-
+        An Indian address carries `state` and a six-digit `pincode`; an address elsewhere — a
+        non-resident nominee's, an `OVERSEAS` address — carries its own `postalCode` where the
+        country has one. An absent `country` means `IN`.
+      required: [purpose, line1, city]
+      properties:
+        purpose: { $ref: '#/components/schemas/AddressPurpose' }
+        line1: { type: string }
+        line2: { type: string }
+        city: { type: string }
+        district: { type: string }
+        state: { type: string }
+        pincode:
+          type: string
+          pattern: '^[1-9][0-9]{5}$'
+          description: India's six-digit PIN code. Required when `country` is `IN`.
+        postalCode:
+          type: string
+          description: The postal code of an address outside India, where its country has one.
+        country:
+          type: string
+          default: IN
+          description: ISO 3166-1 alpha-2. Absent means `IN`.
+      if:
+        properties: { country: { const: IN } }
+      then:
+        required: [state, pincode]
+
+    Contact:
+      type: object
+      properties:
+        mobile: { type: string, pattern: '^\+[0-9]{1,3}-[0-9]{6,14}$', examples: ['+91-9876543210'] }
+        email: { type: string, format: email }
+        preferredLanguage:
+          type: string
+          description: BCP 47. All investor-facing strings the protocol carries are localisable.
+          examples: [en-IN, hi-IN]
+
+    TaxResidency:
+      type: object
+      description: >-
+        **Multi-valued from the start**, and present on every Party. It feeds the FATCA-CRS
+        declaration and it is what made a minor's guardian declaration expressible without a
+        bespoke field set.
+      required: [country]
+      properties:
+        country: { type: string, default: IN }
+        taxIdentificationNumber: { type: string }
+        isPrimary: { type: boolean }
+
+    VerificationBasis:
+      type: object
+      title: Verification basis
+      description: >-
+        How each material attribute was established. **Age-derived pricing must cite a verified
+        date of birth**; it may not rest on a self-declared filter. A fifty-basis-point senior
+        citizen premium resting on a checkbox is a dispute waiting to happen.
+      required: [attribute, method, verifiedAt]
+      properties:
+        attribute: { type: string, examples: [dateOfBirth, name, address, mobile, pan] }
+        method:
+          type: string
+          enum: [SELF_DECLARED, DOCUMENT_VERIFIED, CKYC_RECORD, AADHAAR_EKYC, ISSUER_RECORD, PENNY_DROP, OTP_VERIFIED, VIDEO_KYC]
+        verifiedAt: { $ref: '#/components/schemas/Timestamp' }
+        verifiedBy: { type: string, description: 'The `subscriberId` that performed the verification.' }
+        evidenceRef: { type: string }
+
+    Party:
+      type: object
+      title: Party
+      description: |
+        The single carrier for **every** person and legal entity in every role, on an
+        application or on a deposit.
+
+        Every persona the protocol serves — resident individual, senior citizen, joint holder,
+        NRI, minor, guardian, Karta, POA holder, authorised signatory, beneficial owner,
+        nominee, appointee, claimant — is a *configuration* of this object: a combination of
+        `role`, `entityClass`, `residencyStatus`, `operatorAuthority` and `holdingPattern`. None
+        is a separate schema. That is what makes the persona list extensible: adding a trust or
+        a partnership firm is a new enum value and an authority artefact, not a new object.
+
+        Phase 0 constrains an application to exactly one `HOLDER` who is also the `OPERATOR`
+        with `SELF` authority. Nominees and appointees are not in the application's `parties[]`:
+        they travel in a `Nomination`. **That is a Phase 0 rule, not a schema limit** — Phase 1
+        relaxes it with no schema change.
+
+        **Nominees and appointees** must be individuals — `INDIVIDUAL_RESIDENT`,
+        `INDIVIDUAL_NRI` or `INDIVIDUAL_MINOR` (Banking Companies (Nomination) Rules 2025,
+        r.2(1)) — and both carry `dateOfBirth`, the only reliable test of minority. Both rules
+        are enforced by the schema. An `APPOINTEE`, in addition:
+
+        - names in `actsFor` a minor `NOMINEE` in the same nomination, and a minor nominee has
+          at most one appointee;
+        - is 18 or over on the nomination date, is never `INDIVIDUAL_MINOR`, and is not the
+          holder;
+        - receives on the minor's behalf **only if the depositor dies during the nominee's
+          minority** — never a share in their own right — and never operates the deposit. An
+          appointee is not a guardian, and `GUARDIANSHIP` stays reserved.
+
+        Minority is judged from `dateOfBirth` at the event — the nomination, or the depositor's
+        death — never from the stored `entityClass`. A person who is both a nominee and an
+        appointee appears as two `Party` records.
+      required: [partyId, role, entityClass, residencyStatus, name]
+      properties:
+        partyId: { type: string, description: Unique within the application or deposit. }
+        role: { $ref: '#/components/schemas/PartyRole' }
+        entityClass: { $ref: '#/components/schemas/EntityClass' }
+        residencyStatus: { $ref: '#/components/schemas/ResidencyStatus' }
+        name: { type: string }
+        dateOfBirth:
+          allOf: [ { $ref: '#/components/schemas/Date' } ]
+          description: >-
+            Required for an individual, and enforced by the schema for a nominee and an
+            appointee, for whom it is the test of minority. Must carry a non-`SELF_DECLARED`
+            `verificationBasis` for senior-citizen pricing.
+        identifiers:
+          type: array
+          items: { $ref: '#/components/schemas/Identifier' }
+        contact: { $ref: '#/components/schemas/Contact' }
+        address:
+          type: array
+          items: { $ref: '#/components/schemas/Address' }
+        taxResidency:
+          type: array
+          items: { $ref: '#/components/schemas/TaxResidency' }
+        operatorAuthority: { $ref: '#/components/schemas/OperatorAuthority' }
+        authorityDocument:
+          allOf: [ { $ref: '#/components/schemas/Document' } ]
+          description: 'The artefact supporting a non-`SELF` `operatorAuthority`. Phase 1.'
+          x-fd-phase: P1
+        holdingPattern: { $ref: '#/components/schemas/HoldingPattern' }
+        sequence:
+          type: integer
+          minimum: 1
+          description: >-
+            **On a nominee, the order of succession** — active for nominees from 0.1.3. In a
+            `SUCCESSIVE` nomination every nominee carries it, numbered 1 to n with no gap or
+            repeat, and the whole amount goes to the highest-ranked surviving nominee. In a
+            `SIMULTANEOUS` nomination it is display order only. On a holder or a signatory it is
+            holder or signatory order: present, unused until Phase 1, and the mechanism joint
+            holders and corporate quorum need.
+        relationshipToHolder:
+          allOf: [ { $ref: '#/components/schemas/Relationship' } ]
+          description: >-
+            For a nominee or a claimant, the relationship to the holder. **For an appointee, the
+            relationship to the minor nominee** named in `actsFor`.
+        actsFor:
+          type: string
+          description: >-
+            `APPOINTEE` only, and required there: the `partyId` of the minor `NOMINEE`, in the
+            same nomination, on whose behalf this appointee would receive. Absent on every other
+            role.
+        nomineeAllocationPercent:
+          type: number
+          minimum: 0.01
+          maximum: 100
+          description: >-
+            A nominee's share in a `SIMULTANEOUS` nomination, where every nominee carries one:
+            more than zero, at most two decimal places, and the shares total exactly 100,
+            evaluated as decimals rather than floats — 33.33 + 33.33 + 33.34 is 100. A
+            `SUCCESSIVE` nomination carries none, and an appointee never does. The total and
+            the decimal places are issuer checks (`NOMINEE_ALLOCATION_INVALID`); JSON Schema
+            cannot state either without float error.
+        verificationBasis:
+          type: array
+          items: { $ref: '#/components/schemas/VerificationBasis' }
+        extensions: { $ref: '#/components/schemas/Extensions' }
+      allOf:
+        - if:
+            required: [role]
+            properties: { role: { const: APPOINTEE } }
+          then:
+            required: [actsFor, dateOfBirth]
+            properties:
+              entityClass: { not: { const: INDIVIDUAL_MINOR } }
+          else:
+            not: { required: [actsFor] }
+        - if:
+            required: [role]
+            properties: { role: { enum: [NOMINEE, APPOINTEE] } }
+          then:
+            required: [dateOfBirth]
+            properties:
+              entityClass: { enum: [INDIVIDUAL_RESIDENT, INDIVIDUAL_NRI, INDIVIDUAL_MINOR] }
+
+    NoNomineeDeclaration:
+      type: object
+      description: >-
+        The explicit alternative to registering a nominee. Nominee-or-declaration is mandatory:
+        there is no third option and no silent empty.
+      required: [declaredAt, capturedBy, declarationTextVersion]
+      properties:
+        declaredAt: { $ref: '#/components/schemas/Timestamp' }
+        capturedBy: { type: string, format: hostname }
+        declarationTextVersion: { type: string }
+
+    NominationMode:
+      type: string
+      title: Nomination mode
+      description: |
+        How proceeds pass to the nominees. **One mode per nomination** (Banking Companies
+        (Nomination) Rules 2025, r.2(1)).
+
+        - `SIMULTANEOUS` — every nominee receives a share at once, by
+          `nomineeAllocationPercent`, and the shares total exactly 100.
+        - `SUCCESSIVE` — the whole amount goes to the highest-ranked surviving nominee, by
+          `sequence`, and no nominee carries a share.
+      enum: [SIMULTANEOUS, SUCCESSIVE]
+
+    NominationAuthenticationMethod:
+      type: string
+      title: Nomination authentication method
+      description: |
+        How the depositor authenticated the nomination. An electronic nomination needs an
+        electronic signature, an authentication technique in the Second Schedule to the IT Act,
+        or internet or mobile banking with two factors (Banking Companies (Nomination) Rules
+        2025, r.2(3)–(4)). The protocol carries those routes as:
+
+        | Value | Route |
+        |---|---|
+        | `ELECTRONIC_SIGNATURE` | An electronic signature |
+        | `AADHAAR_E_AUTHENTICATION` | The Second Schedule technique the protocol carries |
+        | `INTERNET_BANKING_2FA` | The depositor's internet banking, with two factors |
+        | `MOBILE_BANKING_2FA` | The depositor's mobile banking, with two factors |
+        | `WET_SIGNATURE` | A signed paper form, for a nomination made outside an electronic channel and recorded here |
+
+        Which of these an issuer accepts is `Scheme.capabilities.nomination.authenticationMethodsAccepted`.
+        A nomination authenticated any other way is rejected with
+        `NOMINATION_AUTHENTICATION_INSUFFICIENT`.
+      enum: [ELECTRONIC_SIGNATURE, AADHAAR_E_AUTHENTICATION, INTERNET_BANKING_2FA, MOBILE_BANKING_2FA, WET_SIGNATURE]
+
+    NominationCapture:
+      type: object
+      title: Nomination capture
+      description: >-
+        The evidence that the depositor made this nomination: when, through which participant,
+        against which version of the nomination text, and how they authenticated. **Required on
+        `nominee_register` and on a `NOMINEE_UPDATE` request**, which is where a nomination is
+        made; optional on `Application` and `Deposit`, so a nomination recorded before 0.1.3
+        still validates. The opt-out has carried this kind of evidence from the start
+        (`NoNomineeDeclaration`), and a nomination now does too.
+      required: [capturedAt, capturedBy, declarationTextVersion, authenticationMethod, authenticationRef]
+      properties:
+        capturedAt: { $ref: '#/components/schemas/Timestamp' }
+        capturedBy:
+          type: string
+          format: hostname
+          description: The `subscriberId` of the participant that captured the nomination.
+        declarationTextVersion:
+          type: string
+          description: '**The exact version of the nomination text presented to the depositor.**'
+        authenticationMethod: { $ref: '#/components/schemas/NominationAuthenticationMethod' }
+        authenticationRef:
+          type: string
+          description: >-
+            The reference the authentication produced — the e-signature transaction, the
+            two-factor session, the scanned form — which the issuer can retrieve in a dispute.
+
+    Nomination:
+      type: object
+      title: Nomination
+      description: |
+        Who receives a deposit's proceeds if the depositor dies, and how. **The one carrier of a
+        nomination**, on the application, on the deposit and on a `NOMINEE_UPDATE` servicing
+        request, so a nomination is always read and written whole.
+
+        **One writer.** `nominee_register` writes it while booking. After booking, a
+        `NOMINEE_UPDATE` servicing request replaces it, always with a complete nomination or an
+        opt-out and never a delta (Banking Companies (Nomination) Rules 2025, r.2(9)).
+        `party_submit` does not carry nominees.
+
+        **At most four nominees**, the statutory ceiling for a banking company (r.2(1)). The
+        issuer's own ceiling, which may be lower, is `Scheme.capabilities.nomination.maxNominees`.
+        A nomination over either is rejected with `NOMINEE_LIMIT_EXCEEDED` — never truncated.
+
+        **Mode** (`NominationMode`; absent means `SIMULTANEOUS`):
+
+        | | `SIMULTANEOUS` | `SUCCESSIVE` |
+        |---|---|---|
+        | `nomineeAllocationPercent` | On every nominee: more than 0, at most two decimals, totalling exactly 100 | On no nominee |
+        | `sequence` | Display order only | On every nominee: 1 to n, unique, no gaps |
+        | Proceeds | Shared by allocation | All to the highest-ranked surviving nominee |
+
+        The schema checks which fields each mode requires and forbids. The total and the
+        numbering are issuer checks (`NOMINEE_ALLOCATION_INVALID`).
+
+        **Minor nominees.** A nominee may be a minor (`INDIVIDUAL_MINOR`). The depositor *may*
+        appoint an adult to receive on a minor nominee's behalf (Banking Regulation Act
+        s.45ZA(3); r.2(6)): an `APPOINTEE` in `appointees`, naming the minor in `actsFor`. The
+        protocol makes the appointee optional. An issuer may require one by declaring
+        `appointeeForMinorNominee: REQUIRED`, and then rejects a minor nominee without one with
+        `APPOINTEE_REQUIRED`. An appointee who breaks the rules on `Party` is rejected with
+        `APPOINTEE_INVALID`; a nominee who is not an individual, is the holder, or whose
+        `dateOfBirth` contradicts `INDIVIDUAL_MINOR`, with `NOMINEE_INVALID`.
+
+        A nomination survives renewal (r.2(14)).
+      required: [nominees]
+      properties:
+        mode:
+          allOf: [ { $ref: '#/components/schemas/NominationMode' } ]
+          default: SIMULTANEOUS
+        nominees:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Party'
+              - properties: { role: { const: NOMINEE } }
+        appointees:
+          type: array
+          maxItems: 4
+          description: At most one per minor nominee, each naming its minor in `actsFor`.
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Party'
+              - properties: { role: { const: APPOINTEE } }
+                not: { required: [nomineeAllocationPercent] }
+        capture: { $ref: '#/components/schemas/NominationCapture' }
+      allOf:
+        - if:
+            required: [mode]
+            properties: { mode: { const: SUCCESSIVE } }
+          then:
+            properties:
+              nominees:
+                items:
+                  required: [sequence]
+                  not: { required: [nomineeAllocationPercent] }
+          else:
+            properties:
+              nominees:
+                items:
+                  required: [nomineeAllocationPercent]
+
+    NomineeRegistration:
+      type: object
+      description: The `nominee_register` body that registers a nomination, as opposed to an opt-out.
+      required: [context, fdEnvelope, message]
+      properties:
+        context: { $ref: '#/components/schemas/Context' }
+        fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+        message:
+          description: >-
+            The complete nomination, **with the evidence of its capture**. It replaces any
+            nomination or opt-out already registered on the application.
+          allOf:
+            - $ref: '#/components/schemas/Nomination'
+            - required: [capture]
+
+    NoNomineeDeclarationEnvelope:
+      type: object
+      required: [context, fdEnvelope, message]
+      properties:
+        context: { $ref: '#/components/schemas/Context' }
+        fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+        message:
+          type: object
+          required: [noNomineeDeclaration]
+          properties:
+            noNomineeDeclaration: { $ref: '#/components/schemas/NoNomineeDeclaration' }
+
+    NomineeAcknowledgement:
+      type: object
+      description: >-
+        The issuer's **explicit** acknowledgement that a nomination, or the opt-out, has been
+        registered: in the booking confirmation, on the `on_servicing_request` that completes a
+        `NOMINEE_UPDATE` (Banking Companies (Nomination) Rules 2025, r.2(12)), and independently
+        retrievable thereafter. In Phase 0 the nominee is an acknowledged, auditable fact even
+        though the claim journey that gives it its purpose is Phase 1.
+      required: [acknowledged, acknowledgedAt]
+      properties:
+        acknowledged: { type: boolean }
+        acknowledgedAt: { $ref: '#/components/schemas/Timestamp' }
+        nomineeRegistrationReference: { type: string }
+        mode: { $ref: '#/components/schemas/NominationMode' }
+        nominees:
+          type: array
+          items:
+            type: object
+            properties:
+              partyId: { type: string }
+              name: { type: string }
+              allocationPercent: { type: number, description: '`SIMULTANEOUS` only.' }
+              sequence: { type: integer, minimum: 1, description: '`SUCCESSIVE` only: the order of succession.' }
+              isMinor:
+                type: boolean
+                description: Whether the nominee was a minor on the nomination date, judged from `dateOfBirth`.
+        appointees:
+          type: array
+          items:
+            type: object
+            required: [partyId, name, actsFor]
+            properties:
+              partyId: { type: string }
+              name: { type: string }
+              actsFor: { type: string, description: The `partyId` of the minor nominee. }
+        noNomineeDeclaration: { $ref: '#/components/schemas/NoNomineeDeclaration' }
+
+    # ── KYC ───────────────────────────────────────────────────────────────
+
+    KycMethod:
+      type: string
+      description: >-
+        Active in Phase 0: `ISSUER_HOSTED`, `CKYC_LOOKUP`, `EXISTING_RELATIONSHIP`. Issuer-hosted
+        KYC stays the default and the only method an issuer must support, so the regulatory
+        position is unchanged and no issuer is asked to do anything new — but making it *one
+        value in a declared enum* is what lets Phase 1 add network-performed and portable KYC
+        without a protocol revision.
+      enum: [ISSUER_HOSTED, CKYC_LOOKUP, EXISTING_RELATIONSHIP, NETWORK_KYC_PROVIDER, AA_MEDIATED]
+      x-fd-active-values: [ISSUER_HOSTED, CKYC_LOOKUP, EXISTING_RELATIONSHIP]
+      x-fd-reserved-values: [NETWORK_KYC_PROVIDER, AA_MEDIATED]
+
+    KycStatus:
+      type: string
+      enum: [NOT_STARTED, INITIATED, IN_PROGRESS, ACTION_REQUIRED, COMPLETED, FAILED, REJECTED, EXPIRED]
+
+    KycAssertion:
+      type: object
+      title: KYC assertion
+      description: >-
+        The outcome of one identity verification by one declared method. The issuer remains
+        **solely responsible** for KYC and AML compliance and for accepting or rejecting any
+        assertion, whoever produced it — `acceptedByIssuer` is that decision, recorded.
+      required: [assertionId, partyId, method, status]
+      properties:
+        assertionId: { type: string }
+        partyId: { type: string }
+        method: { $ref: '#/components/schemas/KycMethod' }
+        performedBy: { type: string, format: hostname }
+        performedAt: { $ref: '#/components/schemas/Timestamp' }
+        referenceNumber: { type: string, description: 'e.g. the CKYC identifier on a lookup hit.' }
+        status: { $ref: '#/components/schemas/KycStatus' }
+        validUntil: { $ref: '#/components/schemas/Timestamp' }
+        acceptedByIssuer: { type: boolean }
+        rejectionReason: { $ref: '#/components/schemas/RejectionReason' }
+        isVkyc: { type: boolean }
+        evidenceRefs:
+          type: array
+          items: { type: string }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/Document' }
+
+    KycStanding:
+      type: object
+      title: KYC standing
+      description: |
+        An investor's KYC position **with one issuer**, independent of any application. The object
+        that makes a returning investor recognisable as one.
+
+        Every field is the issuer's assertion about its own records; none of it is portable across
+        issuers in Phase 0. Returned by `kyc_status_read`, it is **indicative**: the binding KYC
+        outcome is the one the issuer signs on `on_kyc_initiate` and `on_kyc_status`. Portable assertions are the Phase 1 prize behind the `KYC_PROVIDER`
+        role, and they arrive as `KycMethod` values already reserved here.
+      required: [issuerSubscriberId, kycRecord, determinedAt]
+      properties:
+        issuerSubscriberId: { type: string, format: hostname }
+        kycRecord:
+          type: string
+          enum: [HELD, NOT_HELD, UNDETERMINED]
+          description: >-
+            Whether the issuer holds a completed, currently valid KYC record for this investor.
+            `HELD` and `NOT_HELD` are the issuer's assertion about its own records.
+            `UNDETERMINED` means the issuer could not establish the position within its window —
+            a timeout, or an unavailable upstream. **It is not an assertion that no KYC exists**,
+            and an investor app must not treat it as one. Renamed from the boolean `held` in
+            0.1.1, which had no third value and so reported a failed lookup as a negative answer.
+        retryAfter:
+          type: string
+          description: >-
+            ISO 8601 duration. Present only where `kycRecord` is `UNDETERMINED`, and only where
+            the issuer expects the position to resolve — the investor app may re-read after it
+            rather than falling through to `eligibility_check`.
+          examples: [PT30S]
+        status: { $ref: '#/components/schemas/KycStatus' }
+        method:
+          allOf: [ { $ref: '#/components/schemas/KycMethod' } ]
+          description: How the held record was established.
+        completedAt: { $ref: '#/components/schemas/Timestamp' }
+        validUntil:
+          allOf: [ { $ref: '#/components/schemas/Date' } ]
+          description: After this date the record no longer satisfies the issuer and re-KYC applies.
+        reKycDue:
+          type: boolean
+          description: >-
+            True when a periodic refresh is outstanding. The `RE_KYC` servicing type and the
+            `RE_KYC_DUE` lifecycle event are the Phase 1 mechanisms that resolve it; both enum
+            values are reserved in Phase 0.
+        vkycRequired:
+          type: boolean
+          description: >-
+            Whether a video KYC leg will be required for the contemplated deposit, evaluated
+            against the scheme's `kycWaiverRule` and the amount and tenure supplied. Absent where
+            no scheme was named.
+        vkycSequencing:
+          type: string
+          enum: [BEFORE_FUNDING, AFTER_FUNDING, EITHER, NOT_REQUIRED]
+          description: >-
+            Echoed from the scheme so the investor app can state the sequence before the journey
+            starts.
+        prefillAvailable:
+          type: boolean
+          description: Whether the issuer can pre-fill party data for confirmation rather than re-collection.
+        determinedAt: { $ref: '#/components/schemas/Timestamp' }
+
+    VkycTerms:
+      type: object
+      description: 'Published, not issuer-private. A window the investor cannot see is a window they cannot meet.'
+      required: [sequencing, windowEndsAt]
+      properties:
+        sequencing: { type: string, enum: [BEFORE_FUNDING, AFTER_FUNDING, EITHER] }
+        windowEndsAt: { $ref: '#/components/schemas/Timestamp' }
+        onBreach:
+          type: string
+          const: REFUND_PENDING
+          description: If VKYC is not completed within the window the application moves to `REFUND_PENDING` with an obliged party and its own SLA.
+        schedulingUrl: { type: string, format: uri }
+
+    FatcaCrsDeclaration:
+      type: object
+      description: >-
+        A **typed declaration object with a version reference**, not an ambiguous
+        document-typed attribute that left implementers unsure whether it was a rendered form,
+        a flag or an upload.
+      required: [declarationVersion, declaredAt, taxResidency, isUsPerson]
+      properties:
+        declarationVersion: { type: string }
+        declaredAt: { $ref: '#/components/schemas/Timestamp' }
+        taxResidency:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/TaxResidency' }
+        isUsPerson: { type: boolean }
+        placeOfBirth: { type: string }
+        countryOfBirth: { type: string }
+
+    EligibilityOutcome:
+      type: object
+      title: ETB/NTB outcome
+      required: [status, determinedAt]
+      properties:
+        status:
+          type: string
+          enum: [ETB_CHECK_PENDING, ETB_CONFIRMED, NTB_CONFIRMED, BLOCKED]
+          description: >-
+            `BLOCKED` means the issuer **will not proceed** with this investor — a frozen or
+            dormant relationship, or a customer it will not onboard through this channel. It
+            covers existing and new customers alike: an investor on the issuer's internal deny
+            list with no prior relationship is blocked, not existing-to-bank. It is not a
+            technical failure and not a retry. An issuer must answer `BLOCKED` rather than
+            `NTB_CONFIRMED`, which would send the investor through a full journey that can only
+            end in rejection — often after funds have moved. On `BLOCKED` the investor app must
+            not continue the journey with this issuer.
+        blockReason:
+          type: string
+          enum: [RELATIONSHIP_FROZEN, RELATIONSHIP_DORMANT, CHANNEL_NOT_PERMITTED]
+          description: >-
+            Why the investor is blocked, where the issuer may disclose it. **Optional
+            deliberately**: some blocks cannot lawfully be explained, and an issuer must be able
+            to answer `BLOCKED` without saying more than it is permitted to. Present only when
+            `status` is `BLOCKED`. `CHANNEL_NOT_PERMITTED` means the issuer will not onboard this
+            investor *through this investor app*, which is a different fact from not at all.
+        remedy:
+          type: string
+          description: >-
+            What the investor can do, in terms they can act on — "visit a branch to reactivate
+            your account". Required whenever `blockReason` is given.
+        determinedAt: { $ref: '#/components/schemas/Timestamp' }
+        prefillAvailable:
+          type: boolean
+          description: >-
+            On `ETB_CONFIRMED`, whether the issuer can pre-fill party, KYC and nominee data for
+            confirmation rather than re-collection. This shortcut — amount, payout mode,
+            maturity instruction, review, fund — is the main conversion lever in the journey.
+        prefilledParties:
+          type: array
+          items: { $ref: '#/components/schemas/Party' }
+          description: Identity fields returned masked, for the investor to confirm rather than re-enter.
+        existingRelationshipSince: { $ref: '#/components/schemas/Date' }
+        customerCategoryConfirmed: { $ref: '#/components/schemas/CustomerCategory' }
+      dependentRequired:
+        blockReason: [remedy]
+      if:
+        required: [blockReason]
+      then:
+        properties:
+          status: { const: BLOCKED }
+
+    # ── Application ───────────────────────────────────────────────────────
+
+    ApplicationState:
+      type: string
+      title: Application state
+      description: |
+        **Every non-terminal state names an obliged party and a window.** A state that no one is
+        obliged to resolve is not a state; it is a leak.
+
+        | State | Terminal | Obliged party | SLA (proposed) |
+        |---|:--:|---|---|
+        | `DRAFT` | | N-01 | Expires with the quote |
+        | `QUOTED` | | Investor | Quote validity |
+        | `ELIGIBILITY_PENDING` | | N-02 | 30 seconds |
+        | `PARTY_PENDING` | | Investor | 24 hours |
+        | `CONSENT_PENDING` | | Investor | 24 hours |
+        | `KYC_PENDING` | | Investor, via the issuer-hosted flow | Issuer-declared, ≤ 48 hours |
+        | `KYC_COMPLETE` | | N-01 | Immediate |
+        | `ACTION_REQUIRED` | | As named in the action | Stated per action |
+        | `FUNDING_PENDING` | | Investor | Quote validity |
+        | `FUNDED` | | N-02 | 1 business day |
+        | `VERIFICATION_PENDING` | | Investor, then N-02 — see the `VKYC` stage | Issuer-declared window |
+        | `BOOKED` | ✔ | — | — |
+        | `QUOTE_EXPIRED` | | N-01 | Re-quote or abandon |
+        | `REJECTED` | ✔ | — | Must carry a coded reason |
+        | `CANCELLED` | ✔ | — | |
+        | `REFUND_PENDING` | | N-02 | See refund triggers |
+        | `REFUNDED` | ✔ | — | |
+        | `ABANDONED` | ✔ | — | After the resume window lapses |
+
+        `ACTION_REQUIRED` is a **first-class state, not a failure**. Most real journeys stall
+        rather than fail. All SLA values are proposed defaults requiring issuer and network
+        operations sign-off.
+      enum:
+        - DRAFT
+        - QUOTED
+        - ELIGIBILITY_PENDING
+        - PARTY_PENDING
+        - CONSENT_PENDING
+        - KYC_PENDING
+        - KYC_COMPLETE
+        - ACTION_REQUIRED
+        - FUNDING_PENDING
+        - FUNDED
+        - VERIFICATION_PENDING
+        - BOOKED
+        - QUOTE_EXPIRED
+        - REJECTED
+        - CANCELLED
+        - REFUND_PENDING
+        - REFUNDED
+        - ABANDONED
+
+    StageStatusValue:
+      type: string
+      description: |
+        Canonical and complete. `ACTION_REQUIRED` and `SKIPPED` are part of the set, not
+        afterthoughts.
+
+        | Value | Meaning | Typical next move on the `VKYC` stage |
+        |---|---|---|
+        | `PENDING` | Required, not yet started | Investor |
+        | `INITIATED` | Started — e.g. a VKYC session scheduled or opened | Investor |
+        | `IN_PROGRESS` | The investor is part-way through | Investor |
+        | `AWAITING_ISSUER_REVIEW` | The investor has finished; the issuer's checker has not acted | **Issuer** |
+        | `RETRY_REQUIRED` | The attempt did not succeed and must simply be repeated — a dropped call, poor video. No new data is needed | Investor |
+        | `ACTION_REQUIRED` | Something new is needed — a document, a correction | As named in the action |
+        | `SUCCESSFUL` | Done | — |
+        | `FAILED` | Done, unsuccessfully. Not retryable | — |
+        | `EXPIRED` | The stage's window lapsed before it completed | — |
+        | `SKIPPED` | Not required for this application — e.g. VKYC waived | — |
+
+        `AWAITING_ISSUER_REVIEW` is the value that matters most. It is the maker-checker gap —
+        the investor has completed the video call and the deposit waits on the issuer's auditor
+        — and it is where stuck deposits actually sit. Reported as `IN_PROGRESS` it is
+        indistinguishable from an investor who has not started, and the investor app cannot
+        tell whether to nudge the investor or escalate to the issuer.
+
+        The last column is illustrative. `StageStatus.obligedParty` is authoritative — a
+        `PENDING` eligibility stage, for instance, is owed by the issuer.
+      enum: [PENDING, INITIATED, IN_PROGRESS, AWAITING_ISSUER_REVIEW, RETRY_REQUIRED, SUCCESSFUL, FAILED, EXPIRED, ACTION_REQUIRED, SKIPPED]
+
+    StageStatus:
+      type: object
+      description: >-
+        Stage status is tracked **per party** — trivially one entry for a sole holder, and the
+        mechanism joint holders need in Phase 1 without a schema change. **In-flight VKYC progress
+        lives here**, on the `VKYC` stage — not on `KycStatus`, which records the outcome of an
+        assertion rather than where it currently stands.
+      required: [stage, status]
+      properties:
+        stage:
+          type: string
+          enum: [SELECTION, CONSENT, QUOTE, ELIGIBILITY, PARTY, KYC, VKYC, ACCOUNT_LINKAGE, NOMINEE, REVIEW, FUNDING, VERIFICATION, BOOKING]
+        partyId: { type: string }
+        status: { $ref: '#/components/schemas/StageStatusValue' }
+        obligedParty:
+          type: string
+          description: >-
+            Who owes the next move on this stage, right now. The second level of status beneath
+            the application state: `VERIFICATION_PENDING` names "investor, then issuer", and this
+            says which of the two it currently is. Required on any stage that is neither terminal
+            nor skipped.
+          examples: ['A-01 investor', 'N-02 DEPOSIT_ISSUER']
+        mode: { type: string, enum: [ISSUER_HOSTED, IN_APP, OFFLINE, AUTOMATED] }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+      if:
+        required: [status]
+        properties:
+          status: { enum: [PENDING, INITIATED, IN_PROGRESS, AWAITING_ISSUER_REVIEW, RETRY_REQUIRED, ACTION_REQUIRED] }
+      then:
+        required: [obligedParty]
+
+    MaturityInstruction:
+      type: object
+      description: 'What **this investor** chose — distinct in name and type from the issuer''s `maturityOptionsSupported`.'
+      required: [instruction]
+      properties:
+        instruction: { $ref: '#/components/schemas/MaturityOption' }
+        renewalTenure: { $ref: '#/components/schemas/Tenure' }
+        creditAccount: { $ref: '#/components/schemas/Account' }
+
+    DepositTerms:
+      type: object
+      title: Deposit terms
+      required: [principal, tenure, payoutFrequency, maturityInstruction]
+      properties:
+        principal: { $ref: '#/components/schemas/Money' }
+        tenure: { $ref: '#/components/schemas/Tenure' }
+        payoutFrequency: { $ref: '#/components/schemas/PayoutFrequency' }
+        maturityInstruction: { $ref: '#/components/schemas/MaturityInstruction' }
+
+    Application:
+      type: object
+      title: Application
+      description: |
+        The booking attempt, with its own identifier, its own state machine and its own resume
+        path. It is the spine of the journey: the identifier a grievance is linked to, and the
+        record a stalled journey is resumed from.
+
+        It is **self-describing**: every callback returns the whole object, not a delta, so a
+        recipient that missed a message is never reconstructing state from fragments.
+
+        **The issuer's record is authoritative, and versioned.** `version` lets the investor
+        app tell which of two snapshots is newer, and lets the issuer refuse an action decided
+        against a state that no longer exists.
+
+        **Established fields (FD-IDN-06).** A field is *established* once the issuer has bound
+        or verified it. After that, a call that supplies a different value is rejected with
+        `FD-PROTOCOL-0012 DATA_MISMATCH_WITHIN_APPLICATION` and a `fieldPath`, unless the call
+        is the defined path for changing it.
+
+        | Field | Established when | The only way to change it |
+        |---|---|---|
+        | `depositTerms.principal`, `.tenure`, `.payoutFrequency` | The quote is issued | A re-quote (`quote_request` with `previousQuoteId`) |
+        | `quoteId`, `quoteDigest` | The quote is issued | A re-quote |
+        | A party's `identifiers` | The party is first accepted | Not changeable — a different holder is a different application |
+        | A party's `name`, `dateOfBirth` | A `COMPLETED` KYC assertion covers the party | An issuer-raised `ActionRequired` naming the `fieldPath` |
+        | `parties[].role`, `entityClass`, `residencyStatus` of the `HOLDER` | `eligibility_check` completes | Not changeable within the application |
+        | `fundingAccount` | `account_link` verification succeeds | An issuer-raised `ActionRequired` of type `VERIFY_ACCOUNT` |
+
+        Fields not yet established may be resubmitted; each accepted resubmission increments
+        `version`. Re-sending an established field with the **same** value is not an error.
+      required: [applicationId, state, quoteId, schemeId, issuerSubscriberId, investorAppSubscriberId, parties, depositTerms, expiresAt]
+      properties:
+        applicationId:
+          type: string
+          description: >-
+            **Minted by the investor app** at product selection, never by the issuer, and
+            transmitted from the first correlated message onward. This object is created later,
+            at `application_create`; the identifier already exists by then. Permanent: it
+            survives to the deposit and to any grievance.
+        state: { $ref: '#/components/schemas/ApplicationState' }
+        version:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: |
+            **Issuer-assigned.** `1` when the issuer accepts `application_create`, then
+            incremented by exactly one on every change to the application record — a state
+            transition, an accepted submission, a re-quote, an action raised or cleared —
+            whichever party caused it. Mandatory on every application the issuer emits. Absent
+            on, and ignored in, `application_create`.
+
+            An investor app keeps the highest version it has seen and discards any snapshot
+            with a lower one: callbacks and webhooks may arrive out of order.
+        obligedParty:
+          type: string
+          description: Who owes the next move in the current state.
+        slaDeadline:
+          allOf: [ { $ref: '#/components/schemas/Timestamp' } ]
+          description: By when. Past this, an `on_sla_escalation` must be emitted.
+        quoteId: { type: string }
+        quoteDigest:
+          allOf: [ { $ref: '#/components/schemas/TermsDigest' } ]
+          readOnly: true
+          description: The `termsDigest` of the current quote. Replaced, with a `version` increment, on re-quote.
+        schemeId: { type: string }
+        issuerSubscriberId: { type: string, format: hostname }
+        investorAppSubscriberId: { type: string, format: hostname }
+        parties:
+          type: array
+          items: { $ref: '#/components/schemas/Party' }
+          description: >-
+            The holder and the operating party. **It holds no nominee:** the nomination is
+            `nomination`, and `nominee_register` is its only writer.
+        depositTerms: { $ref: '#/components/schemas/DepositTerms' }
+        consents:
+          type: array
+          items: { $ref: '#/components/schemas/Consent' }
+        kycAssertions:
+          type: array
+          items: { $ref: '#/components/schemas/KycAssertion' }
+        eligibility: { $ref: '#/components/schemas/EligibilityOutcome' }
+        fatcaCrsDeclaration: { $ref: '#/components/schemas/FatcaCrsDeclaration' }
+        fundingAccount: { $ref: '#/components/schemas/Account' }
+        nomination:
+          allOf: [ { $ref: '#/components/schemas/Nomination' } ]
+          description: >-
+            The nomination registered by `nominee_register`. Absent until then, and absent
+            where the depositor opted out instead — the two never appear together.
+        noNomineeDeclaration: { $ref: '#/components/schemas/NoNomineeDeclaration' }
+        paymentInstructionId: { type: string }
+        stageStatus:
+          type: array
+          items: { $ref: '#/components/schemas/StageStatus' }
+          description: >-
+            Per stage, per party. While `state` is `VERIFICATION_PENDING` it **must** contain a
+            `VKYC` entry, whose `status` and `obligedParty` say whether the investor or the issuer
+            owes the next move.
+        actionRequired:
+          type: array
+          items: { $ref: '#/components/schemas/ActionRequired' }
+        rejection:
+          allOf: [ { $ref: '#/components/schemas/Error' } ]
+          description: Present when `state` is `REJECTED`. Must carry a coded reason.
+        resumeToken:
+          type: string
+          description: An application must be resumable across sessions and devices.
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        expiresAt:
+          allOf: [ { $ref: '#/components/schemas/Timestamp' } ]
+          description: Derived from the quote's `validTill`.
+        depositId: { type: string, description: Set once booked. }
+        extensions: { $ref: '#/components/schemas/Extensions' }
+      allOf:
+        - if:
+            required: [state]
+            properties:
+              state: { const: VERIFICATION_PENDING }
+          then:
+            required: [stageStatus]
+            properties:
+              stageStatus:
+                contains:
+                  required: [stage]
+                  properties:
+                    stage: { const: VKYC }
+        - not: { required: [nomination, noNomineeDeclaration] }

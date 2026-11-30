@@ -1,0 +1,1016 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # BOOKING — the application spine, in journey order
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /applications:
+    post:
+      tags: [Booking]
+      operationId: createApplication
+      summary: 'Create an application'
+      description: |
+        Journey step 4. This call creates the application **object**. The `applicationId` it
+        carries was minted **by the investor app**, not by the issuer, back at product
+        selection — so creating the object here is not the moment the identifier comes into
+        existence. It is permanent: it survives to the booked deposit and to any grievance
+        raised years later. Its absence was the single largest structural hole in the original
+        business requirements — with no application identifier, a grievance could not be
+        linked to the thing it was about.
+
+        The application is the spine of the booking journey and the carrier of its state. It
+        is **resumable and self-describing**: every callback returns the whole application,
+        and `application_read` returns its full current state to either
+        party at any time. No participant may require the investor to restart because state
+        was lost on the other side.
+
+        On success the application is in `QUOTED` and `expiresAt` is derived from the quote's
+        `validTill`.
+      x-fd-action: application_create
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-17, UC-18, UC-32]
+      x-fd-requirements: [FD-MOD-07, FD-MOD-08, FD-IDN-03, FD-PRD-12, DP-13]
+      x-fd-phase: P0
+      x-fd-idempotency: 'context.message_id. A replayed message_id must not create a second application.'
+      x-fd-obliged-party: N-02 DEPOSIT_ISSUER
+      parameters:
+        - $ref: '#/components/parameters/GatewayAuthorization'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [application]
+                  properties:
+                    application: { $ref: '#/components/schemas/Application' }
+            examples:
+              residentIndividual:
+                $ref: '#/components/examples/CreateApplicationRequest'
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_application_create:
+          '{$request.body#/context/bap_uri}/on_application_create':
+            post:
+              summary: Application accepted, or rejected with a coded reason
+              operationId: onApplicationCreate
+              x-fd-action: on_application_create
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/ApplicationCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Booking]
+      operationId: readApplication
+      summary: 'Get an application'
+      description: |
+        Returns the whole application: state, parties, consents, KYC assertions, funding
+        account, payment instruction reference, per-stage status, any outstanding
+        `actionRequired[]`, and the obliged party and deadline for the current state.
+
+        The investor app may call this at any time. It is the mechanism behind resumability
+        (UC-38) and behind the rule that a stalled journey is always someone's problem — the
+        response names who owes the next move and by when.
+      x-fd-action: application_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-35, UC-38]
+      x-fd-requirements: [FD-MOD-08, FD-JRN-02, DP-7]
+      x-fd-phase: P0
+      x-fd-sla: P95 ≤ 2s
+      responses:
+        '200':
+          description: The application. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [application]
+                        properties:
+                          application: { $ref: '#/components/schemas/Application' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: resumeApplication
+      summary: 'Resume an application'
+      description: |
+        Exchanges a `resumeToken` for the full application state plus the next required step.
+
+        An investor may abandon at any step. The application moves to a stalled state with a
+        resume path, never to silent loss. If the quote has expired in the meantime the
+        response says so and names `RE_QUOTE` as the required action — the application keeps
+        its `applicationId`, parties, consents and KYC assertions, and the investor does not
+        start again.
+      x-fd-action: application_resume
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-38, UC-04]
+      x-fd-requirements: [FD-MOD-07, FD-MOD-08, FD-JRN-02, FD-PRD-13]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [resumeToken]
+                  properties:
+                    resumeToken: { type: string }
+      responses:
+        '200':
+          description: The application and the next required step. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [application, nextAction]
+                        properties:
+                          application: { $ref: '#/components/schemas/Application' }
+                          nextAction:
+                            type: string
+                            description: The `x-fd-action` the investor app should call next.
+                          quoteStillValid: { type: boolean }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/eligibility-check:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: checkEligibility
+      summary: 'Check existing-customer status'
+      description: |
+        Journey step 5, and **only** where the issuer has declared `etbCheckSupported`.
+
+        This is the one call in the protocol that discloses the investor's PAN to an issuer,
+        and it is gated accordingly. It may be sent only after the investor has selected this
+        issuer's product and granted a consent with purpose `ELIGIBILITY_CHECK` **naming this
+        issuer**, and it must never be sent to more than one issuer on a single investor
+        action. Because discovery is publish-and-index rather than broadcast, an investor
+        browsing rates cannot have their PAN — or their shopping behaviour — reach a bank
+        they never chose.
+
+        `ETB_CONFIRMED` unlocks the abbreviated flow: amount → payout mode → maturity
+        instruction → review → fund, with KYC and nominee **pre-filled for confirmation,
+        not re-collected**. That shortcut is the main conversion lever in the whole journey.
+
+        `BLOCKED` ends the journey with this issuer here, at step 5, rather than at step 11
+        after KYC and funding. The application moves to `REJECTED` with the matching
+        `RejectionReason` where a `blockReason` was disclosed.
+      x-fd-action: eligibility_check
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-08]
+      x-fd-requirements: [FD-KYC-05, FD-CON-03, FD-JRN-03, FD-CAP-02, FD-IDN-06]
+      x-fd-phase: P0
+      x-fd-sla: 30 seconds
+      x-fd-obliged-party: N-02 DEPOSIT_ISSUER
+      x-fd-precondition: A GRANTED Consent with purpose ELIGIBILITY_CHECK naming this issuer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [consentId, identifiers]
+                  properties:
+                    consentId:
+                      type: string
+                      description: The GRANTED ELIGIBILITY_CHECK consent naming this issuer. Absent or expired → CONSENT class error.
+                    identifiers:
+                      type: array
+                      minItems: 1
+                      items: { $ref: '#/components/schemas/Identifier' }
+                      description: Typically a single PAN. Only what the declared purpose requires.
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_eligibility_check:
+          '{$request.body#/context/bap_uri}/on_eligibility_check':
+            post:
+              summary: ETB/NTB outcome
+              operationId: onEligibilityCheck
+              x-fd-action: on_eligibility_check
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [context, fdEnvelope, message]
+                      allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+                      properties:
+                        context: { $ref: '#/components/schemas/Context' }
+                        fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                        message:
+                          type: object
+                          required: [application, eligibility]
+                          properties:
+                            application: { $ref: '#/components/schemas/Application' }
+                            eligibility: { $ref: '#/components/schemas/EligibilityOutcome' }
+                            error: { $ref: '#/components/schemas/Error' }
+                    examples:
+                      etbConfirmed:
+                        $ref: '#/components/examples/OnEligibilityCheckEtb'
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/parties:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: submitParties
+      summary: 'Submit the applicant'
+      description: |
+        Journey step 6a. Assembles the `Party` records — the holder and the operating party —
+        and the FATCA-CRS tax residency declaration. Nominees are not submitted here:
+        `nominee_register` is the only writer of a nomination.
+
+        **Submission is separate from processing.** A party set may be re-submitted with
+        corrections without restarting the application: the issuer processes what it receives
+        and either accepts it or returns `ACTION_REQUIRED` naming exactly what is wrong. A
+        validation failure on a date of birth is not a reason to make an investor re-enter
+        twenty fields.
+
+        In Phase 0 `parties[]` must contain exactly one `HOLDER` who is also the `OPERATOR`
+        with `operatorAuthority = SELF`. The constraint is a Phase 0 rule, not a schema limit —
+        Phase 1 relaxes it with no schema change.
+
+        **No nominee or appointee travels here.** A nomination is written only by
+        `nominee_register`, whole and with its capture evidence, so it has one writer and one
+        shape. The schema rejects a `NOMINEE` or an `APPOINTEE` party here.
+
+        Every material attribute carries a `verificationBasis` saying how it was established.
+        Age-derived pricing **must** cite a verified date of birth: a fifty-basis-point senior
+        citizen premium resting on a self-declared filter is a dispute waiting to happen.
+      x-fd-action: party_submit
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-17, UC-18]
+      x-fd-requirements: [FD-MOD-01, FD-MOD-02, FD-PER-01, FD-PER-02, FD-KYC-07, FD-KYC-09, FD-IDN-06]
+      x-fd-phase: P0
+      x-fd-sla: 24 hours (state PARTY_PENDING, obliged party A-01)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [parties]
+                  properties:
+                    parties:
+                      type: array
+                      minItems: 1
+                      items:
+                        allOf:
+                          - $ref: '#/components/schemas/Party'
+                          # One writer for a nomination: nominee_register.
+                          - not:
+                              required: [role]
+                              properties: { role: { enum: [NOMINEE, APPOINTEE] } }
+                    fatcaCrsDeclaration: { $ref: '#/components/schemas/FatcaCrsDeclaration' }
+                    isCorrection:
+                      type: boolean
+                      default: false
+                      description: True when re-submitting after an ACTION_REQUIRED. Does not restart the application.
+            examples:
+              soleHolderSeniorCitizen:
+                $ref: '#/components/examples/SubmitPartiesRequest'
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_party_submit:
+          '{$request.body#/context/bap_uri}/on_party_submit':
+            post:
+              summary: Parties accepted, or ACTION_REQUIRED naming what to correct
+              operationId: onPartySubmit
+              x-fd-action: on_party_submit
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/ApplicationCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/kyc/initiate:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: initiateKyc
+      summary: 'Start KYC'
+      description: |
+        Journey step 6b.
+
+        KYC **method** is an enum declared per issuer in `Scheme.capabilities`. Phase 0
+        activates `ISSUER_HOSTED`, `CKYC_LOOKUP` and `EXISTING_RELATIONSHIP`. Issuer-hosted
+        KYC remains the default and the only method an issuer must support, so the regulatory
+        position is unchanged and no issuer is asked to do anything new — but because it is
+        *one value in a declared enum*, Phase 1 can add network and portable KYC without a
+        protocol revision. The issuer remains solely responsible for KYC and AML compliance
+        and for accepting or rejecting any assertion, whoever produced it.
+
+        For `ISSUER_HOSTED` the callback returns a `hostedUrl` to which the investor app
+        sends the investor, and the **dual-callback contract** then applies: the issuer's
+        hosted flow must both (a) redirect the investor's browser back to `redirectUrl` with
+        the outcome **and** (b) send a server-to-server `on_kyc_status` webhook carrying the
+        same outcome. Never one alone: a browser that is
+        closed mid-redirect must not be able to strand an application.
+
+        Where VKYC is required, the scheme's declared `vkycSequencing` governs whether it runs
+        `BEFORE_FUNDING` or `AFTER_FUNDING`, and the declared window is **published, not
+        issuer-private**. If VKYC is not completed within it, the application moves to
+        `REFUND_PENDING` with an obliged party and its own SLA.
+      x-fd-action: kyc_initiate
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-09, UC-10, UC-11, UC-12]
+      x-fd-requirements: [FD-KYC-01, FD-KYC-02, FD-KYC-03, FD-KYC-04, FD-KYC-06, FD-KYC-08, FD-IDN-06]
+      x-fd-phase: P0
+      x-fd-sla: Issuer-declared, ≤ 48 hours (state KYC_PENDING)
+      x-fd-obliged-party: A-01 investor, via the issuer-hosted flow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [partyId, method, consentId]
+                  properties:
+                    partyId: { type: string }
+                    method: { $ref: '#/components/schemas/KycMethod' }
+                    consentId: { type: string, description: 'A GRANTED consent with purpose KYC.' }
+                    redirectUrl:
+                      type: string
+                      format: uri
+                      description: >-
+                        Where the issuer's hosted flow returns the investor's browser. Required
+                        for ISSUER_HOSTED. The server-to-server `on_kyc_status` webhook is sent
+                        regardless and is never a substitute for this.
+                    vkycRequested:
+                      type: boolean
+                      description: Set when the investor app is initiating the VKYC leg specifically.
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_kyc_initiate:
+          '{$request.body#/context/bap_uri}/on_kyc_initiate':
+            post:
+              summary: The hosted URL, or a completed assertion where no interaction was needed
+              operationId: onKycInitiate
+              x-fd-action: on_kyc_initiate
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [context, fdEnvelope, message]
+                      allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+                      properties:
+                        context: { $ref: '#/components/schemas/Context' }
+                        fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                        message:
+                          type: object
+                          required: [application]
+                          properties:
+                            application: { $ref: '#/components/schemas/Application' }
+                            kycAssertion: { $ref: '#/components/schemas/KycAssertion' }
+                            hostedUrl:
+                              type: string
+                              format: uri
+                              description: Where to send the investor. Present for ISSUER_HOSTED.
+                            hostedUrlExpiresAt: { $ref: '#/components/schemas/Timestamp' }
+                            vkyc: { $ref: '#/components/schemas/VkycTerms' }
+                            error: { $ref: '#/components/schemas/Error' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/kyc/assertions:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: submitKycAssertion
+      summary: 'Submit a KYC assertion'
+      description: |
+        The path for an assertion the investor app already holds — a CKYC record, or, from
+        Phase 1, an assertion produced by a network KYC provider or presented as a
+        selective-disclosure credential.
+
+        `CKYC_LOOKUP` has a defined contract: what a hit returns, which subsequent steps it
+        removes, and what the investor is shown, so an app can tell the investor what a hit
+        means for the rest of the journey.
+
+        Presenting an assertion is not the same as having it accepted. The issuer decides —
+        `acceptedByIssuer` on the returned `KycAssertion` is the issuer's answer, and a
+        rejection carries an `IDENTITY` class error with a coded reason, never a bare
+        `FAILED`.
+      x-fd-action: kyc_assertion_submit
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-10]
+      x-fd-requirements: [FD-KYC-01, FD-KYC-03, FD-KYC-04, FD-KYC-07, FD-IDN-06]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [kycAssertion]
+                  properties:
+                    kycAssertion: { $ref: '#/components/schemas/KycAssertion' }
+                    documents:
+                      type: array
+                      items: { $ref: '#/components/schemas/Document' }
+                    isCorrection: { type: boolean, default: false }
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_kyc_assertion_submit:
+          '{$request.body#/context/bap_uri}/on_kyc_assertion_submit':
+            post:
+              summary: Whether the issuer accepts the assertion
+              operationId: onKycAssertionSubmit
+              x-fd-action: on_kyc_assertion_submit
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/ApplicationCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/funding-account:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: linkFundingAccount
+      summary: 'Link a bank account'
+      description: |
+        Journey step 7.
+
+        Account number plus IFSC, and VPA, are **typed alternatives inside one `Account`
+        object** with an explicit sufficiency rule — not three independently conditional
+        attributes that each implementation validates differently.
+
+        The account is verified before funding by a declared method: penny-drop, penny-less
+        verification, or an issuer-internal check for an existing customer. Verification is
+        the issuer's, because the issuer is the one who must later credit interest and
+        maturity proceeds to it.
+
+        After booking the account is returned **masked in every response** and the full value
+        is never re-exposed.
+      x-fd-action: account_link
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-33]
+      x-fd-requirements: [FD-PAY-02, FD-PAY-03, FD-PAY-04, FD-IDN-06]
+      x-fd-phase: P0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [account, consentId]
+                  properties:
+                    account: { $ref: '#/components/schemas/Account' }
+                    consentId: { type: string, description: 'A GRANTED consent with purpose ACCOUNT_VERIFICATION.' }
+                    verificationMethodRequested: { $ref: '#/components/schemas/AccountVerificationMethod' }
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_account_link:
+          '{$request.body#/context/bap_uri}/on_account_link':
+            post:
+              summary: Verification outcome, with the account masked
+              operationId: onAccountLink
+              x-fd-action: on_account_link
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/ApplicationCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/nominees:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: registerNominees
+      summary: 'Register nominees'
+      description: |
+        Journey step 8. **Nominee-or-declaration is mandatory**: an application must carry a
+        nomination, or an explicit `noNomineeDeclaration` with a timestamp and the capturing
+        participant. There is no third option and no silent empty.
+
+        **The only writer of a nomination while booking.** The body is a complete `Nomination`
+        — every nominee, every appointee and the mode — or the opt-out, and it replaces whatever
+        was registered before. `party_submit` does not carry nominees. After booking, a
+        `NOMINEE_UPDATE` servicing request replaces the nomination the same way.
+
+        - **Up to four nominees**, the statutory ceiling (Banking Companies (Nomination) Rules
+          2025, r.2(1)), and no more than the scheme declares in
+          `capabilities.nomination.maxNominees`. More are rejected with `NOMINEE_LIMIT_EXCEEDED`,
+          never truncated.
+        - **One mode.** `SIMULTANEOUS`: every nominee carries `nomineeAllocationPercent` and the
+          shares total exactly 100. `SUCCESSIVE`: every nominee carries `sequence`, 1 to n, and
+          none carries a share; the whole amount goes to the highest-ranked surviving nominee.
+          A mode the scheme does not list in `modesSupported` is rejected with
+          `NOMINATION_MODE_NOT_SUPPORTED`.
+        - **A minor may be a nominee.** The depositor may appoint an adult `APPOINTEE` to
+          receive on a minor nominee's behalf, naming the minor in `actsFor`. The protocol makes
+          the appointee optional; a scheme that declares `appointeeForMinorNominee: REQUIRED`
+          rejects a minor nominee without one with `APPOINTEE_REQUIRED`. Nominees and
+          appointees must be individuals and carry `dateOfBirth`, from which minority is judged.
+        - **Capture evidence is required.** `capture` records when and through whom the
+          nomination was made, the text version presented, and how the depositor
+          authenticated: an electronic signature, a Second Schedule technique, or internet or
+          mobile banking with two factors (r.2(3)–(4)), or a wet signature. A method the scheme
+          does not accept is rejected with `NOMINATION_AUTHENTICATION_INSUFFICIENT`.
+
+        Every nomination rejection is `PROTOCOL` class, `retryable: false`, with a `fieldPath`
+        naming the nominee, appointee or field at fault, so the investor app can return the
+        investor to exactly that entry.
+
+        **This step must not block confirmation.** An investor who has made their declaration
+        has satisfied the requirement; nomination is not a gate on booking.
+
+        The issuer must **explicitly acknowledge** the registration in the booking
+        confirmation, and the registration must be independently retrievable thereafter. In
+        Phase 0 the nominee is an acknowledged, auditable fact even though the claim journey
+        that gives it its purpose is Phase 1.
+      x-fd-action: nominee_register
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-34]
+      x-fd-requirements: [FD-MOD-03, FD-MOD-04, FD-JRN-00, FD-IDN-06]
+      x-fd-phase: P0
+      x-fd-sla: 'on_nominee_register: 30 seconds (proposed — no PRD figure; issuer sign-off required)'
+      x-fd-obliged-party: N-02 DEPOSIT_ISSUER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/NomineeRegistration'
+                - $ref: '#/components/schemas/NoNomineeDeclarationEnvelope'
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+            examples:
+              twoNominees:
+                $ref: '#/components/examples/RegisterNomineesRequest'
+              minorWithAppointee:
+                $ref: '#/components/examples/RegisterNomineesMinorWithAppointee'
+              successive:
+                $ref: '#/components/examples/RegisterNomineesSuccessive'
+              nonResident:
+                $ref: '#/components/examples/RegisterNomineesNonResident'
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_nominee_register:
+          '{$request.body#/context/bap_uri}/on_nominee_register':
+            post:
+              summary: Explicit issuer acknowledgement of the registration
+              operationId: onNomineeRegister
+              x-fd-action: on_nominee_register
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/ApplicationCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: confirmApplication
+      summary: 'Confirm the application'
+      description: |
+        Journey step 9. The investor has been shown the final terms and has accepted them.
+
+        The confirmed terms **must equal the quote**. The issuer re-checks them against
+        `quoteId` and rejects any mismatch with a coded error rather than booking something
+        the investor did not agree to. This is where the binding guarantee is enforced, and
+        it is why `quoteId` is carried on every action of the application and recorded on the
+        booked deposit.
+
+        Confirmation is **not** booking. On success the application moves to
+        `FUNDING_PENDING`: terms are locked, money has not moved, and the quote clock is
+        still running. The deposit is created later, after funds are realised and any
+        remaining verification is complete, and arrives as an `on_deposit_booked` webhook.
+
+        **Digest and version.** The request echoes the quote's `termsDigest` as `quoteDigest`
+        and states the `applicationVersion` the investor confirmed against. The issuer checks,
+        in order: the idempotency replay; the version (`FD-PROTOCOL-0011` if stale — for
+        example, a `QUOTE_EXPIRED` transition the investor app has not yet seen); the digest
+        against the application's current quote (`FD-PRODUCT-0011`); then `depositTerms`
+        field by field.
+      x-fd-action: application_confirm
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-35]
+      x-fd-requirements: [FD-PRD-10, FD-PRD-11, FD-PRD-12, FD-IDN-02, FD-IDN-06, DP-13]
+      x-fd-phase: P0
+      x-fd-idempotency: 'context.message_id. A replayed confirm must not create a second deposit.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [quoteId, quoteDigest, depositTerms, confirmedAt]
+                  properties:
+                    quoteId: { type: string }
+                    quoteDigest:
+                      allOf: [ { $ref: '#/components/schemas/TermsDigest' } ]
+                      description: >-
+                        The quote's `termsDigest`, as received. Must equal the digest of the
+                        application's current quote. A mismatch is `FD-PRODUCT-0011`.
+                    depositTerms:
+                      allOf: [ { $ref: '#/components/schemas/DepositTerms' } ]
+                      description: Must match the quote exactly. A mismatch is a coded PRODUCT class error.
+                    confirmedAt: { $ref: '#/components/schemas/Timestamp' }
+                    termsVersionPresented:
+                      type: string
+                      description: The version of the terms-and-conditions text shown to the investor.
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_application_confirm:
+          '{$request.body#/context/bap_uri}/on_application_confirm':
+            post:
+              summary: Terms locked and funding permitted, or rejected with a coded reason
+              operationId: onApplicationConfirm
+              x-fd-action: on_application_confirm
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/ApplicationCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /applications/{applicationId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: cancelApplication
+      summary: 'Cancel the application'
+      description: |
+        An application may be cancelled before the deposit's `valueDate`. The issuer declares
+        per scheme whether same-day cancellation after booking is permitted and on what terms.
+
+        If funds have already been realised, cancellation moves the application to
+        `REFUND_PENDING` and the refund obligation, its SLA and its terminal outcome apply.
+        Cancelling is never a way for money to go missing.
+      x-fd-action: application_cancel
+      x-fd-version-guard: application
+      x-fd-mode: ASYNC_ACK_CALLBACK
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-39, UC-40]
+      x-fd-requirements: [FD-JRN-04, FD-REF-02, FD-IDN-06]
+      x-fd-phase: P0
+      x-fd-sla: 'Refund initiation where funds were realised: T+2 business days'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [cancelledBy, reason]
+                  properties:
+                    cancelledBy: { type: string, enum: [INVESTOR, INVESTOR_APP, ISSUER] }
+                    reason: { $ref: '#/components/schemas/RejectionReason' }
+                    note: { type: string }
+      responses:
+        '202': { $ref: '#/components/responses/Ack202' }
+        '200': { $ref: '#/components/responses/Nack' }
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+      callbacks:
+        on_application_cancel:
+          '{$request.body#/context/bap_uri}/on_application_cancel':
+            post:
+              summary: Cancellation outcome, including any refund obligation raised
+              operationId: onApplicationCancel
+              x-fd-action: on_application_cancel
+              x-fd-mode: ASYNC_ACK_CALLBACK
+              x-fd-caller: N-02 DEPOSIT_ISSUER
+              x-fd-callee: N-01 INVESTOR_APP
+              requestBody: { $ref: '#/components/requestBodies/ApplicationCallback' }
+              responses:
+                '200': { $ref: '#/components/responses/AckOnly' }
+                '4XX': { $ref: '#/components/responses/GatewayNack' }
+                '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /issuers/{issuerSubscriberId}/kyc-status:
+    parameters:
+      - name: issuerSubscriberId
+        in: path
+        required: true
+        schema: { type: string, format: hostname }
+        description: The issuer's ONDC Registry `subscriber_id` (an FQDN).
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    post:
+      tags: [Booking]
+      operationId: readKycStatus
+      summary: 'Check KYC status with an issuer'
+      description: |
+        **New in 0.1.1, and the largest behavioural gap the 0.1.0 surface left open.**
+
+        KYC is an **issuer-scoped asset, not an application-scoped one**. An investor who
+        completed KYC with an issuer on an earlier deposit should not face it again, and an
+        investor app must be able to say so *before* the investor commits to a journey — "no
+        video call, you are already verified with this bank" is the difference between a
+        completed booking and an abandoned one. In 0.1.0 `kyc_initiate` hung off an application,
+        so a returning investor was indistinguishable from a new one until the application
+        already existed.
+
+        This call answers four questions, all of them properties of the investor-issuer pair
+        rather than of any application: is KYC held, until when is it valid, will VKYC be required
+        for a deposit of this size and tenure, and is re-KYC due.
+
+        **It is consent-gated on exactly the same terms as `eligibility_check`.** It may be sent
+        only after the investor has selected this issuer's product and granted a consent naming
+        this issuer, and it must never be sent to more than one issuer on a single investor
+        action. Because discovery is publish-and-index rather than broadcast, an investor
+        browsing rates cannot have their PAN — or their shopping behaviour — reach a bank they
+        never chose. An issuer receiving this call without a valid consent returns a `CONSENT`
+        class error.
+
+        `vkycRequired` is evaluated against the scheme's declared `kycWaiverRule` and the amount
+        and tenure supplied, so the answer is specific to the deposit the investor is
+        contemplating rather than generic to the issuer.
+
+        **The answer is indicative.** It arrives in an unsigned `SYNC` response, so it plans the
+        journey — skip the document collection, warn of a video call — but nothing irrevocable
+        rests on it. What binds is what the issuer signs: `on_kyc_initiate`, the `on_kyc_status`
+        webhook and the application's `stageStatus`. Where those differ from this answer, they
+        win, and the journey follows them — through `ActionRequired` where the investor must do
+        more.
+
+        **An undetermined answer is not a negative one.** This is a core banking lookup, and it
+        can time out or find its upstream unavailable. Where that happens the issuer returns
+        `kycRecord: UNDETERMINED` — it must **not** return `NOT_HELD`, which is a positive
+        assertion that this investor has no valid KYC with it. The distinction is load-bearing:
+        a timeout reported as `NOT_HELD` routes a fully verified returning investor into the
+        new-to-bank journey with a video call, which is the exact outcome this action exists to
+        prevent.
+
+        On `UNDETERMINED` the investor app must not infer new-to-bank. Its defined next step is
+        `eligibility_check`, which asks the same underlying question asynchronously with a
+        30-second window and can therefore absorb a lookup this synchronous read cannot. Where
+        the issuer expects the position to resolve shortly it sets `retryAfter`, and the app may
+        re-read instead.
+
+        The `P95 ≤ 5s` target is set against that reality rather than against a cache. An SLA an
+        issuer cannot meet is met by answering quickly and wrongly, and a fast wrong answer here
+        costs a booking.
+      x-fd-action: kyc_status_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: BOOKING
+      x-fd-use-cases: [UC-08, UC-09, UC-11]
+      x-fd-requirements: [FD-KYC-01, FD-KYC-05, FD-KYC-06, FD-CON-03, FD-JRN-03, FD-CAP-02]
+      x-fd-phase: P0
+      x-fd-sla: P95 ≤ 5s
+      x-fd-precondition: A GRANTED Consent with purpose KYC or ELIGIBILITY_CHECK naming this issuer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [context, fdEnvelope, message]
+              allOf: [ { $ref: '#/components/schemas/FromInvestorApp' } ]
+              properties:
+                context: { $ref: '#/components/schemas/Context' }
+                fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                message:
+                  type: object
+                  required: [consentId, identifiers]
+                  properties:
+                    consentId:
+                      type: string
+                      description: The GRANTED consent naming this issuer. Absent or expired → CONSENT class error.
+                    identifiers:
+                      type: array
+                      minItems: 1
+                      items: { $ref: '#/components/schemas/Identifier' }
+                      description: Typically a single PAN. Only what the declared purpose requires.
+                    schemeId:
+                      type: string
+                      description: Set to have `vkycRequired` evaluated against that scheme's `kycWaiverRule`.
+                    contemplatedAmount: { $ref: '#/components/schemas/Money' }
+                    contemplatedTenure: { $ref: '#/components/schemas/Tenure' }
+      responses:
+        '200':
+          description: The investor's KYC standing with this issuer. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [kycStanding]
+                        properties:
+                          kycStanding: { $ref: '#/components/schemas/KycStanding' }
+                  - $ref: '#/components/schemas/Ack'
+              examples:
+                returningInvestor:
+                  $ref: '#/components/examples/KycStatusResponse'
+                lookupUndetermined:
+                  $ref: '#/components/examples/KycStatusUndetermined'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

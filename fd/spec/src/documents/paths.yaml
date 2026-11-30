@@ -1,0 +1,106 @@
+paths:
+  # ──────────────────────────────────────────────────────────────────────────
+  # DOCUMENTS & TAX
+  # ──────────────────────────────────────────────────────────────────────────
+
+  /deposits/{depositId}/documents:
+    parameters:
+      - $ref: '#/components/parameters/DepositId'
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Documents & Tax]
+      operationId: listDepositDocuments
+      summary: 'List documents'
+      description: |
+        The FD receipt is issued as a `Document` in its own right — retrievable, verifiable by
+        hash, downloadable — **in addition to** the structured deposit fields, so the
+        investor has something they can save and produce as evidence.
+
+        Types active in Phase 0: `FD_RECEIPT`, `INTEREST_CERTIFICATE`, `TDS_CERTIFICATE`,
+        `CLOSURE_STATEMENT`, `PARTIAL_WITHDRAWAL_STATEMENT`, `TAX_DECLARATION`. Reserved: `TAX_SAVER_CERTIFICATE`,
+        `LIEN_LETTER`, `CLAIM_SETTLEMENT_STATEMENT`, `AUTHORITY_ARTEFACT`.
+      x-fd-action: document_list
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: DOCUMENTS
+      x-fd-use-cases: [UC-37, UC-61]
+      x-fd-requirements: [FD-DOC-01, FD-DOC-02, FD-MOD-13]
+      x-fd-phase: P0
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/DocumentType' }
+        - name: financialYear
+          in: query
+          required: false
+          schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+          description: 'e.g. 2026-27, for year-scoped certificates.'
+      responses:
+        '200':
+          description: Document metadata. Content is fetched by document id. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [documents]
+                        properties:
+                          documents:
+                            type: array
+                            items: { $ref: '#/components/schemas/Document' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }
+
+  /documents/{documentId}:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: '#/components/parameters/GatewayAuthorization'
+    get:
+      tags: [Documents & Tax]
+      operationId: readDocument
+      summary: 'Get a document'
+      description: >-
+        A document is either embedded (`isDataInline: true`, base64 in `data`) or referenced
+        (`url`, time-limited). Every document carries a `hash` so the investor app — and,
+        later, anyone the investor shows it to — can verify that the artefact is the one the
+        issuer issued.
+      x-fd-action: document_read
+      x-fd-mode: SYNC
+      x-fd-caller: N-01 INVESTOR_APP
+      x-fd-callee: N-02 DEPOSIT_ISSUER
+      x-fd-action-group: DOCUMENTS
+      x-fd-use-cases: [UC-37, UC-61, UC-63]
+      x-fd-requirements: [FD-MOD-13, FD-DOC-01]
+      x-fd-phase: P0
+      responses:
+        '200':
+          description: The document. On rejection, a `NACK`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [context, fdEnvelope, message]
+                    properties:
+                      context: { $ref: '#/components/schemas/Context' }
+                      fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+                      message:
+                        type: object
+                        required: [document]
+                        properties:
+                          document: { $ref: '#/components/schemas/Document' }
+                  - $ref: '#/components/schemas/Ack'
+        '4XX': { $ref: '#/components/responses/GatewayNack' }
+        '5XX': { $ref: '#/components/responses/GatewayNack' }

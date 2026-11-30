@@ -1,0 +1,81 @@
+components:
+  examples:
+    InstructPaymentRequest:
+      summary: UPI funding for exactly the quoted principal
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: payment_instruct
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: aa11bb22-cc33-4dd4-8ee5-ff6677889900
+          timestamp: '2026-09-17T10:27:50.000+05:30'
+          ttl: PT60S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: ASYNC_ACK_CALLBACK
+          originatorRole: INVESTOR_APP
+          correlation:
+            applicationId: APP-EXAPP-2026-0917-004412
+            quoteId: QT-EXBANK-77120031
+            applicationVersion: 5
+        message:
+          paymentInstruction:
+            paymentInstructionId: PAY-EXAPP-0099121
+            applicationId: APP-EXAPP-2026-0917-004412
+            mode: UPI
+            amount: { amount: '500000.00', currency: INR, minorUnits: 2 }
+            state: INITIATED
+            sourceAccount:
+              accountDataType: VPA
+              vpa: kamala@examplepsp
+              accountHolderName: Kamala Iyer
+              accountType: SAVINGS
+            initiatedAt: '2026-09-17T10:27:50.000+05:30'
+          quoteDigest:
+            algorithm: BLAKE2B-512-JCS
+            value: JYU9Q4B+09KZUbvBLHjwCCNBuHzHzNkPC+Jz2B0MNN9w6c//sSwrS2ec/JDB4NDYycHdDN0CiHu3EXW+DM5+rg==
+
+    OnRefundStatus:
+      summary: Refund initiated after the VKYC window lapsed
+      value:
+        context:
+          domain: ONDC:FIS14:FD
+          location: { country: { code: IND }, city: { code: '*' } }
+          version: '0.1.4'
+          action: on_refund_status
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 7788aabb-99cc-4dd0-8e11-223344556699
+          timestamp: '2026-09-21T10:00:00.000+05:30'
+          ttl: PT60S
+        fdEnvelope:
+          envelopeVersion: '1.0'
+          payloadVersion: '1.0'
+          mode: WEBHOOK
+          originatorRole: DEPOSIT_ISSUER
+          correlation: { applicationId: APP-EXAPP-2026-0917-004412 }
+        message:
+          refund:
+            refundId: RFD-EXBANK-771201
+            applicationId: APP-EXAPP-2026-0917-004412
+            paymentInstructionId: PAY-EXAPP-0099121
+            trigger: VKYC_WINDOW_LAPSED
+            amount: { amount: '500000.00', currency: INR, minorUnits: 2 }
+            state: INITIATED
+            obligedParty: N-02 DEPOSIT_ISSUER
+            slaDeadline: '2026-09-22T18:00:00.000+05:30'
+            initiatedAt: '2026-09-21T09:58:00.000+05:30'
+            destinationAccount:
+              accountDataType: VPA
+              vpa: kamala@examplepsp
+              accountHolderName: Kamala Iyer

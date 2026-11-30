@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FD Test Participant</title>
+<style>
+/* Layout: registration strip, then a start form, then one panel per run (steps left, messages right). */
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --fg: #1a2230; --muted: #5e6b7d; --line: #d9dee6;
+  --accent: #0f6e8c; --accent-soft: #e3f1f6;
+  --ok: #1d7a46; --ok-soft: #e3f4ea; --warn: #a36100; --warn-soft: #fbefdc; --bad: #b42318; --bad-soft: #fbe8e6;
+  --idle: #8a94a3; --idle-soft: #eef0f3;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #12161c; --surface: #1a2028; --fg: #e5e9ef; --muted: #9aa5b4; --line: #2d3540;
+  --accent: #5bbad8; --accent-soft: #15303a; --ok: #5ccf8c; --ok-soft: #133022; --warn: #f0b45c; --warn-soft: #3a2a12;
+  --bad: #f2867c; --bad-soft: #3c1a17; --idle: #7c8796; --idle-soft: #222a34; color-scheme: dark } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 20px; }
+h1 { margin: 0; font-size: 1.5rem; }
+h2 { margin: 0 0 10px; font-size: 1rem; }
+.sub { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: 0.85em; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.card { border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: grid; gap: 6px; min-width: 0; }
+.card h3 { margin: 0; font-size: 0.95rem; }
+.kv { display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; align-items: center; }
+.kv span:first-child { color: var(--muted); font-size: 0.85rem; }
+.kv code { overflow-wrap: anywhere; }
+button { font: inherit; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.small { padding: 2px 8px; font-size: 0.8rem; }
+.form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.form label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); max-width: 100%; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.hint { margin: 10px 0 0; padding: 10px 12px; border-radius: 6px; background: var(--accent-soft); font-size: 0.88rem; }
+.desc { color: var(--muted); font-size: 0.85rem; margin-top: 8px; max-width: 90ch; }
+.run { display: grid; gap: 12px; }
+.run-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.run-head h3 { margin: 0; font-size: 1rem; }
+.run-body { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; }
+@media (max-width: 800px) { .run-body { grid-template-columns: 1fr; } }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; max-height: 520px; overflow: auto; }
+.steps li { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 4px 8px; border-radius: 4px; font-family: var(--mono); font-size: 0.8rem; }
+.steps li.next { outline: 1px solid var(--accent); }
+.who { color: var(--muted); font-family: var(--sans); font-size: 0.75rem; }
+.chip { font: 600 0.7rem/1 var(--sans); padding: 4px 6px; border-radius: 99px; white-space: nowrap; letter-spacing: 0.02em; }
+.c-COMPLETE { background: var(--ok-soft); color: var(--ok); }
+.c-LISTENING { background: var(--accent-soft); color: var(--accent); }
+.c-RESPONDING { background: var(--warn-soft); color: var(--warn); }
+.c-WAITING { background: var(--idle-soft); color: var(--idle); }
+.c-ERROR { background: var(--bad-soft); color: var(--bad); }
+.msgs { overflow: auto; max-height: 520px; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+td.num { font-variant-numeric: tabular-nums; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: var(--idle-soft); }
+pre { margin: 0; white-space: pre-wrap; word-break: break-all; font: 0.75rem/1.4 var(--mono); background: var(--bg); padding: 8px; border-radius: 4px; max-height: 320px; overflow: auto; }
+.err { color: var(--bad); font-size: 0.85rem; }
+.toast { position: fixed; right: 16px; bottom: 16px; background: var(--fg); color: var(--bg); padding: 10px 14px; border-radius: 6px; max-width: 420px; }
+.empty { color: var(--muted); padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>FD test participant</h1>
+    <div class="sub" id="where">Loading…</div>
+  </header>
+
+  <section class="box">
+    <h2>1 · Create the session on the website</h2>
+    <div class="sub" style="margin-bottom:10px">In Scenario Testing choose domain <code>ONDC:FIS14:FD</code>, version <code>0.1.4</code>, use case <code>FIXED DEPOSIT</code>, the role you test, and its Subscriber URL below.</div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="box">
+    <h2>2 · Run a flow</h2>
+    <div class="form">
+      <label>The participant under test
+        <span class="seg" role="group" aria-label="Role">
+          <button id="role-INVESTOR_APP" aria-pressed="true" type="button">Investor app (BAP)</button>
+          <button id="role-DEPOSIT_ISSUER" aria-pressed="false" type="button">Issuer (BPP)</button>
+        </span>
+      </label>
+      <label for="flow">Flow
+        <select id="flow"></select>
+      </label>
+      <label><span>Mode</span>
+        <span><input type="checkbox" id="auto" checked> send my steps automatically</span>
+      </label>
+      <button class="primary" id="start" type="button">Start</button>
+    </div>
+    <div class="desc" id="flow-desc"></div>
+    <div class="hint" id="hint"></div>
+  </section>
+
+  <section id="runs"></section>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script>
+let state = null;
+let role = "INVESTOR_APP";
+const open = new Set();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 4000); };
+const api = async (method, path, body) => {
+  const r = await fetch(path, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast("Copied"); } catch { toast(text); } };
+
+function tagFor(r) { return r === "INVESTOR_APP" ? "INVESTOR-UNDER-TEST" : "ISSUER-UNDER-TEST"; }
+
+function renderStatic() {
+  $("where").innerHTML = `Participant <code>${esc(state.participant)}</code> · workbench <code>${esc(state.workbench)}</code> · flows from <code>${esc(state.flowSource)}</code>`;
+  $("cards").innerHTML = state.cards.map((c) => `
+    <div class="card">
+      <h3>${c.role === "INVESTOR_APP" ? "Investor app — website role BAP" : "Issuer — website role BPP"}</h3>
+      <div class="kv"><span>Subscriber URL</span><code>${esc(c.subscriber_url)}</code><button class="small" data-copy="${esc(c.subscriber_url)}">Copy</button></div>
+      <div class="kv"><span>Subscriber ID</span><code>${esc(c.subscriber_id)}</code><button class="small" data-copy="${esc(c.subscriber_id)}">Copy</button></div>
+    </div>`).join("");
+  renderForm();
+}
+
+function renderForm() {
+  for (const r of ["INVESTOR_APP", "DEPOSIT_ISSUER"]) $("role-" + r).setAttribute("aria-pressed", String(r === role));
+  const flows = state.flows.filter((f) => f.tags.includes(tagFor(role)));
+  const sel = $("flow");
+  const was = sel.value;
+  sel.innerHTML = flows.map((f) => `<option value="${esc(f.id)}">${esc(f.id)} (${f.steps} steps)</option>`).join("");
+  if (flows.some((f) => f.id === was)) sel.value = was;
+  const f = state.flows.find((x) => x.id === sel.value);
+  $("flow-desc").textContent = f ? f.description : "";
+  $("hint").innerHTML = role === "INVESTOR_APP"
+    ? "On the website, start this flow first: it waits for your first request. Then press <b>Start</b> here: this app sends its requests to the workbench issuer, and the website shows every step."
+    : "Press <b>Start</b> here first: this issuer waits for the workbench's first request. Then start the same flow on the website: the workbench's investor app sends its requests, and this issuer answers and sends its webhooks.";
+}
+
+function stepRow(s, nextKey, mine) {
+  const status = s.payloads && s.payloads.subStatus === "ERROR" ? "ERROR" : s.status;
+  const who = s.owner === mine ? "you" : "workbench";
+  return `<li class="${s.actionId === nextKey ? "next" : ""}"><span>${esc(s.actionId)} <span class="who">· ${who}</span></span><span class="chip c-${esc(status)}">${status === "ERROR" ? "ANSWERED WITH ERROR" : esc(s.status)}</span></li>`;
+}
+
+function renderRuns() {
+  const runs = state.runs;
+  if (!runs.length) { $("runs").innerHTML = `<div class="box empty">No runs yet. Pick a flow and press Start.</div>`; return; }
+  $("runs").innerHTML = runs.map((r) => {
+    const mine = r.role === "INVESTOR_APP" ? "BAP" : "BPP";
+    const next = r.next;
+    const canSend = next && next.yours && !next.waitingFor;
+    const nextText = r.state === "done" ? "Flow complete" : !next ? "Waiting for the workbench's first request" : next.yours ? (next.waitingFor ? `Next: ${next.key} — ${next.waitingFor}` : `Next: ${next.key} — your step`) : `Next: ${next.key} — the workbench's step`;
+    const rows = r.exchanges.map((e) => {
+      const key = r.id + ":" + e.seq;
+      const bad = e.status === null || e.code || e.findings.length;
+      return `<tr class="clickable" data-open="${esc(key)}"><td class="num">${e.seq}</td><td>${e.direction === "out" ? "→ sent" : "← received"}</td><td class="mono">${esc(e.action)}</td><td class="num">${e.status ?? "—"}</td><td>${bad ? `<span class="err">${esc(e.code || e.error || e.findings[0] || "not delivered")}</span>` : ""}</td></tr>`
+        + (open.has(key) ? `<tr><td colspan="5"><div style="display:grid;gap:6px">${e.findings.length ? `<div class="err">${e.findings.map(esc).join("<br>")}</div>` : ""}<div class="sub">Request</div><pre>${esc(pretty(e.request))}</pre><div class="sub">Answer</div><pre>${esc(pretty(e.response))}</pre></div></td></tr>` : "");
+    }).join("");
+    return `<div class="box run">
+      <div class="run-head">
+        <h3>${esc(r.flowId)}</h3>
+        <span class="sub">as ${r.role === "INVESTOR_APP" ? "investor app" : "issuer"}</span>
+        ${r.tx ? `<span class="sub">transaction <code>${esc(r.tx)}</code></span>` : ""}
+        <span style="flex:1"></span>
+        <label class="sub"><input type="checkbox" data-auto="${r.id}" ${r.auto ? "checked" : ""}> auto</label>
+        <button class="primary" data-next="${r.id}" ${canSend ? "" : "disabled"}>Send next step</button>
+        <button data-remove="${r.id}">Remove</button>
+      </div>
+      <div>${esc(nextText)}</div>
+      ${r.errors.length ? `<div class="err">${r.errors.map(esc).join("<br>")}</div>` : ""}
+      <div class="run-body">
+        <ol class="steps">${r.steps.map((s) => stepRow(s, next && next.key, mine)).join("")}
+          ${r.missedSteps.map((s) => `<li><span>${esc(s.actionId)} <span class="who">· ${esc(s.description || "")}</span></span><span class="chip c-ERROR">MISSED</span></li>`).join("")}</ol>
+        <div class="msgs">${rows ? `<table><thead><tr><th>#</th><th></th><th>Action</th><th>HTTP</th><th>Error</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="empty">No messages yet.</div>`}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function pretty(s) { try { return JSON.stringify(JSON.parse(s), null, 2); } catch { return s || ""; } }
+
+async function refresh() {
+  try {
+    const first = !state;
+    state = await api("GET", "/api/state");
+    if (first) renderStatic();
+    renderRuns();
+  } catch (e) { $("where").textContent = "Cannot reach the test participant: " + e.message; }
+}
+
+document.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("[data-copy],[data-next],[data-remove],[data-open],#start,#role-INVESTOR_APP,#role-DEPOSIT_ISSUER");
+  if (!t) return;
+  try {
+    if (t.dataset.copy) return copy(t.dataset.copy);
+    if (t.id && t.id.startsWith("role-")) { role = t.id.slice(5); return renderForm(); }
+    if (t.id === "start") { await api("POST", "/api/runs", { flowId: $("flow").value, role, auto: $("auto").checked }); toast("Started"); }
+    if (t.dataset.next) { await api("POST", `/api/runs/${t.dataset.next}/next`); }
+    if (t.dataset.remove) { await api("DELETE", `/api/runs/${t.dataset.remove}`); }
+    if (t.dataset.open) { open.has(t.dataset.open) ? open.delete(t.dataset.open) : open.add(t.dataset.open); }
+    await refresh();
+  } catch (e) { toast(e.message); }
+});
+document.addEventListener("change", async (ev) => {
+  if (ev.target.id === "flow") return renderForm();
+  if (ev.target.dataset && ev.target.dataset.auto) {
+    try { await api("POST", `/api/runs/${ev.target.dataset.auto}/auto`, { auto: ev.target.checked }); await refresh(); } catch (e) { toast(e.message); }
+  }
+});
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>

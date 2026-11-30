@@ -1,0 +1,213 @@
+# Source fragment, following the components.schemas convention used by shared/.
+components:
+  schemas:
+    Context:
+      type: object
+      title: ONDC FD context
+      description: |
+        ONDC routing and message metadata for the FD protocol. Carried as the top-level
+        `context` of every FD message body — every `POST` request, every response, callback
+        and webhook — alongside `fdEnvelope` and `message` (or `error`). Acknowledgements also
+        carry this context. A `GET` read has no body and so no context; its response carries
+        one.
+
+        **Only what ONDC shared infrastructure needs lives here**: the fields the ONDC
+        gateway reads to authenticate, validate and route a message. Everything FD-specific
+        — envelope and payload versions, mode, acting role, reply linkage and business
+        correlation — stays in `fdEnvelope`.
+
+        `bap_id` / `bap_uri` identify the consuming endpoint and `bpp_id` / `bpp_uri`
+        identify the providing endpoint for this exchange. For a deposit journey these
+        are the investor app and deposit issuer.
+
+        The operation's caller/callee contract, request/response direction and
+        `fdEnvelope.originatorRole` determine which context endpoint is sending and which
+        is receiving. Authenticate the actual sender through the ONDC signature and Registry
+        lookup and check it against the expected endpoint. Callback destinations use the
+        appropriate registered `bap_uri` or `bpp_uri` plus the operation's callback path.
+        Any additional transacting role must define its endpoint mapping in its action
+        contract; BAP/BPP positions do not grant permission to act in that role.
+
+        **`bpp_id` and `bpp_uri` are required on every message except a
+        `discovery_schemes_query` sent for broadcast.** Omitting both on that request asks
+        the ONDC gateway to deliver it to every deposit issuer subscribed to the domain. A
+        `discovery_schemes_query` addressed to one issuer carries both, like every other
+        message. The two always travel together.
+
+        The domain for this FD protocol is `ONDC:FIS14:FD`.
+      required:
+        - domain
+        - location
+        - version
+        - action
+        - bap_id
+        - bap_uri
+        - transaction_id
+        - message_id
+        - timestamp
+        - ttl
+      dependentRequired:
+        bpp_id: [bpp_uri]
+        bpp_uri: [bpp_id]
+      if:
+        required: [action]
+        properties:
+          action: { not: { const: discovery_schemes_query } }
+      then:
+        required: [bpp_id, bpp_uri]
+      properties:
+        domain:
+          type: string
+          const: ONDC:FIS14:FD
+          description: Domain code for this FD protocol.
+          examples: [ONDC:FIS14:FD]
+        location:
+          type: object
+          description: FD is a digital financial product in India and is location agnostic.
+          required: [country, city]
+          properties:
+            country:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  const: IND
+                  description: India, using the ISO 3166-1 alpha-3 country code.
+            city:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  const: '*'
+                  description: Location-agnostic FD service; no city restriction.
+        version:
+          type: string
+          pattern: '^\d+(\.\d+)+$'
+          description: >-
+            FD protocol release implemented by the sender: the numeric release of the
+            specification's `info.version`, without any pre-release label — `0.1.4` for
+            `0.1.4-draft`. Digits and dots only, because the ONDC gateway rejects any other
+            `version`. Independent of `fdEnvelope.envelopeVersion` and
+            `fdEnvelope.payloadVersion`.
+          examples: ['0.1.4']
+        action:
+          type: string
+          pattern: '^[a-z][a-z0-9_]*$'
+          description: >-
+            The named FD action, exactly matching the `x-fd-action` of the operation whose path
+            the request is sent to. Lower case with underscores and **never a dot**: the ONDC
+            gateway reads the action from the last segment of the URL it posts to, and a dot
+            there is taken as a file extension.
+            A synchronous business response retains the request action; an asynchronous
+            callback or webhook uses its own declared action.
+          examples: [discovery_schemes_query, quote_request, application_confirm, on_deposit_booked]
+        bap_id:
+          type: string
+          format: hostname
+          description: >-
+            Consuming endpoint's ONDC Registry `subscriber_id`: the investor app. Remains
+            unchanged on the reverse leg; not a generic sender identifier.
+          examples: [fd.exampledistributor.in]
+        bap_uri:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: >-
+            Consuming endpoint's registered protocol base URI for receiving callbacks and
+            webhooks. For a deposit journey this belongs to the investor app. HTTPS only.
+            Must agree with Registry routing; never an arbitrary callback destination.
+          examples: ['https://fd.exampledistributor.in/fd/v0.1/callbacks']
+        bpp_id:
+          type: string
+          format: hostname
+          description: >-
+            Providing endpoint's ONDC Registry `subscriber_id`: the deposit issuer for a
+            deposit journey. Absent only on a `discovery_schemes_query` sent for broadcast,
+            and then together with `bpp_uri`. Remains unchanged on the reverse leg.
+          examples: [fd.examplebank.in]
+        bpp_uri:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: >-
+            Providing endpoint's registered protocol base URI, resolved through the ONDC
+            Registry: the deposit issuer's, for a deposit journey. HTTPS only. Absent only on a
+            `discovery_schemes_query` sent for broadcast, and then together with `bpp_id`.
+            Remains unchanged on the reverse leg, including issuer-originated requests whose
+            response is delivered back to the issuer.
+          examples: ['https://fd.examplebank.in/fd/v0.1']
+        transaction_id:
+          type: string
+          format: uuid
+          description: >-
+            Correlates the whole FD journey, from first quote to terminal outcome. Preserved
+            across requests, their callbacks and related webhooks. Business object identifiers
+            remain in `fdEnvelope.correlation`.
+          examples: [6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa]
+        message_id:
+          type: string
+          format: uuid
+          description: |
+            Identifies an FD protocol message. A new request receives a fresh `message_id`.
+            Its synchronous response or acknowledgement echoes that value. A `GET` read carries
+            none, so its response receives a fresh `message_id`. Each distinct
+            asynchronous business callback, including a progress or final update, receives
+            its own `message_id` and carries the answered request's `message_id` in
+            `fdEnvelope.inReplyTo`. Retries preserve both identifiers. This is FD's explicit
+            reply-linkage convention; it differs from ONDC's shared request/callback ID
+            convention. Each separately generated callback carries its own `timestamp`.
+
+            An unsolicited notification has no preceding request and receives a fresh
+            `message_id`. Retransmitting that same notification retains its original ID;
+            a subsequent distinct notification receives a new one. The `transaction_id`
+            and FD business identifiers correlate it with the relevant journey or object.
+
+            FD idempotency is scoped by the authenticated sender, recipient and action,
+            together with `message_id`. A retry within that scope must not produce a second
+            effect: the recipient replays the original response. Do not deduplicate globally
+            on `inReplyTo`: distinct callbacks may answer the same request and must each be
+            processed once. `message_id` identifies the callback being deduplicated;
+            `fdEnvelope.inReplyTo` identifies the request it answers.
+          examples: [9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220]
+        timestamp:
+          $ref: '#/components/schemas/Timestamp'
+          description: >-
+            RFC 3339 time at which this message was generated, including a timezone.
+            Together with `ttl`, determines the message validity window.
+        ttl:
+          type: string
+          pattern: '^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$'
+          description: >-
+            ISO 8601 duration for which this message is valid, measured from `timestamp`.
+            A message received after that window is rejected with a `PROTOCOL` class error.
+            Message validity and the business SLA are separate clocks.
+          examples: [PT30S, PT5M]
+      examples:
+        - domain: ONDC:FIS14:FD
+          location:
+            country: { code: IND }
+            city: { code: '*' }
+          version: '0.1.4'
+          action: quote_request
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          bpp_id: fd.examplebank.in
+          bpp_uri: https://fd.examplebank.in/fd/v0.1
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+          timestamp: '2026-09-17T10:18:30.000+05:30'
+          ttl: PT30S
+        - domain: ONDC:FIS14:FD
+          location:
+            country: { code: IND }
+            city: { code: '*' }
+          version: '0.1.4'
+          action: discovery_schemes_query
+          bap_id: fd.exampledistributor.in
+          bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+          transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+          message_id: 7c9e1a44-1b22-4e3f-9a10-5d2b7c6e0011
+          timestamp: '2026-09-17T10:17:30.000+05:30'
+          ttl: PT30S

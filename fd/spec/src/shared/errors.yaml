@@ -1,0 +1,410 @@
+components:
+  schemas:
+    # ── Errors ────────────────────────────────────────────────────────────
+
+    ErrorClass:
+      type: string
+      title: Error class
+      description: |
+        **Classified by responsible party, not by HTTP semantics.** An FD rejection travels with
+        HTTP `200`, in a `NACK` or on a callback, as ONDC acknowledgements do; the class tells a
+        human which participant has to do something.
+
+        | Class | Meaning | Who acts |
+        |---|---|---|
+        | `PROTOCOL` | Malformed, unsigned, version-mismatched, non-idempotent replay, expired `ttl`, a declared field constraint violated, a nomination that breaks the nomination rules, stale `applicationVersion`, data contradicting a value established earlier in the application | Caller |
+        | `PARTICIPANT` | Not registered, not certified, action outside declared capability | Caller |
+        | `ELIGIBILITY` | Entity class, residency, age or category not accepted | N-01 / investor |
+        | `PRODUCT` | Scheme withdrawn, thresholds unmet, tenure unavailable, quote expired | N-01 |
+        | `IDENTITY` | KYC failed, rejected, mismatched or expired; AML outcome | Investor |
+        | `CONSENT` | Absent, expired, withdrawn, insufficient scope | N-01 |
+        | `PAYMENT` | Instruction failed, amount mismatch, realisation failed, reversal | Investor / N-02 |
+        | `SERVICING` | Not permitted in current state, window closed, authority insufficient, a withdrawal preview lapsed or not matched | N-01 |
+        | `TECHNICAL` | Upstream unavailable, timeout, internal | Recipient |
+      enum: [PROTOCOL, PARTICIPANT, ELIGIBILITY, PRODUCT, IDENTITY, CONSENT, PAYMENT, SERVICING, TECHNICAL]
+
+    RejectionReason:
+      type: string
+      title: Rejection reason
+      description: |
+        A governed, extensible enum. There is no single `FAILED` in this protocol and no
+        free-text explanation of why an investor was turned away — a rejection an investor app
+        cannot act on is a rejection that becomes a grievance.
+
+        **Nomination** — always `PROTOCOL` class, `retryable: false`, with a `fieldPath`. Excess
+        nominees are rejected, never truncated.
+
+        | Reason | When |
+        |---|---|
+        | `NOMINEE_LIMIT_EXCEEDED` | More nominees than the issuer's `maxNominees` |
+        | `NOMINEE_ALLOCATION_INVALID` | `SIMULTANEOUS` shares that do not total exactly 100, or carry more than two decimals; `SUCCESSIVE` numbering with a gap or a repeat |
+        | `NOMINEE_INVALID` | A nominee who is not an individual, is the holder, or whose `dateOfBirth` contradicts `INDIVIDUAL_MINOR` |
+        | `NOMINATION_MODE_NOT_SUPPORTED` | A mode outside the issuer's `modesSupported` |
+        | `APPOINTEE_REQUIRED` | A minor nominee with no appointee, where the issuer declares `appointeeForMinorNominee: REQUIRED` |
+        | `APPOINTEE_INVALID` | An appointee who names no minor nominee of the same nomination, is a minor on the nomination date, is the holder, or is the second for one minor |
+        | `NOMINATION_AUTHENTICATION_INSUFFICIENT` | An authentication method outside the issuer's `authenticationMethodsAccepted` |
+
+        **Withdrawal** — always `SERVICING` class. Where the reason names a field, `fieldPath`
+        points at it.
+
+        | Reason | When |
+        |---|---|
+        | `PREVIEW_EXPIRED` | The request cites no preview, an unknown one, or one past its `validUntil` |
+        | `PREVIEW_MISMATCH` | The request does not match the preview it cites — another amount, date or basis |
+        | `PARTIAL_WITHDRAWAL_NOT_PERMITTED` | The deposit's own terms or its payout frequency do not allow a partial withdrawal |
+        | `REQUEST_IN_PROGRESS` | Another withdrawal request on the deposit is still in flight |
+        | `WITHIN_LOCK_IN` | Inside the lock-in or the minimum holding period, outside the emergency route |
+        | `WITHDRAWAL_LIMIT_REACHED` | Beyond the withdrawals allowed per deposit or per financial year |
+        | `WITHDRAWAL_BELOW_MINIMUM` | Less principal than `minimumWithdrawal` |
+        | `WITHDRAWAL_ABOVE_MAXIMUM` | More principal than `maximumWithdrawal`, or than the emergency route allows |
+        | `WITHDRAWAL_NOT_IN_MULTIPLES` | Principal that is not a whole multiple of `multiples` |
+        | `REMAINDER_BELOW_MINIMUM` | A remainder below `minimumRemainingBalance`, or the scheme's minimum amount where that is absent |
+      enum:
+        - KYC_FAILED
+        - KYC_REJECTED
+        - AML_DECLINE
+        - ENTITY_CLASS_NOT_SUPPORTED
+        - AGE_INELIGIBLE
+        - AMOUNT_OUT_OF_BOUNDS
+        - TENURE_NOT_AVAILABLE
+        - SCHEME_WITHDRAWN
+        - QUOTE_EXPIRED
+        - ACCOUNT_VERIFICATION_FAILED
+        - PAYMENT_FAILED
+        - VKYC_SLA_BREACH
+        - DUPLICATE_APPLICATION
+        - INVESTOR_ABANDONED
+        - DATA_MISMATCH_WITHIN_APPLICATION
+        - CONSENT_ABSENT_OR_EXPIRED
+        - CUSTOMER_CATEGORY_NOT_ELIGIBLE
+        - SERVICING_ACTION_NOT_DECLARED
+        - SERVICING_NOT_PERMITTED_IN_STATE
+        - DECLARATION_INELIGIBLE
+        - DOCUMENT_UNREADABLE
+        - DOCUMENT_PASSWORD_REQUIRED
+        - DOCUMENT_PASSWORD_INCORRECT
+        - RELATIONSHIP_FROZEN
+        - RELATIONSHIP_DORMANT
+        - CHANNEL_NOT_PERMITTED
+        - FIELD_CONSTRAINT_VIOLATED
+        - NOMINEE_LIMIT_EXCEEDED
+        - NOMINEE_ALLOCATION_INVALID
+        - NOMINEE_INVALID
+        - NOMINATION_MODE_NOT_SUPPORTED
+        - APPOINTEE_REQUIRED
+        - APPOINTEE_INVALID
+        - NOMINATION_AUTHENTICATION_INSUFFICIENT
+        - PREVIEW_EXPIRED
+        - PREVIEW_MISMATCH
+        - PARTIAL_WITHDRAWAL_NOT_PERMITTED
+        - REQUEST_IN_PROGRESS
+        - WITHIN_LOCK_IN
+        - WITHDRAWAL_LIMIT_REACHED
+        - WITHDRAWAL_BELOW_MINIMUM
+        - WITHDRAWAL_ABOVE_MAXIMUM
+        - WITHDRAWAL_NOT_IN_MULTIPLES
+        - REMAINDER_BELOW_MINIMUM
+        - STALE_APPLICATION_STATE
+        - QUOTE_DIGEST_MISMATCH
+
+    Error:
+      type: object
+      title: Error
+      description: >-
+        Every error is typed, coded, classified by responsible party, and carries retryability.
+        The error catalogue is **generated from this specification** and published — never a
+        separate hand-maintained page that can drift from the implementation.
+      x-fd-error-codes:
+        FD-PARTICIPANT-0003:
+          class: PARTICIPANT
+          reason: SERVICING_ACTION_NOT_DECLARED
+          retryable: false
+          meaning: The action is outside the callee's declared capability.
+        FD-PRODUCT-0007:
+          class: PRODUCT
+          reason: QUOTE_EXPIRED
+          retryable: false
+          meaning: The quote is past `validTill`. Re-quote with `previousQuoteId`; the application is retained.
+        FD-PRODUCT-0011:
+          class: PRODUCT
+          reason: QUOTE_DIGEST_MISMATCH
+          retryable: false
+          meaning: The echoed `quoteDigest` is not the digest of the application's current quote.
+        FD-IDENTITY-0011:
+          class: IDENTITY
+          reason: DATA_MISMATCH_WITHIN_APPLICATION
+          retryable: false
+          meaning: A submitted value contradicts the issuer's own record (KYC or customer master). `fieldPath` names the submitted value.
+        FD-PROTOCOL-0011:
+          class: PROTOCOL
+          reason: STALE_APPLICATION_STATE
+          retryable: false
+          meaning: The request's `applicationVersion` is absent or not the current one. Re-read with `application_read`, decide again, send a new `message_id`. `reference` carries the current version.
+        FD-PROTOCOL-0012:
+          class: PROTOCOL
+          reason: DATA_MISMATCH_WITHIN_APPLICATION
+          retryable: false
+          meaning: A supplied value contradicts a value already established earlier in the same application (see `Application`). `fieldPath` names it.
+        FD-PROTOCOL-0013:
+          class: PROTOCOL
+          reason: NOMINEE_LIMIT_EXCEEDED
+          retryable: false
+          meaning: More nominees than four, or than the scheme's `capabilities.nomination.maxNominees`. Never truncated; `fieldPath` names the first nominee over the limit.
+        FD-PROTOCOL-0014:
+          class: PROTOCOL
+          reason: NOMINEE_ALLOCATION_INVALID
+          retryable: false
+          meaning: '`SIMULTANEOUS` shares that do not total exactly 100 or carry more than two decimals, or `SUCCESSIVE` numbering with a gap or a repeat. `fieldPath` names the nominee.'
+        FD-PROTOCOL-0015:
+          class: PROTOCOL
+          reason: NOMINEE_INVALID
+          retryable: false
+          meaning: A nominee who is not an individual, is the holder, or whose `dateOfBirth` contradicts `INDIVIDUAL_MINOR`. `fieldPath` names the nominee.
+        FD-PROTOCOL-0016:
+          class: PROTOCOL
+          reason: NOMINATION_MODE_NOT_SUPPORTED
+          retryable: false
+          meaning: A nomination mode outside the scheme's `capabilities.nomination.modesSupported`. `fieldPath` names the mode.
+        FD-PROTOCOL-0017:
+          class: PROTOCOL
+          reason: APPOINTEE_REQUIRED
+          retryable: false
+          meaning: A minor nominee with no appointee, where the scheme declares `appointeeForMinorNominee` as `REQUIRED`. `fieldPath` names the minor nominee.
+        FD-PROTOCOL-0018:
+          class: PROTOCOL
+          reason: APPOINTEE_INVALID
+          retryable: false
+          meaning: An appointee who names no minor nominee of the same nomination, is a minor, is the holder, or is the second for one minor. `fieldPath` names the appointee.
+        FD-PROTOCOL-0019:
+          class: PROTOCOL
+          reason: NOMINATION_AUTHENTICATION_INSUFFICIENT
+          retryable: false
+          meaning: An authentication method outside the scheme's `capabilities.nomination.authenticationMethodsAccepted`. `fieldPath` names the method.
+        FD-SERVICING-0001:
+          class: SERVICING
+          reason: PREVIEW_EXPIRED
+          retryable: false
+          meaning: The withdrawal cites no preview, an unknown one, or one past its `validUntil`. Preview again and cite the new `previewId`.
+        FD-SERVICING-0002:
+          class: SERVICING
+          reason: PREVIEW_MISMATCH
+          retryable: false
+          meaning: The withdrawal does not match the preview it cites — another amount, date or basis. `fieldPath` names the field that differs.
+        FD-SERVICING-0003:
+          class: SERVICING
+          reason: PARTIAL_WITHDRAWAL_NOT_PERMITTED
+          retryable: false
+          meaning: The deposit's own terms, or its payout frequency, do not allow a partial withdrawal.
+        FD-SERVICING-0004:
+          class: SERVICING
+          reason: REQUEST_IN_PROGRESS
+          retryable: false
+          meaning: Another withdrawal request on the deposit is still in flight. `reference` names it. Once it resolves, preview again before sending a new request.
+        FD-SERVICING-0005:
+          class: SERVICING
+          reason: WITHIN_LOCK_IN
+          retryable: false
+          meaning: Inside the scheme's `lockInPeriod` or the terms' `minimumHoldingPeriod`, outside the emergency route.
+        FD-SERVICING-0006:
+          class: SERVICING
+          reason: WITHDRAWAL_LIMIT_REACHED
+          retryable: false
+          meaning: Beyond the withdrawals the deposit's terms allow per deposit or per financial year.
+        FD-SERVICING-0007:
+          class: SERVICING
+          reason: WITHDRAWAL_BELOW_MINIMUM
+          retryable: false
+          meaning: Less principal than `minimumWithdrawal`. `fieldPath` names the amount.
+        FD-SERVICING-0008:
+          class: SERVICING
+          reason: WITHDRAWAL_ABOVE_MAXIMUM
+          retryable: false
+          meaning: More principal than `maximumWithdrawal`, or than the emergency route allows. `fieldPath` names the amount.
+        FD-SERVICING-0009:
+          class: SERVICING
+          reason: WITHDRAWAL_NOT_IN_MULTIPLES
+          retryable: false
+          meaning: Principal that is not a whole multiple of `multiples`. `fieldPath` names the amount.
+        FD-SERVICING-0010:
+          class: SERVICING
+          reason: REMAINDER_BELOW_MINIMUM
+          retryable: false
+          meaning: The withdrawal would leave less than `minimumRemainingBalance`, or the scheme's minimum amount where that is absent. `fieldPath` names the amount.
+        FD-SERVICING-0011:
+          class: SERVICING
+          reason: SERVICING_NOT_PERMITTED_IN_STATE
+          retryable: false
+          meaning: The request is not permitted in the deposit's current state — a withdrawal on a `MATURED` deposit, or an instruction after the window to change it has closed.
+      required: [code, class, message, obligedParty, retryable]
+      properties:
+        code:
+          type: string
+          pattern: '^FD-[A-Z]+-[0-9]{4}$'
+          examples: ['FD-PRODUCT-0007']
+        class: { $ref: '#/components/schemas/ErrorClass' }
+        reason: { $ref: '#/components/schemas/RejectionReason' }
+        message:
+          type: string
+          description: Human-readable, for logs and support. Never the machine contract — that is `code`, `class` and `reason`.
+        obligedParty:
+          type: string
+          description: Who must act.
+          examples: ['N-01 INVESTOR_APP', 'N-02 DEPOSIT_ISSUER', 'A-01 investor']
+        retryable: { type: boolean }
+        retryAfter:
+          type: string
+          description: 'ISO 8601 duration. Required when `retryable` is true.'
+          examples: [PT30S]
+        remedy:
+          type: string
+          description: What the obliged party should do. Actionable, not an apology.
+        reference: { type: string }
+        fieldPath:
+          type: string
+          description: >-
+            JSON Pointer **into the request payload** to the offending field. Because it
+            addresses the payload, it necessarily names a field the investor app can put the
+            investor back on — which is the whole use for it.
+
+            **Required wherever `reason` names a field** (see the `if`/`then` below). A reason
+            code that is about one specific field but does not say which forces the investor app
+            to return the investor to the top of the form, and that is where they leave. Where a
+            mismatch is between a submitted value and a record the issuer holds, point at the
+            submitted value: the issuer's own record was never in the payload and has no pointer.
+          examples: ['/message/depositTerms/principal', '/message/parties/0/dateOfBirth']
+      allOf:
+        - if:
+            required: [reason]
+            properties:
+              reason:
+                enum:
+                  - DATA_MISMATCH_WITHIN_APPLICATION
+                  - ACCOUNT_VERIFICATION_FAILED
+                  - DOCUMENT_UNREADABLE
+                  - DOCUMENT_PASSWORD_REQUIRED
+                  - DOCUMENT_PASSWORD_INCORRECT
+                  - FIELD_CONSTRAINT_VIOLATED
+                  - NOMINEE_LIMIT_EXCEEDED
+                  - NOMINEE_ALLOCATION_INVALID
+                  - NOMINEE_INVALID
+                  - NOMINATION_MODE_NOT_SUPPORTED
+                  - APPOINTEE_REQUIRED
+                  - APPOINTEE_INVALID
+                  - NOMINATION_AUTHENTICATION_INSUFFICIENT
+                  - PREVIEW_MISMATCH
+                  - WITHDRAWAL_BELOW_MINIMUM
+                  - WITHDRAWAL_ABOVE_MAXIMUM
+                  - WITHDRAWAL_NOT_IN_MULTIPLES
+                  - REMAINDER_BELOW_MINIMUM
+          then:
+            required: [fieldPath]
+        - if:
+            required: [reason]
+            properties:
+              reason: { const: FIELD_CONSTRAINT_VIOLATED }
+          then:
+            description: >-
+              **Reject once, never retry.** The payload itself is wrong, so resending it cannot
+              succeed: this error is always `PROTOCOL` class and `retryable: false`, and
+              `fieldPath` names the field. A caller that resends an identical payload after it
+              has a conformance defect recorded against it — the same defect as sending an
+              action outside a declared capability.
+            properties:
+              class: { const: PROTOCOL }
+              retryable: { const: false }
+        - if:
+            required: [reason]
+            properties:
+              reason:
+                enum:
+                  - NOMINEE_LIMIT_EXCEEDED
+                  - NOMINEE_ALLOCATION_INVALID
+                  - NOMINEE_INVALID
+                  - NOMINATION_MODE_NOT_SUPPORTED
+                  - APPOINTEE_REQUIRED
+                  - APPOINTEE_INVALID
+                  - NOMINATION_AUTHENTICATION_INSUFFICIENT
+          then:
+            description: >-
+              A nomination that breaks the nomination rules is wrong as sent, so resending it
+              cannot succeed: `PROTOCOL` class, `retryable: false`, and `fieldPath` names the
+              nominee, appointee or field at fault.
+            properties:
+              class: { const: PROTOCOL }
+              retryable: { const: false }
+        - if:
+            required: [reason]
+            properties:
+              reason:
+                enum:
+                  - PREVIEW_EXPIRED
+                  - PREVIEW_MISMATCH
+                  - PARTIAL_WITHDRAWAL_NOT_PERMITTED
+                  - REQUEST_IN_PROGRESS
+                  - WITHIN_LOCK_IN
+                  - WITHDRAWAL_LIMIT_REACHED
+                  - WITHDRAWAL_BELOW_MINIMUM
+                  - WITHDRAWAL_ABOVE_MAXIMUM
+                  - WITHDRAWAL_NOT_IN_MULTIPLES
+                  - REMAINDER_BELOW_MINIMUM
+          then:
+            description: A withdrawal the deposit's terms or its preview do not allow is a `SERVICING` class error.
+            properties:
+              class: { const: SERVICING }
+
+    GatewayError:
+      type: object
+      title: ONDC gateway error
+      description: |
+        An error raised by the **ONDC gateway itself**, not by an FD participant: the gateway
+        could not authenticate, validate, route or deliver the message. The shape and the codes
+        belong to ONDC shared infrastructure; they are reproduced here so that a participant
+        can parse every `NACK` it receives. Told apart from an FD `Error` by `type: Gateway` and
+        a five-digit `code` — FD's own codes read `FD-<CLASS>-nnnn`.
+
+        Codes fall in reserved ranges, and a code not seen before is handled by its range:
+
+        | Range | Category | Retry |
+        |---|---|---|
+        | 10001–10200 | Authentication | No — correct the `Authorization` header or the key |
+        | 10401–10600 | Context | No — correct the `context` |
+        | 10601–10800 | Schema | No — correct the payload |
+        | 10801–11000 | Payload | No — correct the body |
+        | 11001–11200 | Participant | No — check the identifiers and their subscription |
+        | 11201–11400 | Routing | No — no participant serves the request |
+        | 11401–11600 | Policy | No — the network policy blocks it |
+        | 11601–11800 | Dispatch | Yes, with backoff |
+        | 11801–12000 | Receiver | Yes, after a delay |
+        | 12001–12200 | Infrastructure | Yes, with backoff |
+
+        `message` may end in a `(REF:NN)` tag for ONDC support. Quote it when raising a support
+        request; never parse it or branch on it.
+      required: [type, code]
+      properties:
+        type: { type: string, const: Gateway }
+        code: { type: string, pattern: '^[0-9]{5}$' }
+        path: { type: string, description: The field the error refers to, where there is one. }
+        message: { type: string }
+
+    ActionRequired:
+      type: object
+      title: Action required
+      description: >-
+        **A first-class outcome alongside success and rejection**, because most real journeys
+        stall rather than fail. A protocol with nowhere to put "the issuer needs one more
+        document" forces implementations to express it as a rejection, which throws away an
+        application the investor could have completed in thirty seconds.
+      required: [actionType, description, obligedParty, deadline]
+      properties:
+        actionType:
+          type: string
+          enum: [ADD_DOCUMENT, RESUBMIT_DOCUMENT, ADDITIONAL_DATA, COMPLETE_VKYC, VERIFY_ACCOUNT, RE_QUOTE, PARTY_ACTION_PENDING]
+          x-fd-active-values: [ADD_DOCUMENT, RESUBMIT_DOCUMENT, ADDITIONAL_DATA, COMPLETE_VKYC, VERIFY_ACCOUNT, RE_QUOTE]
+          x-fd-reserved-values: [PARTY_ACTION_PENDING]
+        description: { type: string }
+        obligedParty: { type: string }
+        deadline: { $ref: '#/components/schemas/Timestamp' }
+        reference: { type: string }
+        documentType: { $ref: '#/components/schemas/DocumentType' }
+        fieldPath: { type: string }
+        actionUrl: { type: string, format: uri }

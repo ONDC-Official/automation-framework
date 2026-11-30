@@ -24,6 +24,7 @@ import { RedisClient } from "./workbench/redis.ts";
 import { WorkbenchEngine } from "./workbench/engine.ts";
 import { workbenchRoute, API_BASE, API_SEGMENT } from "./workbench/routes.ts";
 import { scenarioTarget } from "./scenarios.ts";
+import type { PlaygroundParts } from "./scenarios.ts";
 import { judge, maskExchange, reportHtml, reportJson } from "@ondc-fd/fd-judge";
 import type { PackCheck, ScenarioOutcome } from "@ondc-fd/fd-judge";
 import type { Participant, StateDir } from "./state.ts";
@@ -48,6 +49,8 @@ export interface PlaygroundOptions {
   insecureHttp?: boolean;
   /** Delay before a callback is sent, ms. */
   callbackDelayMs?: number;
+  /** The issuer's VKYC window for scripted transactions (FD on the Beckn workbench); default 30 s. */
+  vkycWindowMs?: number;
   /** Delay before an accepted payment is realised and the deposit booked, ms. */
   realisationDelayMs?: number;
   /** Accept self-signed certificates when calling counterparties. Default true: the playground is local. */
@@ -87,6 +90,8 @@ export interface Playground {
   /** Required on every /control/* call but GET /control/info. Kept in <state>/control-token. */
   controlToken: string;
   register(p: Participant): void;
+  /** Its parts, as scenarios and the test participant drive them. */
+  parts: () => PlaygroundParts;
   /** Present with `workbench`: the flows and their state, as the website's flow-testing screen uses them. */
   workbench?: WorkbenchEngine;
   close(): Promise<void>;
@@ -153,7 +158,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     INVESTOR_APP: identityOf("INVESTOR_APP"),
   };
   const clock = new TestClock();
-  const issuer = new IssuerModel({ templates, codes, identity: identities.DEPOSIT_ISSUER, now: () => clock.now(), callbackDelayMs: opts.callbackDelayMs ?? 300, realisationDelayMs: opts.realisationDelayMs ?? 1000 });
+  const issuer = new IssuerModel({ templates, codes, identity: identities.DEPOSIT_ISSUER, now: () => clock.now(), callbackDelayMs: opts.callbackDelayMs ?? 300, realisationDelayMs: opts.realisationDelayMs ?? 1000, ...(opts.vkycWindowMs !== undefined ? { vkycWindowMs: opts.vkycWindowMs } : {}) });
   const simulator = new Simulator({ templates, routes, issuer, callbackDelayMs: opts.callbackDelayMs ?? 300 });
   for (const id of Object.values(identities)) {
     registry.put({ subscriber_id: id.subscriberId, ukId: id.uniqueKeyId, signing_public_key: id.publicKey, subscriber_url: id.uri, type: WORKBENCH_IDS[id.role].type, domain: "ONDC:FIS14:FD", status: "SUBSCRIBED" });
@@ -181,7 +186,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
       return p ? { role: p.role, ...(p.declaration ? { declaration: p.declaration } : {}) } : undefined;
     },
   });
-  const parts = () => ({ edge: edge!, evidence, simulator, codes, registry, clock, identities, participants: () => participants, ...(issuer.workedPan ? { knownPan: issuer.workedPan } : {}) });
+  const parts = () => ({ edge: edge!, evidence, simulator, codes, registry, clock, identities, issuer, participants: () => participants, ...(issuer.workedPan ? { knownPan: issuer.workedPan } : {}) });
   const certCtx = { certification, parts, edge: () => edge!, evidence, simulator, routes: routes.routes, insecureTls: opts.insecureOutboundTls ?? true, dir: join(state.dir, "certification") };
 
   const register = (p: Participant) => {
@@ -494,6 +499,7 @@ export async function startPlayground(opts: PlaygroundOptions): Promise<Playgrou
     ...(tls ? { certPath: tls.certPath } : {}),
     controlToken,
     register,
+    parts,
     ...(workbench ? { workbench } : {}),
     close: () =>
       new Promise<void>((resolve) => {

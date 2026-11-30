@@ -1,0 +1,139 @@
+meta:
+  domain: ONDC:FIS14:FD
+  version: 0.1.4
+  flowId: fd_answer_times
+  usecase: FIXED DEPOSIT
+  description: "Scenario 103 (workbench), SYNC answer times (issuer under test): after consent and an application, quote_request, application_read and kyc_status_read, 20 times each, so certification can score each published P95 (3 s, 2 s, 5 s) over enough samples"
+  underTest:
+    - DEPOSIT_ISSUER
+  tags:
+    - WORKBENCH
+steps:
+  - api: consent_grant
+    description: Grant consent
+  - api: quote_request
+    description: Request a binding quote
+  - api: application_create
+    description: Create an application
+  - api: on_application_create
+    description: Application accepted, or rejected with a coded reason
+  - api: quote_request
+    description: Answer time sample 1 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 2 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 3 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 4 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 5 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 6 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 7 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 8 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 9 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 10 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 11 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 12 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 13 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 14 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 15 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 16 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 17 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 18 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 19 of 20 for quote_request
+  - api: quote_request
+    description: Answer time sample 20 of 20 for quote_request
+  - api: application_read
+    description: Answer time sample 1 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 2 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 3 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 4 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 5 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 6 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 7 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 8 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 9 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 10 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 11 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 12 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 13 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 14 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 15 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 16 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 17 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 18 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 19 of 20 for application_read
+  - api: application_read
+    description: Answer time sample 20 of 20 for application_read
+  - api: kyc_status_read
+    description: Answer time sample 1 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 2 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 3 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 4 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 5 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 6 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 7 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 8 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 9 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 10 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 11 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 12 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 13 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 14 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 15 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 16 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 17 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 18 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 19 of 20 for kyc_status_read
+  - api: kyc_status_read
+    description: Answer time sample 20 of 20 for kyc_status_read

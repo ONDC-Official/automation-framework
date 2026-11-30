@@ -1,0 +1,312 @@
+components:
+  securitySchemes:
+    ondcSignature:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: |
+        **The ONDC signing scheme, unchanged.** This protocol does not define its own.
+
+        ```
+        Authorization: Signature keyId="<subscriber_id>|<unique_key_id>|ed25519",
+                       algorithm="ed25519",
+                       created="<unix>", expires="<unix>",
+                       headers="(created)(expires)digest",
+                       signature="<base64>"
+        ```
+
+        - **Digest** — BLAKE-512 of the raw request body. For a `GET`, the digest is taken
+          over the empty body. The signature does not cover the path, so the callee checks
+          that the authenticated caller may act on the object the path names.
+        - **Signature** — Ed25519 over the `(created)(expires)digest` signing string.
+        - **Verification** — split `keyId`, check the algorithm, resolve the subscriber and
+          key through ONDC Registry `v2.0/lookup`, verify. Cache lookups with a TTL; the
+          Registry is on the hot path of every inbound request otherwise.
+        - **Key rotation** — multiple live keys, distinguished by `unique_key_id`.
+
+        There is **no mutual TLS and no bilateral IP allowlisting.** ONDC deliberately does
+        not require them, and imposing them would recreate exactly the per-counterparty
+        certificate and IP-whitelist burden that the Tunnel exists to remove for banks and
+        NBFCs. Where a participant's perimeter needs a single stable counterparty, that is the
+        Tunnel's job, not the protocol's.
+
+        Modelled here as `apiKey` because OpenAPI has no native type for an HTTP signature
+        scheme; it is not a bearer token and must not be implemented as one.
+
+  parameters:
+    GatewayAuthorization:
+      name: X-Gateway-Authorization
+      in: header
+      required: false
+      schema: { type: string }
+      description: >-
+        Added by a relaying intermediary — the Tunnel, or a gateway — **alongside and never
+        replacing** the originator's `Authorization`. The recipient verifies both, so
+        end-to-end non-repudiation survives the hop and the intermediary is provably in the
+        chain but unable to forge the originator's signature.
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema: { type: string }
+      description: Issued by the investor app at product selection. Permanent.
+    DepositId:
+      name: depositId
+      in: path
+      required: true
+      schema: { type: string }
+      description: Issued by the issuer at booking. Permanent.
+    SchemeId:
+      name: schemeId
+      in: path
+      required: true
+      schema: { type: string }
+
+  requestBodies:
+    ApplicationCallback:
+      required: true
+      description: >-
+        The standard booking callback body. It always carries the **whole application**, not a
+        delta — an application is self-describing, so a recipient that missed an earlier
+        callback is never left reconstructing state from fragments.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [context, fdEnvelope, message]
+            allOf: [ { $ref: '#/components/schemas/FromIssuer' } ]
+            properties:
+              context: { $ref: '#/components/schemas/Context' }
+              fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+              message:
+                type: object
+                required: [application]
+                properties:
+                  application: { $ref: '#/components/schemas/Application' }
+                  actionRequired:
+                    type: array
+                    items: { $ref: '#/components/schemas/ActionRequired' }
+                  error: { $ref: '#/components/schemas/Error' }
+          examples:
+            accepted:
+              $ref: '#/components/examples/ApplicationCallbackAccepted'
+            quoteExpired:
+              $ref: '#/components/examples/ApplicationCallbackQuoteExpired'
+            staleApplicationState:
+              $ref: '#/components/examples/ApplicationCallbackStaleState'
+            quoteDigestMismatch:
+              $ref: '#/components/examples/ApplicationCallbackQuoteDigestMismatch'
+            dataMismatchWithinApplication:
+              $ref: '#/components/examples/ApplicationCallbackDataMismatch'
+    ServicingCallback:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [context, fdEnvelope, message]
+            properties:
+              context: { $ref: '#/components/schemas/Context' }
+              fdEnvelope: { $ref: '#/components/schemas/FdEnvelope' }
+              message:
+                type: object
+                required: [servicingRequest]
+                properties:
+                  servicingRequest: { $ref: '#/components/schemas/ServicingRequest' }
+                  deposit:
+                    allOf: [ { $ref: '#/components/schemas/Deposit' } ]
+                    description: >-
+                      The deposit as it stands after the request. **Required on the callback
+                      that completes a withdrawal**, full or partial.
+                  taxProfile:
+                    allOf: [ { $ref: '#/components/schemas/TaxProfile' } ]
+                    description: >-
+                      The resulting tax position. Returned on a `TAX_DECLARATION_SUBMIT`
+                      resolution, so the acceptance or coded rejection of a declaration and its
+                      effect on the applicable TDS rate arrive together, on the callback that
+                      resolves the request. This is what the separate tax-profile read carried
+                      before tax was folded into servicing in 0.1.1.
+                  nomineeAcknowledgement:
+                    allOf: [ { $ref: '#/components/schemas/NomineeAcknowledgement' } ]
+                    description: >-
+                      **Required on the callback that completes a `NOMINEE_UPDATE`**: the
+                      issuer's acknowledgement of the new nomination or opt-out (Banking
+                      Companies (Nomination) Rules 2025, r.2(12)).
+                  error: { $ref: '#/components/schemas/Error' }
+            allOf:
+              - $ref: '#/components/schemas/FromIssuer'
+              - if:
+                  properties:
+                    message:
+                      required: [servicingRequest]
+                      properties:
+                        servicingRequest:
+                          required: [requestType, state]
+                          properties:
+                            requestType: { const: NOMINEE_UPDATE }
+                            state: { const: COMPLETED }
+                then:
+                  properties:
+                    message: { required: [nomineeAcknowledgement] }
+              - if:
+                  properties:
+                    message:
+                      required: [servicingRequest]
+                      properties:
+                        servicingRequest:
+                          required: [requestType, state]
+                          properties:
+                            requestType: { enum: [PREMATURE_FULL_WITHDRAWAL, PARTIAL_WITHDRAWAL] }
+                            state: { const: COMPLETED }
+                then:
+                  properties:
+                    message: { required: [deposit] }
+          examples:
+            acknowledged:
+              $ref: '#/components/examples/OnServicingRequestAcknowledged'
+            payoutAccountChangeCompleted:
+              $ref: '#/components/examples/OnServicingRequestPayoutAccountChangeCompleted'
+            maturityInstructionCompleted:
+              $ref: '#/components/examples/OnServicingRequestMaturityInstructionCompleted'
+            nomineeUpdateCompleted:
+              $ref: '#/components/examples/OnServicingRequestNomineeUpdateCompleted'
+            nomineeOptOutCompleted:
+              $ref: '#/components/examples/OnServicingRequestNomineeOptOutCompleted'
+            prematureWithdrawalCompleted:
+              $ref: '#/components/examples/OnServicingRequestPrematureWithdrawalCompleted'
+            partialWithdrawalCompleted:
+              $ref: '#/components/examples/OnServicingRequestPartialWithdrawalCompleted'
+            documentRequestCompleted:
+              $ref: '#/components/examples/OnServicingRequestDocumentRequestCompleted'
+            taxDeclarationAccepted:
+              $ref: '#/components/examples/OnServicingRequestTaxDeclarationAccepted'
+            emergencyEvidenceRequired:
+              $ref: '#/components/examples/OnServicingRequestEmergencyEvidenceRequired'
+            rejectedPreviewExpired:
+              $ref: '#/components/examples/OnServicingRequestRejectedPreviewExpired'
+            rejectedRequestInProgress:
+              $ref: '#/components/examples/OnServicingRequestRejectedRequestInProgress'
+            rejectedNomineeLimitExceeded:
+              $ref: '#/components/examples/OnServicingRequestRejectedNomineeLimitExceeded'
+            rejectedNotPermittedInState:
+              $ref: '#/components/examples/OnServicingRequestRejectedNotPermittedInState'
+    GrievanceCallback:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/GrievanceBody' }
+
+  responses:
+    Ack202:
+      description: |
+        **Accepted, not answered.** HTTP `202` with an `ACK` in ONDC's shape: the callee has
+        validated the context, the signature and the shape, and has accepted the message for
+        processing. The body never carries business data.
+
+        The business result arrives later as a `POST` to the caller's Registry-registered
+        `callback_url`, on the path declared in this operation's `callbacks` block.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Ack' }
+          examples:
+            ack:
+              summary: The received context of an application_create, echoed
+              value:
+                context:
+                  domain: ONDC:FIS14:FD
+                  location: { country: { code: IND }, city: { code: '*' } }
+                  version: '0.1.4'
+                  action: application_create
+                  bap_id: fd.exampledistributor.in
+                  bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+                  bpp_id: fd.examplebank.in
+                  bpp_uri: https://fd.examplebank.in/fd/v0.1
+                  transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+                  message_id: 2f1d4a77-9ac0-4f52-b0c1-6f7b39a8f201
+                  timestamp: '2026-09-17T10:19:10.000+05:30'
+                  ttl: PT30S
+                message: { ack: { status: ACK } }
+    Nack:
+      description: |
+        **Rejected at once.** HTTP `200` with a `NACK` in ONDC's shape, from the callee or
+        from the ONDC gateway. No callback follows: the request was rejected for the reason in
+        `error`, an FD `Error` from the callee or a `GatewayError` from the gateway.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Ack' }
+          examples:
+            capabilityNotDeclared:
+              summary: The issuer rejects a servicing action the scheme does not declare
+              value:
+                context:
+                  domain: ONDC:FIS14:FD
+                  location: { country: { code: IND }, city: { code: '*' } }
+                  version: '0.1.4'
+                  action: servicing_request_create
+                  bap_id: fd.exampledistributor.in
+                  bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+                  bpp_id: fd.examplefinance.in
+                  bpp_uri: https://fd.examplefinance.in/fd/v0.1
+                  transaction_id: 9b1c7e20-2a44-4a11-8c33-1ee5f0b7c991
+                  message_id: 0d2e5c81-77aa-4f19-9d55-4b2c8e0a1f33
+                  timestamp: '2027-04-19T11:31:02.004+05:30'
+                  ttl: PT30S
+                message: { ack: { status: NACK } }
+                error:
+                  code: FD-PARTICIPANT-0003
+                  class: PARTICIPANT
+                  reason: SERVICING_ACTION_NOT_DECLARED
+                  message: >-
+                    This scheme does not offer partial withdrawal: its
+                    capabilities.servicingActionsSupported does not include PARTIAL_WITHDRAWAL.
+                  obligedParty: N-01 INVESTOR_APP
+                  retryable: false
+                  remedy: >-
+                    Read the capability profile before calling. This call is recorded as a
+                    conformance defect against the caller.
+
+    AckOnly:
+      description: >-
+        The callback or webhook was received: HTTP `200` with an `Ack` in ONDC's shape. A
+        callback recipient never returns business data on the acknowledgement.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Ack' }
+    GatewayNack:
+      description: |
+        **Raised by the ONDC gateway, not by the callee**, when it could not accept or deliver
+        the message: `401` authentication failed, `413` body too large, `499` the caller went
+        away, `503` gateway overloaded or unavailable, `504` the callee did not answer in time.
+        The body is a `NACK` carrying a `GatewayError`; retry according to its code's range.
+        `context` is the received context, absent when the gateway could not read the body.
+
+        The gateway's other rejections — context, schema, participant, routing and policy —
+        arrive with HTTP `200`, in the same shape, as an `Ack`.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message, error]
+            properties:
+              context:
+                type: object
+                description: The received `Context`, echoed verbatim. Absent when the body could not be read.
+              message:
+                type: object
+                required: [ack]
+                properties:
+                  ack:
+                    type: object
+                    required: [status]
+                    properties:
+                      status: { type: string, const: NACK }
+              error: { $ref: '#/components/schemas/GatewayError' }
+          examples:
+            authenticationFailed:
+              summary: The signature did not verify against the Registry
+              value:
+                message: { ack: { status: NACK } }
+                error:
+                  type: Gateway
+                  code: '10001'
+                  message: 'Authentication Failed: Signing key not found in registry (REF:07)'

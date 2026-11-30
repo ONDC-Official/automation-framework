@@ -5,7 +5,7 @@
  * the issuer under test is the playground's own (`clock` given).
  */
 import { randomUUID } from "node:crypto";
-import type { Evidence, Exchange, FdEdge, JsonObject, OutboundFault } from "@ondc-fd/fd-edge";
+import type { Evidence, Exchange, FdEdge, JsonObject, OutboundFault, OutboundPlan } from "@ondc-fd/fd-edge";
 import { request } from "@ondc-fd/fd-edge";
 import { accrue, formatDate, parseDate, Ratio } from "@ondc-fd/fd-engine";
 import type { CompoundingFrequency, DayCountConvention, PayoutFrequency, RoundingRule } from "@ondc-fd/fd-engine";
@@ -94,9 +94,9 @@ export class Kit {
     return this.t.timeoutMs ?? 8000;
   }
 
-  send(action: string, body: JsonObject, opts: { params?: Record<string, string>; query?: Record<string, string>; fault?: OutboundFault; to?: Endpoint } = {}): Promise<Exchange> {
+  send(action: string, body: JsonObject, opts: { params?: Record<string, string>; query?: Record<string, string>; fault?: OutboundFault; edit?: OutboundPlan["edit"]; to?: Endpoint } = {}): Promise<Exchange> {
     const to = opts.to ?? this.t.issuer;
-    return this.t.edge.send("INVESTOR_APP", { action, toUri: to.uri, toSubscriberId: to.subscriberId, body, ...(opts.params ? { params: opts.params } : {}), ...(opts.query ? { query: opts.query } : {}), ...(opts.fault ? { fault: opts.fault } : {}) });
+    return this.t.edge.send("INVESTOR_APP", { action, toUri: to.uri, toSubscriberId: to.subscriberId, body, ...(opts.params ? { params: opts.params } : {}), ...(opts.query ? { query: opts.query } : {}), ...(opts.fault ? { fault: opts.fault } : {}), ...(opts.edit ? { edit: opts.edit } : {}) });
   }
 
   /** A NACK with `code` (HTTP 200, as the spec requires); returns its error. */
@@ -135,7 +135,7 @@ export class Kit {
     const body = this.t.simulator.compose("quote_request");
     change(body["message"] as JsonObject);
     const e = await this.send("quote_request", body);
-    expect(e.status === 200 && !isObj(parse(e.responseBody)["error"]), `quote_request: HTTP ${e.status} ${e.responseBody.slice(0, 200)}`);
+    expect(e.status === 200 && !isObj(parse(e.responseBody)["error"]), `quote_request: HTTP ${e.status} ${e.error ?? e.responseBody.slice(0, 200)} ${e.status === null ? e.findings.map((f) => `${f.code} ${f.message}`).join("; ") : ""}`);
     return { exchange: e, quote: obj(obj(parse(e.responseBody)["message"])["quote"]) };
   }
 

@@ -1,0 +1,49 @@
+meta:
+  domain: ONDC:FIS14:FD
+  version: 0.1.4
+  flowId: fd_replayed_request
+  usecase: FIXED DEPOSIT
+  description: "Scenario 35, replayed guarded request (issuer under test): nominee_register is re-sent with the same message_id and bytes; the issuer returns its original response and re-sends the original callback, never a new one"
+  underTest:
+    - DEPOSIT_ISSUER
+  tags:
+    - WORKBENCH
+steps:
+  - api: consent_grant
+    description: Grant consent
+  - api: quote_request
+    description: Request a binding quote
+  - api: application_create
+    description: Create an application
+  - api: on_application_create
+    description: Application accepted, or rejected with a coded reason
+  - api: eligibility_check
+    description: Check existing-customer status
+  - api: on_eligibility_check
+    description: ETB/NTB outcome
+  - api: party_submit
+    description: Submit the applicant
+  - api: on_party_submit
+    description: Parties accepted, or ACTION_REQUIRED naming what to correct
+  - api: kyc_initiate
+    description: Start KYC
+  - api: on_kyc_initiate
+    description: The hosted URL, or a completed assertion where no interaction was needed
+  - api: on_kyc_status
+    description: KYC outcome
+  - api: account_link
+    description: Link a bank account
+  - api: on_account_link
+    description: Verification outcome, with the account masked
+  - api: nominee_register
+    description: Register nominees
+  - api: on_nominee_register
+    description: Explicit issuer acknowledgement of the registration
+  - api: nominee_register
+    description: "Replay: the same nominee_register again, same message_id and bytes (scenario 35). The issuer returns its original response and never sends a new callback"
+    scenario:
+      retry: true
+  - api: application_confirm
+    description: Confirm the application
+  - api: on_application_confirm
+    description: Terms locked and funding permitted, or rejected with a coded reason
