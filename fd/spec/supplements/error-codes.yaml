@@ -1,0 +1,154 @@
+# ──────────────────────────────────────────────────────────────────────────────────────────
+# WORKBENCH SUPPLEMENT — NOT PART OF THE FD SPEC.
+#
+# The spec's error catalogue (components.schemas.Error.x-fd-error-codes) gives a code to 23 of
+# its 46 RejectionReasons. `code` is required on every Error, so a participant rejecting for one
+# of the other 23 has no code to send. These provisional codes close that gap for the
+# workbench until the FD working group allocates real ones.
+#
+# Rules (enforced by tools/spec-check, rules SUP-*):
+# - Codes sit in the 9xxx range of each class, which the spec has not used, so an allocation
+#   upstream can never collide with one of these.
+# - Each reason here is one the spec leaves uncatalogued; a reason the spec catalogues is never
+#   re-coded.
+# - Each entry, written out as an Error, satisfies the spec's Error schema.
+# - Class follows the spec's ErrorClass table (who has to act):
+#     IDENTITY    KYC failed, rejected, mismatched or expired; AML outcome; investor acts
+#     ELIGIBILITY entity class, residency, age or category not accepted
+#     PRODUCT     scheme withdrawn, thresholds unmet, tenure unavailable, quote expired
+#     CONSENT     absent, expired, withdrawn, insufficient scope
+#     PAYMENT     instruction failed, amount mismatch, realisation failed, reversal
+#     PROTOCOL    malformed, non-idempotent replay, declared field constraint violated
+# - None is retryable: resending the same request cannot succeed for any of them.
+#
+# When the spec allocates a code for one of these reasons, delete the entry here; the checker
+# then fails until it is gone (SUP-03), so the two can never disagree.
+# ──────────────────────────────────────────────────────────────────────────────────────────
+appliesToSpecSha256: 7b5b8efbe9d73a0996254862f16e6b19afc351797d95c111e00d18c59dc49f9c
+codes:
+  # ── IDENTITY ────────────────────────────────────────────────────────────
+  FD-IDENTITY-9001:
+    class: IDENTITY
+    reason: KYC_FAILED
+    retryable: false
+    meaning: The KYC attempt did not complete successfully — the hosted flow failed or no verifiable record was produced. The investor may start a new KYC attempt.
+  FD-IDENTITY-9002:
+    class: IDENTITY
+    reason: KYC_REJECTED
+    retryable: false
+    meaning: The issuer examined the KYC assertion and declined to accept it (`acceptedByIssuer` false).
+  FD-IDENTITY-9003:
+    class: IDENTITY
+    reason: AML_DECLINE
+    retryable: false
+    meaning: The issuer's AML screening declined the investor. The issuer need not disclose why.
+  FD-IDENTITY-9004:
+    class: IDENTITY
+    reason: VKYC_SLA_BREACH
+    retryable: false
+    meaning: Video KYC was not completed within the scheme's published `vkycWindow`. Where funds were realised the application moves to REFUND_PENDING.
+  FD-IDENTITY-9005:
+    class: IDENTITY
+    reason: DOCUMENT_UNREADABLE
+    retryable: false
+    meaning: A submitted document could not be read — illegible, corrupt or in an unsupported format. `fieldPath` names the document. Resubmit a readable copy.
+  FD-IDENTITY-9006:
+    class: IDENTITY
+    reason: DOCUMENT_PASSWORD_REQUIRED
+    retryable: false
+    meaning: A submitted document is password-protected and the recipient cannot open it. `fieldPath` names the document. Submit it unprotected.
+  FD-IDENTITY-9007:
+    class: IDENTITY
+    reason: DOCUMENT_PASSWORD_INCORRECT
+    retryable: false
+    meaning: A protected document did not open with the password its declared convention produces. `fieldPath` names the document.
+
+  # ── ELIGIBILITY ─────────────────────────────────────────────────────────
+  FD-ELIGIBILITY-9001:
+    class: ELIGIBILITY
+    reason: ENTITY_CLASS_NOT_SUPPORTED
+    retryable: false
+    meaning: The party's entity class is not accepted for its role — not in the scheme's `entityClassesAccepted`, or reserved in Phase 0 (for example a minor holder).
+  FD-ELIGIBILITY-9002:
+    class: ELIGIBILITY
+    reason: AGE_INELIGIBLE
+    retryable: false
+    meaning: The party's verified date of birth makes them ineligible for the scheme or the role.
+  FD-ELIGIBILITY-9003:
+    class: ELIGIBILITY
+    reason: CUSTOMER_CATEGORY_NOT_ELIGIBLE
+    retryable: false
+    meaning: The investor does not qualify for the customer category the quote was priced against; the CUSTOMER_CATEGORY_ELIGIBILITY_CONFIRMED binding condition does not hold. Re-quote under the category that applies.
+  FD-ELIGIBILITY-9004:
+    class: ELIGIBILITY
+    reason: DECLARATION_INELIGIBLE
+    retryable: false
+    meaning: The investor is not eligible to make the tax declaration submitted (for example a Form 121 whose conditions are not met). The declaration is rejected and TDS is unchanged.
+  FD-ELIGIBILITY-9005:
+    class: ELIGIBILITY
+    reason: RELATIONSHIP_FROZEN
+    retryable: false
+    meaning: The investor's relationship with the issuer is frozen, so the issuer will not proceed (EligibilityOutcome BLOCKED). The remedy is with the issuer, outside the protocol.
+  FD-ELIGIBILITY-9006:
+    class: ELIGIBILITY
+    reason: RELATIONSHIP_DORMANT
+    retryable: false
+    meaning: The investor's relationship with the issuer is dormant and must be reactivated before a new deposit (EligibilityOutcome BLOCKED).
+  FD-ELIGIBILITY-9007:
+    class: ELIGIBILITY
+    reason: CHANNEL_NOT_PERMITTED
+    retryable: false
+    meaning: The issuer will not onboard this investor through this investor app — a different fact from not at all (EligibilityOutcome BLOCKED).
+
+  # ── PRODUCT ─────────────────────────────────────────────────────────────
+  FD-PRODUCT-9001:
+    class: PRODUCT
+    reason: AMOUNT_OUT_OF_BOUNDS
+    retryable: false
+    meaning: The principal is below the scheme's `amountBounds.min`, above its `max`, or not a multiple of `multiples`. `fieldPath` names the amount where it is in the payload.
+  FD-PRODUCT-9002:
+    class: PRODUCT
+    reason: TENURE_NOT_AVAILABLE
+    retryable: false
+    meaning: The tenure requested is not one of the scheme's `tenureOptions`, or no rate bucket prices it.
+  FD-PRODUCT-9003:
+    class: PRODUCT
+    reason: SCHEME_WITHDRAWN
+    retryable: false
+    meaning: The scheme is no longer offered — past its `effectiveTo`, or withdrawn by the issuer.
+  FD-PRODUCT-9004:
+    class: PRODUCT
+    reason: INVESTOR_ABANDONED
+    retryable: false
+    meaning: The application's resume window lapsed without the investor returning; the application is ABANDONED. Like an expired quote, it is a lapse of the offer, and a new journey is needed.
+
+  # ── CONSENT ─────────────────────────────────────────────────────────────
+  FD-CONSENT-9001:
+    class: CONSENT
+    reason: CONSENT_ABSENT_OR_EXPIRED
+    retryable: false
+    meaning: The action needs a GRANTED consent with the right purpose naming this issuer, and none was cited, or the one cited is expired, withdrawn or of another purpose.
+
+  # ── PAYMENT ─────────────────────────────────────────────────────────────
+  FD-PAYMENT-9001:
+    class: PAYMENT
+    reason: ACCOUNT_VERIFICATION_FAILED
+    retryable: false
+    meaning: The account could not be verified by the method used (penny drop, penny-less or issuer-internal), or the name did not match. `fieldPath` names the account.
+  FD-PAYMENT-9002:
+    class: PAYMENT
+    reason: PAYMENT_FAILED
+    retryable: false
+    meaning: The funding instruction failed on the rails and no money was realised. A new payment instruction may be made within the quote's validity.
+
+  # ── PROTOCOL ────────────────────────────────────────────────────────────
+  FD-PROTOCOL-9001:
+    class: PROTOCOL
+    reason: DUPLICATE_APPLICATION
+    retryable: false
+    meaning: An application with this `applicationId` already exists with different content. A replayed `message_id` receives its original response instead; this code is for a new message reusing an existing identifier.
+  FD-PROTOCOL-9002:
+    class: PROTOCOL
+    reason: FIELD_CONSTRAINT_VIOLATED
+    retryable: false
+    meaning: A value breaks a FieldConstraint the recipient declared on its capability profile. `fieldPath` names the field. Reject once, never retry (Error schema).

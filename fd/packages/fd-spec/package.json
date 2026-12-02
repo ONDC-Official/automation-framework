@@ -1,0 +1,13 @@
+{
+  "name": "@ondc-fd/fd-spec",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Loads the pinned FD OpenAPI spec, verifies its pin, resolves references and lists every action.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "yaml": "2.8.1"
+  }
+}
