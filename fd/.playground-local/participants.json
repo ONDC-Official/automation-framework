@@ -1,0 +1,61 @@
+[
+  {
+    "actionGroups": [
+      "BOOKING",
+      "GRIEVANCE",
+      "SERVICING"
+    ],
+    "declaration": {
+      "subscriberId": "issuer.demo-bank.local",
+      "role": "DEPOSIT_ISSUER",
+      "legalName": "FD Workbench Issuer (playground)",
+      "regulatoryLicence": {
+        "regulator": "RBI",
+        "licenceType": "SCB"
+      },
+      "actionGroups": [
+        "BOOKING",
+        "SERVICING",
+        "GRIEVANCE"
+      ],
+      "capabilities": {
+        "supportedProductClasses": [
+          "REGULAR"
+        ],
+        "entityClassesAccepted": [
+          "INDIVIDUAL_RESIDENT"
+        ],
+        "kycMethodsAccepted": [
+          "ISSUER_HOSTED",
+          "CKYC_LOOKUP",
+          "EXISTING_RELATIONSHIP"
+        ],
+        "paymentModesAccepted": [
+          "UPI",
+          "IMPS",
+          "NET_BANKING"
+        ],
+        "servicingActionsSupported": [
+          "MATURITY_INSTRUCTION_UPDATE",
+          "NOMINEE_UPDATE",
+          "PAYOUT_ACCOUNT_CHANGE",
+          "PREMATURE_FULL_WITHDRAWAL",
+          "PARTIAL_WITHDRAWAL",
+          "DOCUMENT_REQUEST",
+          "TAX_DECLARATION_SUBMIT"
+        ],
+        "etbCheckSupported": true
+      },
+      "declarationVersion": "1",
+      "declarationEffectiveFrom": "2026-01-01T00:00:00.000+05:30"
+    },
+    "subscriber_id": "issuer.demo-bank.local",
+    "ukId": "wb-issuer-1",
+    "signing_public_key": "CkD43xVSVzFYIkur6pHBpSwGEHF8NdmbJFNXM1ozKSU=",
+    "subscriber_url": "https://localhost:7444/fd/v0.1/issuer",
+    "role": "DEPOSIT_ISSUER",
+    "type": "BPP",
+    "domain": "ONDC:FIS14:FD",
+    "status": "SUBSCRIBED"
+  }
+]

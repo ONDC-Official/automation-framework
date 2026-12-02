@@ -19,17 +19,36 @@ answers, async callbacks and webhooks). Nothing here touches the Beckn services.
 | Field docs, action graph, L1 rules shown on the website | generated into `spec/attributes/`, `spec/actions/`, `spec/validations/` | `npm run fd:describe`; never edit by hand |
 | What a directive means and where it can be played | `apps/playground/src/workbench/directives.ts` | the workbench and the test participant |
 | How the workbench's investor app sends an action | `apps/playground/src/workbench/builders/<group>.ts` (one file per spec action group) | the workbench (issuer under test) and the test participant (investor app) |
-| How the workbench's issuer answers, and its webhooks | `packages/fd-simulator/src/issuer.ts` (`IssuerModel`: `handle` for requests, `push` for webhooks) | the workbench (investor app under test) and the test participant (issuer) |
+| How the workbench's issuer answers, and its webhooks | `packages/fd-simulator/src/issuer.ts` (`IssuerModel`, a facade: its action → handler table) over `bank/<concern>.ts` (`pricing`, `applications`, `push` for webhooks, `deposits`, `holdings`, `index-desk`; what it holds in `bank/state.ts`) | the workbench (investor app under test) and the test participant (issuer) |
 | L2 checks on a participant's messages | `apps/playground/src/workbench/checks/<kind>.ts`, listed in `checks/index.ts` | `judge.ts`, on every recorded message |
-| L0/L1 on delivered messages (schema, signature, envelope, ids, time) | `packages/fd-edge/src/edge.ts`, `packages/fd-wire/` | every message in and out |
+| L0/L1 on delivered messages (schema, signature, envelope, ids, time) | `packages/fd-edge/src/edge.ts` (`handle()`, eight numbered steps) over `inbound/` (`signer.ts`, `message.ts`, `replay.ts`, `answer.ts`, `rejection.ts`), and `packages/fd-wire/` | every message in and out |
 | L0/L1 on pasted payloads (Schema Validation page, Protocol Playground) | `apps/playground/src/workbench/validate.ts` with `jval.ts` (rules from the build's `x-validations`) | `test/<action>` on the FD workbench |
-| The mock's flow rules (pending step, dispatch, SUCCESS/ERROR) | `apps/playground/src/workbench/mapper.ts`, `engine.ts` | `/control/workbench/mock/flows/*` |
+| The mock's flow rules (pending step, dispatch, SUCCESS/ERROR) | `apps/playground/src/workbench/mapper.ts`, `engine.ts` (with `records.ts` per session and transaction, `memory.ts` its maps and pruning, `flow-source.ts` flows and directives) | `/control/workbench/mock/flows/*` |
 | What the investor-app side remembers through a flow | `apps/playground/src/workbench/carry.ts` (`Carry`, `learn`) | the builders |
 | The report for an FD session (Generate Report) | `apps/playground/src/workbench/report/index.ts` (per message: L0, L1, the step's L2; per flow: steps complete, journey); `report/html.ts` (the report service's layout) | `POST /control/workbench/report` (the website backend's FD switch) |
 | Journey checks across an issuer's messages in the report | `apps/playground/src/workbench/report/journey/<kind>.ts`, listed in `journey/index.ts` | the report, for an issuer under test |
 
 The rest of `workbench/`: `flow.ts` (the flow types), `json.ts` (shared helpers), `keeper.ts` (state
-in Redis across a restart), `routes.ts` (the mock endpoints and FD's domain constants), `redis.ts`.
+in Redis across a restart), `routes.ts` (the mock endpoints and FD's domain constants), `redis.ts`,
+`counterparty.ts` (the narrow `WorkbenchParts` the engine needs), `constants.ts`, `errors.ts`.
+
+### Where a request comes in (apps/playground/src)
+
+| Part | File |
+|---|---|
+| Composition root: builds every part once and wires the doors; handles nothing itself | `playground.ts` |
+| Door 1, the protocol: api-service `seller`/`buyer` and `test/<action>`, and the FD paths, into fd-edge | `http/protocol.ts` |
+| Door 2, the control API: the token gate, then routers in order | `http/control.ts` |
+| The workbench's own control endpoints (`/info`, participants, `/actions`, `/compose`, `/send`, `/clock`, `/exchanges`, `/events`) | `http/core.ts` |
+| The website's flow calls (`/control/workbench/*`) | `workbench/routes.ts` |
+| The mock Registry's lookup | `http/registry.ts` |
+| Registered participants (reserved ids, register, remove) | `registration.ts` |
+| The standalone console: scenarios, sweep, investor-app pack, judge report, console page, certification, sessions, demo | `lab/` |
+
+The rule (a test in `workbench.test.ts`): `workbench/`, `http/`, `registration.ts`, `state.ts` and
+the test participant never import `lab/`, `playground.ts` or `cli.ts`; only `playground.ts` wires the
+lab in. A new control endpoint is a router added to the list in `playground.ts`, not an edit to
+`http/control.ts`.
 
 ## Add a flow
 
@@ -158,10 +177,11 @@ An action comes from the protocol, so first change `spec/src/` (below). Then:
   `k.quote`), the templates (`sim.compose`), what the flow carries (`c`) and guards (`needApp()`,
   `needDeposit()`, …) that fail with a clear reason. Record anything a later step needs in `Carry`
   (`carry.ts`). The test "every action the investor app sends has a builder" fails until it exists.
-- **The issuer answers it**: its case in `IssuerModel.handle` (`packages/fd-simulator/src/issuer.ts`).
+- **The issuer answers it**: one line in `IssuerModel`'s handler table (`packages/fd-simulator/src/issuer.ts`)
+  and a method in the `bank/` module for its concern.
   The issuer answers only from what it holds; refuse an unknown object with `FD-PROTOCOL-9111`.
   Every answer is checked against the spec's schema in `packages/fd-simulator/test/issuer.test.ts`.
-- **The issuer sends it as a webhook**: its case in `IssuerModel.push`, and an interpretation note
+- **The issuer sends it as a webhook**: its case in `bank/push.ts`, and an interpretation note
   (P-n) at the top of `issuer.ts` if the spec leaves a choice.
 
 ## Add or change an L1 rule

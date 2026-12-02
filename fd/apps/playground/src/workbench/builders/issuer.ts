@@ -7,7 +7,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { Exchange, JsonObject } from "@ondc-fd/fd-edge";
-import type { RunTarget } from "@ondc-fd/fd-scenarios";
+import type { Counterparty } from "@ondc-fd/fd-scenarios";
 import type { IssuerModel } from "@ondc-fd/fd-simulator";
 import { istTimestamp } from "@ondc-fd/fd-wire";
 import type { FlowStep } from "../flow.ts";
@@ -18,7 +18,7 @@ import { obj } from "../json.ts";
  * model is `issuer`). Waits out a window that has not lapsed yet. A state the step's directive names
  * (`userInputs.state`, `refundState`) must be the one the issuer reached, or nothing is sent.
  */
-export async function sendIssuerStep(t: RunTarget, issuer: IssuerModel, step: FlowStep, tx: string): Promise<Exchange[]> {
+export async function sendIssuerStep(t: Counterparty, issuer: IssuerModel, step: FlowStep, tx: string): Promise<Exchange[]> {
   const d = step.scenario ?? {};
   const applicationId = issuer.applicationIn(tx);
   if (!applicationId) throw new Error(`${step.key}: no application in this flow yet`);

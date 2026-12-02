@@ -20,7 +20,7 @@ import { verifyBytes } from "@ondc-fd/fd-wire";
 import { jcs } from "@ondc-fd/fd-engine";
 import type { Playground } from "../src/playground.ts";
 import { startPlayground } from "../src/playground.ts";
-import { scenarioTarget } from "../src/scenarios.ts";
+import { scenarioTarget } from "../src/lab/scenarios.ts";
 import type { Participant } from "../src/state.ts";
 
 let wb: Playground;

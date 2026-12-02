@@ -1,0 +1,652 @@
+{
+  "certificate": {
+    "certificateId": "FDC-20261129-7BECB3C2",
+    "subscriberId": "issuer.demo-bank.local",
+    "role": "DEPOSIT_ISSUER",
+    "domain": "ONDC:FIS14:FD",
+    "version": "0.1.4-draft",
+    "specSha256": "7b5b8efbe9d73a0996254862f16e6b19afc351797d95c111e00d18c59dc49f9c",
+    "tableHash": "3a32cb371827da1a1373044c4377f0169d4c3a49d264df6aab18ab3eb36bc17a",
+    "declaration": {
+      "version": "1",
+      "effectiveFrom": "2026-01-01T00:00:00.000+05:30",
+      "actionGroups": [
+        "BOOKING",
+        "GRIEVANCE",
+        "SERVICING"
+      ],
+      "digest": "4056ab6088190b7f756e53428188defdb5feed65542b3ce92ec69136a51f1fc7"
+    },
+    "runs": [
+      {
+        "runId": "RUN-20261129-849D1209",
+        "fromSeq": 0,
+        "toSeq": 169,
+        "exchanges": 167,
+        "evidenceSha256": "ed2eaa95a570dc339c3ef8387350ce8b2f4b072ba5af6fef51278f30a64aa796"
+      }
+    ],
+    "coverage": {
+      "required": [
+        "account_link",
+        "application_cancel",
+        "application_confirm",
+        "application_create",
+        "application_read",
+        "application_resume",
+        "consent_grant",
+        "consent_withdraw",
+        "deposit_accrual_read",
+        "deposit_events_read",
+        "deposit_read",
+        "eligibility_check",
+        "grievance_raise",
+        "grievance_read",
+        "grievance_update",
+        "kyc_assertion_submit",
+        "kyc_initiate",
+        "kyc_status_read",
+        "nominee_register",
+        "on_account_link",
+        "on_application_cancel",
+        "on_application_confirm",
+        "on_application_create",
+        "on_consent_withdraw",
+        "on_deposit_booked",
+        "on_eligibility_check",
+        "on_grievance_raise",
+        "on_grievance_update",
+        "on_kyc_assertion_submit",
+        "on_kyc_initiate",
+        "on_nominee_register",
+        "on_party_submit",
+        "on_payment_instruct",
+        "on_payment_report",
+        "on_payment_status",
+        "on_servicing_request",
+        "party_submit",
+        "payment_instruct",
+        "payment_read",
+        "payment_report",
+        "portfolio_query",
+        "quote_read",
+        "quote_request",
+        "servicing_request_create",
+        "servicing_request_preview",
+        "servicing_request_read",
+        "sla_escalation"
+      ],
+      "exercised": [
+        "account_link",
+        "application_cancel",
+        "application_confirm",
+        "application_create",
+        "application_read",
+        "application_resume",
+        "consent_grant",
+        "consent_withdraw",
+        "deposit_accrual_read",
+        "deposit_events_read",
+        "deposit_read",
+        "eligibility_check",
+        "grievance_raise",
+        "grievance_read",
+        "grievance_update",
+        "kyc_assertion_submit",
+        "kyc_initiate",
+        "kyc_status_read",
+        "nominee_register",
+        "on_account_link",
+        "on_application_cancel",
+        "on_application_confirm",
+        "on_application_create",
+        "on_consent_withdraw",
+        "on_deposit_booked",
+        "on_eligibility_check",
+        "on_grievance_raise",
+        "on_grievance_update",
+        "on_kyc_assertion_submit",
+        "on_kyc_initiate",
+        "on_nominee_register",
+        "on_party_submit",
+        "on_payment_instruct",
+        "on_payment_report",
+        "on_payment_status",
+        "on_servicing_request",
+        "party_submit",
+        "payment_instruct",
+        "payment_read",
+        "payment_report",
+        "portfolio_query",
+        "quote_read",
+        "quote_request",
+        "servicing_request_create",
+        "servicing_request_preview",
+        "servicing_request_read",
+        "sla_escalation"
+      ]
+    },
+    "items": [
+      {
+        "id": "action:account_link",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:application_cancel",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:application_confirm",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:application_create",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:application_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:application_resume",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:consent_grant",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:consent_withdraw",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:deposit_accrual_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:deposit_events_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:deposit_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:document_list",
+        "requirement": "excluded",
+        "outcome": "excluded",
+        "detail": "in DOCUMENTS, which is not declared"
+      },
+      {
+        "id": "action:document_read",
+        "requirement": "excluded",
+        "outcome": "excluded",
+        "detail": "in DOCUMENTS, which is not declared"
+      },
+      {
+        "id": "action:eligibility_check",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:grievance_raise",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:grievance_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:grievance_update",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:kyc_assertion_submit",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:kyc_initiate",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:kyc_status_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:nominee_register",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_account_link",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_action_required",
+        "requirement": "when-seen",
+        "outcome": "not-seen",
+        "detail": "event-driven webhook: the workbench cannot cause it; checked whenever it is sent"
+      },
+      {
+        "id": "action:on_application_cancel",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_application_confirm",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_application_create",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_application_state_change",
+        "requirement": "when-seen",
+        "outcome": "not-seen",
+        "detail": "event-driven webhook: the workbench cannot cause it; checked whenever it is sent"
+      },
+      {
+        "id": "action:on_consent_withdraw",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_deposit_booked",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_eligibility_check",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_grievance_raise",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_grievance_status",
+        "requirement": "when-seen",
+        "outcome": "not-seen",
+        "detail": "event-driven webhook: the workbench cannot cause it; checked whenever it is sent"
+      },
+      {
+        "id": "action:on_grievance_update",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_kyc_assertion_submit",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_kyc_initiate",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_kyc_status",
+        "requirement": "when-seen",
+        "outcome": "not-seen",
+        "detail": "event-driven webhook: the workbench cannot cause it; checked whenever it is sent"
+      },
+      {
+        "id": "action:on_lifecycle_event",
+        "requirement": "when-seen",
+        "outcome": "not-seen",
+        "detail": "event-driven webhook: the workbench cannot cause it; checked whenever it is sent"
+      },
+      {
+        "id": "action:on_nominee_register",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_party_submit",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_payment_instruct",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_payment_report",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_payment_status",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_refund_status",
+        "requirement": "when-seen",
+        "outcome": "not-seen",
+        "detail": "event-driven webhook: the workbench cannot cause it; checked whenever it is sent"
+      },
+      {
+        "id": "action:on_servicing_request",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:on_sla_escalation",
+        "requirement": "when-seen",
+        "outcome": "not-seen",
+        "detail": "event-driven webhook: the workbench cannot cause it; checked whenever it is sent"
+      },
+      {
+        "id": "action:party_submit",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:payment_instruct",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:payment_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:payment_report",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:portfolio_query",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:quote_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:quote_request",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:servicing_request_create",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:servicing_request_preview",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:servicing_request_read",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "action:sla_escalation",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "exercised"
+      },
+      {
+        "id": "scenario:1",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:2",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:3",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:6",
+        "requirement": "excluded",
+        "outcome": "excluded",
+        "detail": "moves the business clock: runs only against the playground's own issuer"
+      },
+      {
+        "id": "scenario:7",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:15",
+        "requirement": "excluded",
+        "outcome": "excluded",
+        "detail": "uses the spec's worked deposit and scheme figures: runs only against the playground's own issuer"
+      },
+      {
+        "id": "scenario:17",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:18",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:19",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:23",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:28",
+        "requirement": "excluded",
+        "outcome": "excluded",
+        "detail": "uses the spec's worked deposit and scheme figures: runs only against the playground's own issuer"
+      },
+      {
+        "id": "scenario:34",
+        "requirement": "excluded",
+        "outcome": "excluded",
+        "detail": "moves the business clock: runs only against the playground's own issuer"
+      },
+      {
+        "id": "scenario:35",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:36",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:37",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:39",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:45",
+        "requirement": "excluded",
+        "outcome": "excluded",
+        "detail": "uses the spec's worked deposit and scheme figures: runs only against the playground's own issuer"
+      },
+      {
+        "id": "scenario:46",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:47",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:48",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:49",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:50",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:51",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:52",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:53",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:54",
+        "requirement": "excluded",
+        "outcome": "excluded",
+        "detail": "uses the spec's worked deposit and scheme figures: runs only against the playground's own issuer"
+      },
+      {
+        "id": "scenario:56",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:58",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      },
+      {
+        "id": "scenario:60",
+        "requirement": "required",
+        "outcome": "met",
+        "detail": "passed in RUN-20261129-849D1209"
+      }
+    ],
+    "findings": [],
+    "waivers": [],
+    "verdict": "VALID",
+    "reasons": [],
+    "issuedAt": "2026-11-29T02:26:53.242Z",
+    "signer": {
+      "keyId": "na-e4f9352205992062"
+    },
+    "signature": "USrRf3J2iLVXN6SBz3FVfrzcXmx12ZARf4tmtICU5mEAp30ONjymV/2OPq6s2q3yrYH6ctjsoP+iyyIWn7QZCg=="
+  },
+  "appeals": []
+}

@@ -1,0 +1,907 @@
+{
+  "runId": "RUN-20261129-849D1209",
+  "sessionId": "HwO45xEjtKfGFwf_5kdFU343aDZvcwh4",
+  "participant": "issuer.demo-bank.local",
+  "role": "DEPOSIT_ISSUER",
+  "status": "FINISHED",
+  "startedAt": "2026-11-29T02:26:30.504Z",
+  "fromSeq": 0,
+  "specSha256": "7b5b8efbe9d73a0996254862f16e6b19afc351797d95c111e00d18c59dc49f9c",
+  "tableHash": "3a32cb371827da1a1373044c4377f0169d4c3a49d264df6aab18ab3eb36bc17a",
+  "declarationVersion": "1",
+  "scenarios": [
+    {
+      "number": 1,
+      "section": "Happy paths",
+      "text": "New investor, cumulative deposit, KYC before funding, booked",
+      "coverage": "partial",
+      "note": "Quote, create, KYC initiation, party details, confirm, payment, booked. The KYC outcome itself (hosted flow, on_kyc_status) is not modelled: kyc_initiate is simply accepted.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "quote and create",
+          "ok": true,
+          "detail": "APP-SC-88186050 QUOTED v1"
+        },
+        {
+          "name": "kyc_initiate accepted, the version moves on",
+          "ok": true,
+          "detail": "QUOTED v2"
+        },
+        {
+          "name": "party_submit accepted, the version moves on",
+          "ok": true,
+          "detail": "QUOTED v3"
+        },
+        {
+          "name": "application_confirm accepted, the version moves on",
+          "ok": true,
+          "detail": "FUNDING_PENDING v4"
+        },
+        {
+          "name": "payment realised, deposit booked at the quoted amount",
+          "ok": true,
+          "detail": "FD-WB-5919191967 BOOKED"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "section": "Happy paths",
+      "text": "Existing customer (`ETB_CONFIRMED`), abbreviated journey, booked",
+      "coverage": "partial",
+      "note": "ELIGIBILITY_CHECK consent, eligibility_check on a PAN the issuer holds → ETB_CONFIRMED, then confirm and fund with no party or KYC step, booked as quoted. Pre-fill (prefillAvailable, prefilledParties) is not checked.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "quote and create",
+          "ok": true,
+          "detail": "APP-SC-A361BE69 QUOTED v1"
+        },
+        {
+          "name": "an ELIGIBILITY_CHECK consent naming the issuer, then eligibility_check → ETB_CONFIRMED",
+          "ok": true,
+          "detail": "ETB_CONFIRMED, v2"
+        },
+        {
+          "name": "the abbreviated journey: confirm and fund with no party or KYC step, booked as quoted",
+          "ok": true,
+          "detail": "FD-WB-5919194327 at 541216.04"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "section": "Happy paths",
+      "text": "Non-cumulative deposit with a quarterly payout schedule",
+      "coverage": "automated",
+      "note": "A two-year quarterly-payout deposit is booked; its payout schedule has eight lines that recompute by the normative rules and its maturity amount is the principal.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "book a two-year deposit paying quarterly",
+          "ok": true,
+          "detail": "FD-WB-5919196323 at 7.60%"
+        },
+        {
+          "name": "eight quarterly payouts, each recomputed; maturity amount is the principal",
+          "ok": true,
+          "detail": "5621.92, 5684.38, 5746.85, 5746.85, 5684.38, 5684.38, 5746.85, 5746.85"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "section": "The paths that actually break",
+      "text": "**Investor abandons at KYC**, returns on another device → `application_resume`",
+      "coverage": "partial",
+      "note": "Create, kyc_initiate, then application_resume with the resumeToken alone returns the same application (id, version, state), a nextAction that is an x-fd-action, and refuses another token. KYC_PENDING itself is not modelled (kyc_initiate is accepted), and that the app resumes on another device is internal to the app.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "quote, create and start KYC, then abandon",
+          "ok": true,
+          "detail": "APP-SC-41931D45 v2, token held"
+        },
+        {
+          "name": "application_resume with the token alone → the same application and the next step",
+          "ok": true,
+          "detail": "QUOTED v2, next eligibility_check"
+        },
+        {
+          "name": "another token → refused, the application not shown",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9111"
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "section": "Adversarial",
+      "text": "Tampered body, valid signature header → rejected",
+      "coverage": "automated",
+      "note": "A body changed after signing is refused with FD-PROTOCOL-9103.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "body changed after signing → FD-PROTOCOL-9103",
+          "ok": true,
+          "detail": "refused"
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "section": "Adversarial",
+      "text": "Expired `ttl` on an otherwise valid message → rejected",
+      "coverage": "automated",
+      "note": "A message past timestamp + ttl is refused with FD-PROTOCOL-9105.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "an hour past timestamp + ttl → FD-PROTOCOL-9105",
+          "ok": true,
+          "detail": "refused"
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "section": "Adversarial",
+      "text": "Eligibility check attempted with no consent → refused",
+      "coverage": "automated",
+      "note": "eligibility_check with no consent, and with a consent for another purpose, is refused with a CONSENT class error and changes nothing; with an ELIGIBILITY_CHECK consent naming the issuer it is answered.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "an application",
+          "ok": true,
+          "detail": "APP-SC-CDC0A284"
+        },
+        {
+          "name": "eligibility_check with no consent → refused with a CONSENT class error; nothing changes",
+          "ok": true,
+          "detail": "FD-CONSENT-9001; still v1"
+        },
+        {
+          "name": "a consent for another purpose → refused the same way",
+          "ok": true,
+          "detail": "FD-CONSENT-9001"
+        },
+        {
+          "name": "with an ELIGIBILITY_CHECK consent naming the issuer → answered",
+          "ok": true,
+          "detail": "NTB_CONFIRMED"
+        }
+      ]
+    },
+    {
+      "number": 23,
+      "section": "Nomination",
+      "text": "**Five nominees** → rejected by the schema (`maxItems: 4`); at the issuer, `NOMINEE_LIMIT_EXCEEDED` with a `fieldPath` — never truncated to four",
+      "coverage": "automated",
+      "note": "Five nominees are refused by the schema (maxItems 4) with a fieldPath, and nothing is recorded: never truncated.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "an application to nominate on",
+          "ok": true,
+          "detail": "APP-SC-94A9173D"
+        },
+        {
+          "name": "five nominees → refused by the schema with a fieldPath, nothing recorded",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102 at /message/nominees, application unchanged"
+        }
+      ]
+    },
+    {
+      "number": 35,
+      "section": "State and consistency",
+      "text": "**Replayed guarded request** → the original response, never a stale-state error",
+      "coverage": "automated",
+      "note": "Re-sending the same signed confirm returns the original answer, with one callback and no stale-state error.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "confirm once",
+          "ok": true,
+          "detail": "FUNDING_PENDING v2"
+        },
+        {
+          "name": "the same signed confirm again → the original answer, one callback, no stale-state error",
+          "ok": true,
+          "detail": "original answer, 1 callback, still v2"
+        }
+      ]
+    },
+    {
+      "number": 36,
+      "section": "State and consistency",
+      "text": "**Confirm or pay with the digest of a replaced quote** → `FD-PRODUCT-0011`",
+      "coverage": "automated",
+      "note": "Confirm, and later pay, with the digest of a replaced quote: FD-PRODUCT-0011 each time.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "an application on quote A, and a replacement quote B",
+          "ok": true,
+          "detail": "QT-WB-B17AD6E8, QT-WB-D6B29DCB"
+        },
+        {
+          "name": "confirm with B's digest → FD-PRODUCT-0011",
+          "ok": true,
+          "detail": "refused"
+        },
+        {
+          "name": "confirm with A's digest, then pay with B's → FD-PRODUCT-0011",
+          "ok": true,
+          "detail": "refused"
+        }
+      ]
+    },
+    {
+      "number": 37,
+      "section": "State and consistency",
+      "text": "**A second `party_submit` with a different PAN** → `FD-PROTOCOL-0012` with a `fieldPath`; the established value stands",
+      "coverage": "automated",
+      "note": "A second party_submit with a different PAN: FD-PROTOCOL-0012 with a fieldPath; the established value stands.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "party_submit accepted",
+          "ok": true,
+          "detail": "v2"
+        },
+        {
+          "name": "a different PAN → FD-PROTOCOL-0012 with a fieldPath; the established value stands",
+          "ok": true,
+          "detail": "/message/parties/0/identifiers/0/value; PAN still …234K"
+        }
+      ]
+    },
+    {
+      "number": 39,
+      "section": "Servicing outcomes and nomination rules",
+      "text": "**`party_submit` carrying a `NOMINEE` or `APPOINTEE` party** → rejected by the schema; a nomination travels only on `nominee_register` or a `NOMINEE_UPDATE`",
+      "coverage": "automated",
+      "note": "party_submit carrying a NOMINEE party is refused by the schema.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "an application",
+          "ok": true,
+          "detail": "APP-SC-D0952244"
+        },
+        {
+          "name": "party_submit carrying a NOMINEE party → refused by the schema",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102 at /message/parties/0"
+        }
+      ]
+    },
+    {
+      "number": 46,
+      "section": "Servicing outcomes and nomination rules",
+      "text": "**Every rejection carries its registered code** — the code, class and reason agree with the [Error Catalogue](../error-catalogue.md)",
+      "coverage": "automated",
+      "note": "Every code the issuer returned during the run is in the catalogue, with the class and reason the catalogue gives it.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "every code the issuer returned is catalogued, with its class and reason",
+          "ok": true,
+          "detail": "18 rejections, 9 codes: FD-CONSENT-9001, FD-PRODUCT-0011, FD-PROTOCOL-0012, FD-PROTOCOL-9102, FD-PROTOCOL-9103, FD-PROTOCOL-9104, FD-PROTOCOL-9105, FD-PROTOCOL-9110, FD-PROTOCOL-9111"
+        }
+      ]
+    },
+    {
+      "number": 47,
+      "section": "ONDC context",
+      "text": "**Dotted action name** (`quote.request` for `quote_request`) → rejected; the ONDC gateway would read `quote` from the URL and refuse the mismatch",
+      "coverage": "automated",
+      "note": "A dotted action (quote.request) is refused with a PROTOCOL class error.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "quote.request instead of quote_request → PROTOCOL class error",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102"
+        }
+      ]
+    },
+    {
+      "number": 48,
+      "section": "ONDC context",
+      "text": "**`version` with a pre-release label** (`0.1.4-draft`) → rejected; `0.1.4` is accepted",
+      "coverage": "automated",
+      "note": "version 0.1.4-draft is refused; 0.1.4 is accepted.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "context.version 0.1.4-draft → refused",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102"
+        },
+        {
+          "name": "context.version 0.1.4 → accepted",
+          "ok": true,
+          "detail": "quote answered"
+        }
+      ]
+    },
+    {
+      "number": 49,
+      "section": "ONDC context",
+      "text": "**`http://` in `bap_uri` or `bpp_uri`** → rejected",
+      "coverage": "automated",
+      "note": "http:// in bap_uri, and in bpp_uri, is refused.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "http:// in bap_uri → refused",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102"
+        },
+        {
+          "name": "http:// in bpp_uri → refused",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102"
+        }
+      ]
+    },
+    {
+      "number": 50,
+      "section": "ONDC context",
+      "text": "**`bpp_id` and `bpp_uri` left out** of anything but a `discovery_schemes_query` → rejected. Left out of a `discovery_schemes_query` → accepted, as a broadcast to every subscribed issuer. One without the other → rejected",
+      "coverage": "automated",
+      "note": "bpp_id and bpp_uri left out of a quote_request, or one without the other, is refused; left out of discovery_schemes_query it is accepted.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "quote_request with bpp_id and bpp_uri left out → refused",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102"
+        },
+        {
+          "name": "bpp_id without bpp_uri → refused",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102"
+        },
+        {
+          "name": "discovery_schemes_query with both left out → accepted as a broadcast",
+          "ok": true,
+          "detail": "answered"
+        }
+      ]
+    },
+    {
+      "number": 51,
+      "section": "ONDC addressing and acknowledgement",
+      "text": "**A request whose `context.action` is not the action its path declares** — a `POST /applications/{applicationId}/confirm` carrying `application_cancel` → `NACK` with a `PROTOCOL` class error",
+      "coverage": "automated",
+      "note": "POST /applications/{id}/confirm carrying application_cancel is refused (FD-PROTOCOL-9104) and nothing changes.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "an application",
+          "ok": true,
+          "detail": "APP-SC-8558A349"
+        },
+        {
+          "name": "POST …/confirm carrying application_cancel → FD-PROTOCOL-9104, nothing changes",
+          "ok": true,
+          "detail": "refused, still QUOTED v1"
+        }
+      ]
+    },
+    {
+      "number": 52,
+      "section": "ONDC addressing and acknowledgement",
+      "text": "**A read or action naming, in its path, a deposit held through another investor app** → refused, never the deposit: the signature does not cover the path, so the issuer checks the caller against the object it names",
+      "coverage": "automated",
+      "note": "Another investor app reading the application or deposit, or previewing a withdrawal on it, is refused (FD-PARTICIPANT-9102) and never shown the object.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "book a deposit through the workbench's investor app",
+          "ok": true,
+          "detail": "FD-WB-5919204827"
+        },
+        {
+          "name": "another investor app reads the application, the deposit and its accrual → refused, never shown",
+          "ok": true,
+          "detail": "3 reads refused with FD-PARTICIPANT-9102"
+        }
+      ]
+    },
+    {
+      "number": 53,
+      "section": "ONDC addressing and acknowledgement",
+      "text": "**An accepted asynchronous request** → HTTP `202`, `message.ack.status: ACK`, the received `context` echoed, no `fdEnvelope` and no business data",
+      "coverage": "automated",
+      "note": "An accepted ASYNC request: HTTP 202, ACK, the received context echoed exactly, no fdEnvelope and no business data.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "application_create accepted → HTTP 202, ACK, context echoed exactly, no fdEnvelope, no business data",
+          "ok": true,
+          "detail": "ACK, context echoed"
+        }
+      ]
+    },
+    {
+      "number": 56,
+      "section": "One direction per action",
+      "text": "**An issuer sends `grievance_update`** → rejected: an action without `on_` must carry `originatorRole: INVESTOR_APP`, and the gateway would deliver it back to the issuer anyway. The issuer reports progress and resolution on `on_grievance_status` instead",
+      "coverage": "automated",
+      "note": "grievance_update sent by an issuer is refused: an action without on_ comes from the investor app.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "an issuer sends grievance_update → refused",
+          "ok": true,
+          "detail": "FD-PROTOCOL-9102 /fdEnvelope/originatorRole must be equal to constant"
+        }
+      ]
+    },
+    {
+      "number": 58,
+      "section": "One direction per action",
+      "text": "**The issuer overruns an SLA** → the investor app sends `sla_escalation`, which reaches the issuer's `subscriber_url`; `on_sla_escalation` from the investor app would come back to the investor app",
+      "coverage": "automated",
+      "note": "sla_escalation is delivered to the issuer's subscriber_url and receipted.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "sla_escalation → delivered to the issuer's subscriber_url and receipted",
+          "ok": true,
+          "detail": "ACK"
+        }
+      ]
+    },
+    {
+      "number": 60,
+      "section": "Indicative reads and message size",
+      "text": "**A document that would take the message over 8 MiB** → sent by `url` with `urlExpiresAt`; the same document inline would be refused by the ONDC gateway with `413`",
+      "coverage": "partial",
+      "note": "A body over 8 MiB is refused with FD-PROTOCOL-9110. Sending a document by url with urlExpiresAt, and the gateway's 413, are not exercised.",
+      "outcome": "pass",
+      "steps": [
+        {
+          "name": "a body over 8 MiB → FD-PROTOCOL-9110",
+          "ok": true,
+          "detail": "refused"
+        }
+      ]
+    }
+  ],
+  "sweep": [
+    {
+      "name": "quote_request, quote_read",
+      "ok": true,
+      "detail": "QT-WB-242D0CC4"
+    },
+    {
+      "name": "consent_grant: ELIGIBILITY_CHECK, KYC, DEPOSIT_BOOKING, SERVICING",
+      "ok": true,
+      "detail": "CNS-SC-488D12F8, CNS-SC-D9BF1E00, CNS-SC-81CD1144, CNS-SC-1377D9B1"
+    },
+    {
+      "name": "application_create, application_read, application_resume",
+      "ok": true,
+      "detail": "APP-SC-D0E8195E"
+    },
+    {
+      "name": "eligibility_check",
+      "ok": true,
+      "detail": "v2"
+    },
+    {
+      "name": "party_submit",
+      "ok": true,
+      "detail": "v3"
+    },
+    {
+      "name": "kyc_initiate",
+      "ok": true,
+      "detail": "v4"
+    },
+    {
+      "name": "kyc_assertion_submit",
+      "ok": true,
+      "detail": "v5"
+    },
+    {
+      "name": "account_link",
+      "ok": true,
+      "detail": "v6"
+    },
+    {
+      "name": "nominee_register",
+      "ok": true,
+      "detail": "v7"
+    },
+    {
+      "name": "kyc_status_read",
+      "ok": true,
+      "detail": "answered"
+    },
+    {
+      "name": "application_confirm",
+      "ok": true,
+      "detail": "v8"
+    },
+    {
+      "name": "payment_instruct",
+      "ok": true,
+      "detail": "v9"
+    },
+    {
+      "name": "payment_read, then the deposit is booked",
+      "ok": true,
+      "detail": "FD-WB-5919209248"
+    },
+    {
+      "name": "payment_report",
+      "ok": true,
+      "detail": "answered with FD-SERVICING-0011"
+    },
+    {
+      "name": "application_cancel on a second application",
+      "ok": true,
+      "detail": "CANCELLED"
+    },
+    {
+      "name": "deposit_read",
+      "ok": true,
+      "detail": "FD-WB-5919209248"
+    },
+    {
+      "name": "deposit_accrual_read",
+      "ok": true,
+      "detail": "FD-WB-5919209248"
+    },
+    {
+      "name": "deposit_events_read",
+      "ok": true,
+      "detail": "FD-WB-5919209248"
+    },
+    {
+      "name": "portfolio_query under a SERVICING consent",
+      "ok": true,
+      "detail": "3 deposits"
+    },
+    {
+      "name": "servicing_request_preview",
+      "ok": true,
+      "detail": "previewed at 2027-05-31"
+    },
+    {
+      "name": "servicing_request_create, servicing_request_read",
+      "ok": true,
+      "detail": "SRQ-SW-938C44A7"
+    },
+    {
+      "name": "consent_withdraw",
+      "ok": true,
+      "detail": "CNS-SC-81CD1144"
+    },
+    {
+      "name": "grievance_raise, grievance_read, grievance_update",
+      "ok": true,
+      "detail": "GRV-SW-BC0B2D0A"
+    },
+    {
+      "name": "sla_escalation",
+      "ok": true,
+      "detail": "receipted"
+    }
+  ],
+  "finishedAt": "2026-11-29T02:26:53.147Z",
+  "toSeq": 169,
+  "verdict": {
+    "participant": "issuer.demo-bank.local",
+    "role": "DEPOSIT_ISSUER",
+    "verdict": "INCOMPLETE",
+    "judgedAt": "2026-11-29T02:26:53.122Z",
+    "window": {
+      "fromSeq": 1,
+      "toSeq": 169,
+      "from": "2026-11-29T02:26:30.590Z",
+      "to": "2026-11-29T02:26:53.001Z"
+    },
+    "counts": {
+      "exchanges": 167,
+      "fromParticipant": 60,
+      "toParticipant": 107
+    },
+    "checks": [
+      {
+        "id": "workbench",
+        "title": "The workbench behaved",
+        "outcome": "pass",
+        "summary": "no workbench defects",
+        "items": []
+      },
+      {
+        "id": "conformance",
+        "title": "Messages and answers follow the spec",
+        "outcome": "pass",
+        "summary": "167 exchanges, no problems",
+        "items": []
+      },
+      {
+        "id": "outcomes",
+        "title": "Requests declined for business reasons",
+        "outcome": "info",
+        "summary": "none",
+        "items": []
+      },
+      {
+        "id": "faults",
+        "title": "Deliberately faulty messages are refused",
+        "outcome": "pass",
+        "summary": "all 12 refused",
+        "items": [
+          {
+            "seq": 42,
+            "action": "quote_request",
+            "message": "body changed after signing: refused with FD-PROTOCOL-9103"
+          },
+          {
+            "seq": 43,
+            "action": "quote_request",
+            "message": "ttl expired: refused with FD-PROTOCOL-9105"
+          },
+          {
+            "seq": 59,
+            "action": "nominee_register",
+            "message": "five nominees: refused with FD-PROTOCOL-9102"
+          },
+          {
+            "seq": 88,
+            "action": "party_submit",
+            "message": "NOMINEE party on party_submit: refused with FD-PROTOCOL-9102"
+          },
+          {
+            "seq": 89,
+            "action": "quote_request",
+            "message": "dotted action name: refused with FD-PROTOCOL-9102"
+          },
+          {
+            "seq": 90,
+            "action": "quote_request",
+            "message": "context.version 0.1.4-draft: refused with FD-PROTOCOL-9102"
+          },
+          {
+            "seq": 92,
+            "action": "quote_request",
+            "message": "http:// in bap_uri: refused with FD-PROTOCOL-9102"
+          },
+          {
+            "seq": 93,
+            "action": "quote_request",
+            "message": "http:// in bpp_uri: refused with FD-PROTOCOL-9102"
+          },
+          {
+            "seq": 94,
+            "action": "quote_request",
+            "message": "bpp_id and bpp_uri left out: refused with FD-PROTOCOL-9102"
+          },
+          {
+            "seq": 95,
+            "action": "quote_request",
+            "message": "bpp_uri left out: refused with FD-PROTOCOL-9102"
+          },
+          {
+            "seq": 101,
+            "action": "application_confirm",
+            "message": "context.action application_cancel on another action's path: refused with FD-PROTOCOL-9104"
+          },
+          {
+            "seq": 117,
+            "action": "quote_request",
+            "message": "body over 8 MiB (8389632 bytes of padding): refused with FD-PROTOCOL-9110"
+          }
+        ]
+      },
+      {
+        "id": "callbacks",
+        "title": "Every accepted request gets its callback",
+        "outcome": "pass",
+        "summary": "50 answered",
+        "items": []
+      },
+      {
+        "id": "receipts",
+        "title": "Callbacks and webhooks are acknowledged",
+        "outcome": "pass",
+        "summary": "2 acknowledged",
+        "items": []
+      },
+      {
+        "id": "sla",
+        "title": "Response times the spec sets",
+        "outcome": "pass",
+        "summary": "32 measured, all within",
+        "items": [
+          {
+            "action": "application_read",
+            "message": "P95 8 ms over 6 answers (limit 2000 ms)"
+          },
+          {
+            "action": "kyc_status_read",
+            "message": "P95 12 ms over 1 answers (limit 5000 ms)"
+          },
+          {
+            "action": "deposit_read",
+            "message": "P95 7 ms over 1 answers (limit 2000 ms)"
+          },
+          {
+            "action": "servicing_request_preview",
+            "message": "P95 15 ms over 1 answers (limit 3000 ms)"
+          }
+        ]
+      },
+      {
+        "id": "scenarios",
+        "title": "Certification scenarios",
+        "outcome": "pass",
+        "summary": "23 of 23 passed; 0 not playable yet",
+        "items": []
+      },
+      {
+        "id": "coverage",
+        "title": "Actions a deposit issuer takes part in (BOOKING, GRIEVANCE, SERVICING)",
+        "outcome": "not-run",
+        "summary": "47 of 54 exercised; 7 not yet",
+        "items": [
+          {
+            "action": "on_action_required",
+            "message": "not exercised in this run"
+          },
+          {
+            "action": "on_application_state_change",
+            "message": "not exercised in this run"
+          },
+          {
+            "action": "on_grievance_status",
+            "message": "not exercised in this run"
+          },
+          {
+            "action": "on_kyc_status",
+            "message": "not exercised in this run"
+          },
+          {
+            "action": "on_lifecycle_event",
+            "message": "not exercised in this run"
+          },
+          {
+            "action": "on_refund_status",
+            "message": "not exercised in this run"
+          },
+          {
+            "action": "on_sla_escalation",
+            "message": "not exercised in this run"
+          }
+        ]
+      }
+    ],
+    "coverage": {
+      "required": [
+        "account_link",
+        "application_cancel",
+        "application_confirm",
+        "application_create",
+        "application_read",
+        "application_resume",
+        "consent_grant",
+        "consent_withdraw",
+        "deposit_accrual_read",
+        "deposit_events_read",
+        "deposit_read",
+        "eligibility_check",
+        "grievance_raise",
+        "grievance_read",
+        "grievance_update",
+        "kyc_assertion_submit",
+        "kyc_initiate",
+        "kyc_status_read",
+        "nominee_register",
+        "on_account_link",
+        "on_action_required",
+        "on_application_cancel",
+        "on_application_confirm",
+        "on_application_create",
+        "on_application_state_change",
+        "on_consent_withdraw",
+        "on_deposit_booked",
+        "on_eligibility_check",
+        "on_grievance_raise",
+        "on_grievance_status",
+        "on_grievance_update",
+        "on_kyc_assertion_submit",
+        "on_kyc_initiate",
+        "on_kyc_status",
+        "on_lifecycle_event",
+        "on_nominee_register",
+        "on_party_submit",
+        "on_payment_instruct",
+        "on_payment_report",
+        "on_payment_status",
+        "on_refund_status",
+        "on_servicing_request",
+        "on_sla_escalation",
+        "party_submit",
+        "payment_instruct",
+        "payment_read",
+        "payment_report",
+        "portfolio_query",
+        "quote_read",
+        "quote_request",
+        "servicing_request_create",
+        "servicing_request_preview",
+        "servicing_request_read",
+        "sla_escalation"
+      ],
+      "exercised": [
+        "account_link",
+        "application_cancel",
+        "application_confirm",
+        "application_create",
+        "application_read",
+        "application_resume",
+        "consent_grant",
+        "consent_withdraw",
+        "deposit_accrual_read",
+        "deposit_events_read",
+        "deposit_read",
+        "eligibility_check",
+        "grievance_raise",
+        "grievance_read",
+        "grievance_update",
+        "kyc_assertion_submit",
+        "kyc_initiate",
+        "kyc_status_read",
+        "nominee_register",
+        "on_account_link",
+        "on_application_cancel",
+        "on_application_confirm",
+        "on_application_create",
+        "on_consent_withdraw",
+        "on_deposit_booked",
+        "on_eligibility_check",
+        "on_grievance_raise",
+        "on_grievance_update",
+        "on_kyc_assertion_submit",
+        "on_kyc_initiate",
+        "on_nominee_register",
+        "on_party_submit",
+        "on_payment_instruct",
+        "on_payment_report",
+        "on_payment_status",
+        "on_servicing_request",
+        "party_submit",
+        "payment_instruct",
+        "payment_read",
+        "payment_report",
+        "portfolio_query",
+        "quote_read",
+        "quote_request",
+        "servicing_request_create",
+        "servicing_request_preview",
+        "servicing_request_read",
+        "sla_escalation"
+      ],
+      "actionGroups": [
+        "BOOKING",
+        "GRIEVANCE",
+        "SERVICING"
+      ]
+    }
+  },
+  "exchanges": 167,
+  "evidenceFile": "/Users/rishabh.jain/projects/projects/automation-framework/fd/.playground-local/certification/runs/RUN-20261129-849D1209.evidence.jsonl",
+  "evidenceSha256": "ed2eaa95a570dc339c3ef8387350ce8b2f4b072ba5af6fef51278f30a64aa796"
+}

@@ -115,7 +115,7 @@ CI: `.github/workflows/fd.yml` (added in phase 2).
 
 **Finished after the handoff:**
 
-1. **Demo** (`apps/playground/src/demo.ts`) drives the computed journey: 23 checks. Quote (digest recomputed, signature verified) → create `QUOTED` v1 → confirm stale `FD-PROTOCOL-0011` / wrong digest `FD-PRODUCT-0011`, version unchanged → confirm `FUNDING_PENDING` v2 → `party_submit` then a different PAN → `FD-PROTOCOL-0012` at `/message/parties/0/identifiers/0/value` → payment, `REALISED`, booked at the quoted maturity amount; accrual 9972.60; full preview net 513441.30 / penalty 1041.00; partial preview net 103458.83 / remainder 432972.84; partial 5000 → `FD-SERVICING-0007`. The concurrency check now uses a real quote and requires acceptance.
+1. **Demo** (`apps/playground/src/lab/demo.ts`) drives the computed journey: 23 checks. Quote (digest recomputed, signature verified) → create `QUOTED` v1 → confirm stale `FD-PROTOCOL-0011` / wrong digest `FD-PRODUCT-0011`, version unchanged → confirm `FUNDING_PENDING` v2 → `party_submit` then a different PAN → `FD-PROTOCOL-0012` at `/message/parties/0/identifiers/0/value` → payment, `REALISED`, booked at the quoted maturity amount; accrual 9972.60; full preview net 513441.30 / penalty 1041.00; partial preview net 103458.83 / remainder 432972.84; partial 5000 → `FD-SERVICING-0007`. The concurrency check now uses a real quote and requires acceptance.
    - The two `party_submit` checks run **before** payment: once `BOOKED`, the issuer refuses changes (`FD-SERVICING-0011`).
    - Some templates carry a placeholder `message.quoteId` (`quoteId-example`) that `personalize` cannot map; the demo sets it.
 2. **Unit tests**: `packages/fd-engine/test/rules.test.ts` (41) and `packages/fd-simulator/test/issuer.test.ts` (24, including the rate card against `$defs/RateCard` and the spec's quote priced exactly on 2026-09-17).
@@ -136,7 +136,7 @@ Not in phase 4 (left for the scenarios phase): executing withdrawals (`servicing
 
 ## Phase 6 — scenarios, test clock, faults
 
-`packages/fd-scenarios` (catalogue, faults, runner), `apps/playground/src/scenarios.ts` (run target), `npm run scenarios`, `/control/scenarios`, `/control/scenarios/run`, `/control/clock`. Tests: `apps/playground/test/scenarios.test.ts` (one per playable scenario, `@covers scenario:N`), `packages/fd-scenarios/test/catalogue.test.ts`, `packages/fd-simulator/test/clock.test.ts`. 26 of 60 scenarios play and pass; trace shows scenario 26/60.
+`packages/fd-scenarios` (catalogue, faults, runner), `apps/playground/src/lab/scenarios.ts` (run target), `npm run scenarios`, `/control/scenarios`, `/control/scenarios/run`, `/control/clock`. Tests: `apps/playground/test/scenarios.test.ts` (one per playable scenario, `@covers scenario:N`), `packages/fd-scenarios/test/catalogue.test.ts`, `packages/fd-simulator/test/clock.test.ts`. 26 of 60 scenarios play and pass; trace shows scenario 26/60.
 
 - **Coverage labels are a contract:** `automated` only when every outcome the scenario names is checked; otherwise `partial` with a note. The catalogue test fails if a label and the runner disagree.
 - **Test clock** (`TestClock` in fd-simulator) moves only the issuer's business time; fd-edge stays on real time so participants' ttl is never broken by a scenario. Clock scenarios (6, 34) run only against the playground's own issuer and reset the clock after.
@@ -187,7 +187,7 @@ Not changed, and why:
 
 ## Phase 8 — certification
 
-`packages/fd-certification` (plan, decision, signing, stores, service) and `apps/playground/src/certification.ts` (the HTTP endpoints, playing runs). README "Certification" has the API. Tests: `packages/fd-certification/test/certification.test.ts` (each plan rule, each way the decision refuses, waivers, signatures, lapse, go-live, the stores across a restart) and `apps/playground/test/certification.test.ts` (the gate, over HTTP, with a second playground as the participant).
+`packages/fd-certification` (plan, decision, signing, stores, service) and `apps/playground/src/lab/certification.ts` (the HTTP endpoints, playing runs). README "Certification" has the API. Tests: `packages/fd-certification/test/certification.test.ts` (each plan rule, each way the decision refuses, waivers, signatures, lapse, go-live, the stores across a restart) and `apps/playground/test/certification.test.ts` (the gate, over HTTP, with a second playground as the participant).
 
 Decisions made in this phase (all in the code's comments, and the README):
 - **The declaration is the spec's `Participant`**, given at registration. The HLD leaves its source open ("form or Registry"); a form is what the website will offer.
@@ -255,6 +255,8 @@ Not done: the FD pages (phase 9) and a console view for runs and certificates; M
 **Checks (L0/L1/L2):** L0 schema and L1 signature, envelope and protocol rules in fd-edge and fd-wire (in code, not as JVAL rules); L2 per flow step in `checks/` run by `judge.ts` (replays, expected and unexpected refusals, the 0011 reference, the 0012 field path, webhook states, declared `expect`, terms hash), making a step ERROR on the flow screen. The build's per-step `generate`/`validate`/`requirements` are pass-throughs: the FD workbench does that work in code.
 
 **Tests:** `apps/playground/test/workbench.test.ts`: the 13 build flows in each role their tags name plus three test-only flows (`wb_after_booking`, `wb_discovery`, `wb_sla`) end to end, every step SUCCESS, each flow's outcome, the L2 rules on crafted messages, directives from automation-db. `npm run verify`: 858 pass (30 Nov 2026). Live through the website: fd_booking, fd_quote_expired, fd_redelivered_booking, fd_out_of_order, fd_vkyc_window_lapsed (BAP); fd_stale_version, fd_party_conflict, fd_replayed_request (BPP).
+
+**Modular refactor (2 Dec 2026, local, structure only):** `docs/FD_ARCHITECTURE.md` has the layout. `playground.ts` is a composition root over `http/` (protocol door, control gate + routers, core endpoints, registry) and `registration.ts`; the standalone console moved to `lab/` (scenarios, certification, sessions, demo, console). fd-edge `inbound/`, fd-simulator `bank/` behind the `IssuerModel` facade, fd-scenarios `messenger.ts`/`kit.ts`/`scenarios.ts`/`sweep.ts`, engine `memory.ts`/`records.ts`/`flow-source.ts`. Safety net: golden snapshots (`apps/playground/test/fixtures/golden/`, `FD_GOLDEN_WRITE=1` rewrites them, only on purpose) and the dependency-rule test. 866 pass, demo 23/23.
 
 **Known limits:** `document_read` needs a document the issuer holds, and a booked deposit gets none; discovery is tested with an investor app only; the two FD adaptations of the mock's rules (SUCCESS for a SYNC answer without `error`; a deliberate replay kept as its own step).
 

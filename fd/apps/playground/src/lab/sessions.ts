@@ -13,7 +13,7 @@ import { join } from "node:path";
 import type { Evidence, JsonObject } from "@ondc-fd/fd-edge";
 import type { Certification } from "@ondc-fd/fd-certification";
 import { maskExchange } from "@ondc-fd/fd-judge";
-import type { Participant } from "./state.ts";
+import type { Participant } from "../state.ts";
 
 export interface FdSession {
   sessionId: string;

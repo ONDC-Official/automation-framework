@@ -13,7 +13,7 @@ import type { ScenarioResult } from "@ondc-fd/fd-scenarios";
 import { runScenarios } from "@ondc-fd/fd-scenarios";
 import type { Playground } from "../src/playground.ts";
 import { startPlayground } from "../src/playground.ts";
-import { scenarioTarget } from "../src/scenarios.ts";
+import { scenarioTarget } from "../src/lab/scenarios.ts";
 
 let pg: Playground;
 let results: ScenarioResult[] = [];

@@ -15,8 +15,8 @@
 import { randomUUID } from "node:crypto";
 import type { Exchange, JsonObject } from "@ondc-fd/fd-edge";
 import type { Route } from "@ondc-fd/fd-routes";
-import type { PlaygroundParts } from "./scenarios.ts";
-import { scenarioTarget } from "./scenarios.ts";
+import type { WorkbenchParts } from "./workbench/counterparty.ts";
+import { counterpartyFor } from "./workbench/counterparty.ts";
 import type { ApiData, FlowMap, MappedStep, TransactionCache } from "./workbench/mapper.ts";
 import { buildFlowMap, nextStep } from "./workbench/mapper.ts";
 import type { FlowConfig } from "./workbench/flow.ts";
@@ -66,7 +66,7 @@ export interface RunView {
 
 export class Tester {
   readonly flows: FlowConfig[];
-  private readonly parts: PlaygroundParts;
+  private readonly parts: WorkbenchParts;
   private readonly routes: Route[];
   /** The workbench's issuer, as registered with this participant. */
   private readonly workbenchIssuer: string;
@@ -75,7 +75,7 @@ export class Tester {
   /** The workbench index, for discovery (else this participant's own). */
   private readonly workbenchIndex: { subscriberId: string; uri: string } | undefined;
 
-  constructor(o: { parts: PlaygroundParts; routes: Route[]; flows: FlowConfig[]; workbenchIssuer: string; workbenchIndex?: { subscriberId: string; uri: string } }) {
+  constructor(o: { parts: WorkbenchParts; routes: Route[]; flows: FlowConfig[]; workbenchIssuer: string; workbenchIndex?: { subscriberId: string; uri: string } }) {
     this.parts = o.parts;
     this.routes = o.routes;
     this.flows = o.flows;
@@ -135,12 +135,12 @@ export class Tester {
     try {
       let sent: Exchange[];
       if (run.role === "INVESTOR_APP") {
-        const target = scenarioTarget(this.parts, this.workbenchIssuer);
+        const target = counterpartyFor(this.parts, this.workbenchIssuer);
         sent = [await sendInvestorStep(this.workbenchIndex ? { ...target, index: this.workbenchIndex } : target, run.carry, step, run.tx!, flow)];
       } else {
         const issuer = this.parts.issuer;
         if (!issuer) throw new Error("this participant has no issuer");
-        sent = await sendIssuerStep(scenarioTarget(this.parts), issuer, step, run.tx!);
+        sent = await sendIssuerStep(counterpartyFor(this.parts), issuer, step, run.tx!);
       }
       for (const e of sent) run.sent.add(e.seq);
       return sent;

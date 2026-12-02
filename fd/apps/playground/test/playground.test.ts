@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { request } from "@ondc-fd/fd-edge";
 import { generateKeyPair } from "@ondc-fd/fd-wire";
-import { runDemo } from "../src/demo.ts";
+import { runDemo } from "../src/lab/demo.ts";
 import type { Playground } from "../src/playground.ts";
 import { startPlayground } from "../src/playground.ts";
 

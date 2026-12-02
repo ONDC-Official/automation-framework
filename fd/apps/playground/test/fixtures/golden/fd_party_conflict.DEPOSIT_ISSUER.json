@@ -1,0 +1,28 @@
+{
+  "steps": [
+    "consent_grant_1 COMPLETE SUCCESS",
+    "quote_request_1 COMPLETE SUCCESS",
+    "application_create_1 COMPLETE SUCCESS",
+    "on_application_create_1 COMPLETE SUCCESS",
+    "eligibility_check_1 COMPLETE SUCCESS",
+    "on_eligibility_check_1 COMPLETE SUCCESS",
+    "party_submit_1 COMPLETE SUCCESS",
+    "on_party_submit_1 COMPLETE SUCCESS",
+    "party_submit_2 COMPLETE SUCCESS",
+    "on_party_submit_2 COMPLETE SUCCESS",
+    "application_read_1 COMPLETE SUCCESS"
+  ],
+  "messages": [
+    "in on_application_create 200  QUOTED v1",
+    "in on_eligibility_check 200  QUOTED v2",
+    "in on_party_submit 200  QUOTED v3",
+    "in on_party_submit 200 FD-PROTOCOL-0012 QUOTED v3",
+    "out application_create 202  DRAFT v1",
+    "out application_read 200  QUOTED v3",
+    "out consent_grant 200",
+    "out eligibility_check 202",
+    "out party_submit 202",
+    "out party_submit 202",
+    "out quote_request 200"
+  ]
+}

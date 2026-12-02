@@ -6,7 +6,7 @@ import type { Evidence, FdEdge, Identity, MemoryRegistry } from "@ondc-fd/fd-edg
 import type { ErrorCodes } from "@ondc-fd/fd-errors";
 import type { RunTarget } from "@ondc-fd/fd-scenarios";
 import type { IssuerModel, Simulator, TestClock } from "@ondc-fd/fd-simulator";
-import type { Participant } from "./state.ts";
+import type { Participant } from "../state.ts";
 
 export interface PlaygroundParts {
   edge: FdEdge;

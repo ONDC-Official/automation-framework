@@ -4,8 +4,8 @@
  * investor-app builder sends with.
  */
 import type { Exchange, JsonObject } from "@ondc-fd/fd-edge";
-import type { RunTarget } from "@ondc-fd/fd-scenarios";
-import { Kit } from "@ondc-fd/fd-scenarios";
+import type { Counterparty, SendOptions } from "@ondc-fd/fd-scenarios";
+import { Messenger } from "@ondc-fd/fd-scenarios";
 import { applyMutations } from "./directives.ts";
 import type { FlowStep } from "./flow.ts";
 import { isObj, obj, parse } from "./json.ts";
@@ -59,17 +59,17 @@ export function learn(c: Carry, e: Exchange, asInvestorApp: boolean): void {
  * The journey's builders, every message carrying the flow's transaction_id. The step's own action
  * gets the step's mutations before it is signed; where each action went is kept for a `retry`.
  */
-export class FlowKit extends Kit {
+export class FlowKit extends Messenger {
   private readonly tx: string;
   private readonly c: Carry;
   private readonly step: FlowStep;
-  constructor(t: RunTarget, tx: string, c: Carry, step: FlowStep) {
-    super(t, t.evidence.since(0).at(-1)?.seq ?? 0);
+  constructor(t: Counterparty, tx: string, c: Carry, step: FlowStep) {
+    super(t);
     this.tx = tx;
     this.c = c;
     this.step = step;
   }
-  override send(action: string, body: JsonObject, opts: Parameters<Kit["send"]>[2] = {}) {
+  override send(action: string, body: JsonObject, opts: SendOptions = {}) {
     if (Object.keys(body).length > 0) body["context"] = { ...obj(body["context"]), transaction_id: this.tx };
     if (action === this.step.type && !opts.edit) applyMutations(body, this.step.scenario?.mutate);
     this.c.sentTo[action] = { ...(opts.params ?? {}) };

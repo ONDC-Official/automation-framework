@@ -1,0 +1,14 @@
+{
+  "DEPOSIT_ISSUER": {
+    "privateKey": "EMCykbgBJNx50kosBnUyoZWLgNPr6qjLLexfuJaA2J6a7n5V2424pmKSdC3RNO4QjYfdjN0FNr73TMg9XnskSQ==",
+    "publicKey": "mu5+VduNuKZiknQt0TTuEI2H3YzdBTa+90zIPV57JEk="
+  },
+  "INDEX": {
+    "privateKey": "s3dOoVaDQtDRXka1cICLUdE5/0rtPIMX6w6QRuivjifc/M2haEs5YpJKyCMntOvhqWXYCZCSKSjkb6er7ap2Kg==",
+    "publicKey": "3PzNoWhLOWKSSsgjJ7Tr4all2AmQkiko5G+nq+2qdio="
+  },
+  "INVESTOR_APP": {
+    "privateKey": "gA534xRajf3sm509SL4sQ8ipff7NVeSp87T/B/8GvczIH54vbls7nbJc2oibHhMcc5dYPQguAJbObEnsJlfGrw==",
+    "publicKey": "yB+eL25bO52yXNqImx4THHOXWD0ILgCWzmxJ7CZXxq8="
+  }
+}

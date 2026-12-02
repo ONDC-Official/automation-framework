@@ -10,7 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { createServer, type AddressInfo, type Server } from "node:net";
 import { tmpdir } from "node:os";
@@ -26,7 +26,7 @@ import type { Registration } from "../src/participant.ts";
 import { startSampleParticipant } from "../src/participant.ts";
 import type { TesterRole } from "../src/tester.ts";
 import { Tester } from "../src/tester.ts";
-import type { PlaygroundParts } from "../src/scenarios.ts";
+import type { PlaygroundParts } from "../src/lab/scenarios.ts";
 import type { ApiData, FlowMap, TransactionCache } from "../src/workbench/mapper.ts";
 import { buildFlowMap, buildPendingStep, checkAnswer, nextStep, reduceApiDataList } from "../src/workbench/mapper.ts";
 import type { FlowConfig } from "../src/workbench/flow.ts";
@@ -118,6 +118,30 @@ describe("the workbench's layout (one file per action group, one per check kind)
   });
   it("each check kind is listed once", () => {
     assert.deepEqual(CHECKS.map((c) => c.name), ["replay", "refusals", "states", "declared", "terms"]);
+  });
+});
+
+describe("the dependency rule (the website path never depends on the standalone playground)", () => {
+  const src = fileURLToPath(new URL("../src/", import.meta.url));
+  const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : e.name.endsWith(".ts") ? [join(d, e.name)] : []));
+  /** The core: the website's path and the test participant. Only playground.ts (the composition root), cli.ts and lab/ may use lab/. */
+  const core = [...files(join(src, "workbench")), ...files(join(src, "http")), ...["registration.ts", "state.ts", "tester.ts", "tester-ui.ts"].map((f) => join(src, f))];
+  const FORBIDDEN = [/from "(\.\.?\/)+lab\//, /from "(\.\.?\/)+(playground|cli)\.ts"/, /import \{[^}]*\} from "@ondc-fd\/fd-(judge|certification)"/];
+  /** workbench/ may not even name their types. */
+  const WORKBENCH_FORBIDDEN = /from "@ondc-fd\/fd-(judge|certification)"/;
+  const SCENARIOS_ALLOWED = new Set(["Messenger", "Counterparty", "Endpoint", "SendOptions"]);
+  it("the core imports nothing from lab/, the composition root or the CLI, no judge, and only the messenger from fd-scenarios", () => {
+    const broken: string[] = [];
+    for (const f of core) {
+      const text = readFileSync(f, "utf8");
+      const rel = f.slice(src.length);
+      for (const re of FORBIDDEN) if (re.test(text)) broken.push(`${rel}: ${re}`);
+      if (rel.startsWith("workbench") && WORKBENCH_FORBIDDEN.test(text)) broken.push(`${rel}: ${WORKBENCH_FORBIDDEN}`);
+      for (const m of text.matchAll(/import (?:type )?\{([^}]*)\} from "@ondc-fd\/fd-scenarios"/g)) {
+        for (const name of m[1]!.split(",").map((x) => x.trim()).filter(Boolean)) if (!SCENARIOS_ALLOWED.has(name)) broken.push(`${rel}: imports ${name} from fd-scenarios`);
+      }
+    }
+    assert.deepEqual(broken, []);
   });
 });
 
@@ -585,6 +609,36 @@ async function settle(sessionId: string, flowId: string, role: TesterRole, tx: s
   return map;
 }
 
+// ── golden snapshots: what a flow does must not change when the code is restructured ──────
+
+const GOLDEN = new URL("./fixtures/golden/", import.meta.url);
+/**
+ * A flow's observable behaviour, without ids or times: each step's final status, and one line per
+ * message (direction, action, HTTP status, error code, application state and version). Message lines
+ * are sorted, since concurrent deliveries may land in any order. FD_GOLDEN_WRITE=1 rewrites them.
+ */
+function goldenOf(ran: Ran): { steps: string[]; messages: string[] } {
+  const steps = ran.map.sequence.map((x) => `${x.actionId} ${x.status} ${x.payloads?.subStatus ?? ""}`.trim());
+  const messages = ran.messages
+    .map((m) => {
+      const app = appOf(m);
+      const code = errOf(m)?.["code"] ?? ((m.res["error"] as JsonObject | undefined)?.["code"]);
+      return [m.direction, m.action, m.status ?? "-", code ?? "", app["state"] ?? "", app["version"] !== undefined ? `v${String(app["version"])}` : ""].join(" ").trim();
+    })
+    .sort();
+  return { steps, messages };
+}
+function checkGolden(name: string, ran: Ran): void {
+  const file = new URL(`${name}.json`, GOLDEN);
+  const now = goldenOf(ran);
+  if (process.env["FD_GOLDEN_WRITE"] || !existsSync(file)) {
+    mkdirSync(GOLDEN, { recursive: true });
+    writeFileSync(file, JSON.stringify(now, null, 2) + "\n");
+    return;
+  }
+  assert.deepEqual(now, JSON.parse(readFileSync(file, "utf8")), `${name}: the flow's behaviour changed (golden snapshot)`);
+}
+
 // ── what each flow's description says happens ─────────────────────────────────────────────
 
 const msgOf = (m: Seen) => (m.req["message"] ?? {}) as JsonObject;
@@ -885,6 +939,7 @@ describe("end to end: each flow in each role it tests", { concurrency: false }, 
         const broken = (testFlows.includes(f) ? ran.all : ran.messages).filter((m) => Object.keys(m.req).length > 0).flatMap((m) => runTests(RULES[m.action] ?? [], m.req).map((x) => `${m.direction} ${m.action}: ${x.pointer} ${x.name}`));
         assert.deepEqual(broken, []);
         OUTCOMES[f.id]?.(ran.messages, role);
+        if (!testFlows.includes(f)) checkGolden(`${f.id}.${role}`, ran);
         // The report: a correct participant's flow PASSes, nothing flagged (schema, rules, the flow's checks, the journey).
         if (!testFlows.includes(f)) {
           const rep = await reportOf(ran.sessionId, f.id);

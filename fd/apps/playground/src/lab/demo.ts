@@ -10,7 +10,7 @@ import { Simulator } from "@ondc-fd/fd-simulator";
 import { loadTemplates } from "@ondc-fd/fd-templates";
 import { termsDigest } from "@ondc-fd/fd-engine";
 import { authorizationHeader, generateKeyPair, istTimestamp, verifyBytes } from "@ondc-fd/fd-wire";
-import type { Playground } from "./playground.ts";
+import type { Playground } from "../playground.ts";
 
 export interface CheckResult {
   name: string;

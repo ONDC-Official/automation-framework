@@ -13,7 +13,7 @@
  * handles it.
  */
 import type { Exchange } from "@ondc-fd/fd-edge";
-import type { RunTarget } from "@ondc-fd/fd-scenarios";
+import type { Counterparty } from "@ondc-fd/fd-scenarios";
 import type { Carry } from "../carry.ts";
 import type { FlowConfig, FlowStep } from "../flow.ts";
 import { parse } from "../json.ts";
@@ -40,7 +40,7 @@ for (const [group, builders] of Object.entries(BUILDER_GROUPS)) {
  * Sends the BAP-owned step `step` in transaction `tx`, as the investor app of `t`. `flow` is the
  * step's flow: consent_grant grants the consents its later steps need.
  */
-export async function sendInvestorStep(t: RunTarget, c: Carry, step: FlowStep, tx: string, flow?: FlowConfig): Promise<Exchange> {
+export async function sendInvestorStep(t: Counterparty, c: Carry, step: FlowStep, tx: string, flow?: FlowConfig): Promise<Exchange> {
   const b = makeBuild(t, c, step, tx, flow);
 
   // The same request again, the same message_id and bytes, to the same place (scenario 35).

@@ -4,14 +4,14 @@
  */
 import { randomUUID } from "node:crypto";
 import type { Exchange, JsonObject } from "@ondc-fd/fd-edge";
-import type { RunTarget } from "@ondc-fd/fd-scenarios";
+import type { Counterparty } from "@ondc-fd/fd-scenarios";
 import type { Carry } from "../carry.ts";
 import { FlowKit } from "../carry.ts";
 import type { FdScenario } from "../directives.ts";
 import type { FlowConfig, FlowStep } from "../flow.ts";
 
 export interface Build {
-  t: RunTarget;
+  t: Counterparty;
   /** What the flow has learnt so far; a builder records what it creates here. */
   c: Carry;
   step: FlowStep;
@@ -22,7 +22,7 @@ export interface Build {
   /** Sends with the flow's transaction_id, the step's mutations, and records where it went. */
   k: FlowKit;
   /** Composes a request body from the spec's templates. */
-  sim: RunTarget["simulator"];
+  sim: Counterparty["simulator"];
   /** The body's `message`. */
   m(body: JsonObject): JsonObject;
   needApp(): string;
@@ -44,7 +44,7 @@ export const PAN = "ZZZPZ9999Z";
 /** A fresh id the investor app makes (`APP-WB-…`, `CNS-WB-…`). */
 export const newId = (prefix: string) => `${prefix}-WB-${randomUUID().slice(0, 8).toUpperCase()}`;
 
-export function makeBuild(t: RunTarget, c: Carry, step: FlowStep, tx: string, flow: FlowConfig | undefined): Build {
+export function makeBuild(t: Counterparty, c: Carry, step: FlowStep, tx: string, flow: FlowConfig | undefined): Build {
   const k = new FlowKit(t, tx, c, step);
   const need = <T>(v: T | undefined, what: string): T => {
     if (v === undefined) throw new Error(`${step.key}: ${what}`);

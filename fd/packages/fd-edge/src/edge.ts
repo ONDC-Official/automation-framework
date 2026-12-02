@@ -3,12 +3,31 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ErrorCode, ErrorCodes } from "@ondc-fd/fd-errors";
 import type { Role, Route, RouteTable } from "@ondc-fd/fd-routes";
 import { buildPath, RouteMatcher } from "@ondc-fd/fd-routes";
-import type { ErrorObject, FdValidator } from "@ondc-fd/fd-schemas";
-import { authorizationHeader, bodyDigest, istTimestamp, messageValidity, verifyAuthorization } from "@ondc-fd/fd-wire";
+import type { FdValidator } from "@ondc-fd/fd-schemas";
+import { authorizationHeader, bodyDigest, istTimestamp } from "@ondc-fd/fd-wire";
 import type { Evidence, Exchange } from "./evidence.ts";
 import { BodyTooLargeError, readBody, request } from "./http.ts";
 import type { Registry } from "./registry.ts";
+import { answer } from "./inbound/answer.ts";
+import { checkMessage, firstSchemaError, uriWithin } from "./inbound/message.ts";
+import { Rejection } from "./inbound/rejection.ts";
+import { ReplayStore } from "./inbound/replay.ts";
+import type { Stored } from "./inbound/replay.ts";
+import { identifySigner } from "./inbound/signer.ts";
 import type { Finding, Identity, InboundHandler, InboundOutcome, InboundPolicy, JsonObject, OutboundPlan, RegistryRecord } from "./types.ts";
+
+export { firstSchemaError, uriWithin };
+export type { Stored };
+
+/** A body as JSON: the object, or why it is not one. */
+function parseBody(text: string): { body: JsonObject | null; parseError: string | undefined } {
+  try {
+    const v: unknown = JSON.parse(text);
+    return { body: v !== null && typeof v === "object" && !Array.isArray(v) ? (v as JsonObject) : null, parseError: undefined };
+  } catch (e) {
+    return { body: null, parseError: (e as Error).message };
+  }
+}
 import { DOMAIN, MAX_BODY_BYTES, ROLE_SEGMENTS } from "./types.ts";
 
 export interface EdgeOptions {
@@ -31,60 +50,22 @@ export interface EdgeOptions {
 }
 
 const LOCATION = { country: { code: "IND" }, city: { code: "*" } };
-const NOISE = new Set(["oneOf", "anyOf", "allOf", "if", "not"]);
 const isObj = (v: unknown): v is JsonObject => v !== null && typeof v === "object" && !Array.isArray(v);
 const obliged = (role: Role) => (role === "DEPOSIT_ISSUER" ? "N-02 DEPOSIT_ISSUER" : role === "INVESTOR_APP" ? "N-01 INVESTOR_APP" : "INDEX");
 
 /**
- * Whether a URI a message names lies within a registered subscriber_url: the same URI, or one
- * under it at a path boundary — `https://a.in/fd` admits `https://a.in/fd/v0.1`, not `https://a.in/fdx`.
- */
-export function uriWithin(claimed: string, registered: string): boolean {
-  const base = registered.replace(/\/+$/, "");
-  const uri = claimed.replace(/\/+$/, "");
-  return uri === base || uri.startsWith(`${base}/`);
-}
-
-/** The most specific schema error, as a JSON Pointer into the payload, and its message. */
-export function firstSchemaError(errors: ErrorObject[]): { fieldPath: string; message: string } {
-  const leaf = errors.filter((e) => !NOISE.has(e.keyword));
-  const e = (leaf.length > 0 ? leaf : errors)[0];
-  if (!e) return { fieldPath: "", message: "invalid" };
-  const missing = e.keyword === "required" ? `/${String((e.params as { missingProperty?: string }).missingProperty)}` : "";
-  return { fieldPath: `${e.instancePath}${missing}`, message: `${e.instancePath || "/"}${missing ? missing : ""} ${e.message ?? e.keyword}` };
-}
-
-export interface Stored {
-  digest: string;
-  status: number;
-  body: string;
-  seq: number;
-  /**
-   * When the message stops being valid (timestamp + ttl + skew). After that any copy of it is
-   * refused as MESSAGE_EXPIRED, which is checked before the replay store, so the record can go.
-   */
-  validUntilMs: number;
-}
-
-/** Sweep the replay store at most this often. */
-const SWEEP_EVERY_MS = 60_000;
-
-class Rejection extends Error {
-  readonly code: ErrorCode;
-  readonly fieldPath: string | undefined;
-  constructor(code: ErrorCode, message: string, fieldPath?: string) {
-    super(message);
-    this.code = code;
-    this.fieldPath = fieldPath;
-  }
-}
-
-/**
  * The FD edge: serves every FD action at its spec path under `/fd/v0.1/<role>`, for each role
- * it holds an identity for, and sends the workbench's own messages. Inbound, in order:
+ * it holds an identity for, and sends the workbench's own messages. Inbound, in order (each stage
+ * in its own module under `inbound/`):
  *
- *   route → size (8 MiB) → signature (Registry) → JSON → schema → context (action, version,
- *   ttl, recipient, sender) → idempotency (sender, recipient, action, message_id) → handler
+ *   1. route                      the path names an action for a role the workbench plays
+ *   2. size                       the body is at most 8 MiB
+ *   3. signer      signer.ts      the signature verifies with the Registry's key
+ *   4. message     message.ts     JSON, schema, action ↔ path, version, ttl, recipient, sender
+ *   5. replay      replay.ts      the same message again gets its original answer
+ *   6. policy                     the deployment's own checks (the website session's settings)
+ *   7. handler                    the bank, index or investor app decides
+ *   8. answer      answer.ts      the SYNC result (checked against its schema) or an ACK
  *
  * Every rejection is a `NACK` with HTTP 200 and a catalogued code, as an FD rejection travels.
  */
@@ -93,10 +74,7 @@ export class FdEdge {
   readonly routes: RouteTable;
   private readonly matcher: RouteMatcher;
   private readonly opts: EdgeOptions;
-  private readonly seen = new Map<string, Stored>();
-  private lastSweep = 0;
-  /** Messages being processed, so a concurrent duplicate waits for and replays the first answer. */
-  private readonly pending = new Map<string, { digest: string; done: Promise<Stored | undefined> }>();
+  private readonly replays: ReplayStore;
   private readonly timers = new Set<NodeJS.Timeout>();
 
   constructor(opts: EdgeOptions) {
@@ -104,10 +82,15 @@ export class FdEdge {
     this.routes = opts.routes;
     this.matcher = new RouteMatcher(opts.routes.routes);
     this.release = opts.routes.spec.version.replace(/-.*$/, "");
+    this.replays = new ReplayStore(() => this.now());
   }
 
   private now(): Date {
     return this.opts.now ? this.opts.now() : new Date();
+  }
+
+  private get skewSeconds(): number {
+    return this.opts.skewSeconds ?? 30;
   }
 
   route(action: string): Route {
@@ -122,33 +105,18 @@ export class FdEdge {
     return id;
   }
 
-  /** Messages held for replay: those still inside their validity window. */
   /** The replay store (answers to messages still inside their validity window), kept across a restart. */
   replaySnapshot(): [string, Stored][] {
-    this.sweep(true);
-    return [...this.seen].map(([k, v]) => [k, { ...v }]);
+    return this.replays.snapshot();
   }
 
   /** Restores what `replaySnapshot()` wrote; records already expired are dropped. */
   restoreReplays(entries: [string, Stored][]): void {
-    const now = Date.now();
-    for (const [k, v] of entries) if (v && typeof v.validUntilMs === "number" && v.validUntilMs > now) this.seen.set(k, { ...v });
+    this.replays.restore(entries);
   }
 
   replayStoreSize(): number {
-    this.sweep(true);
-    return this.seen.size;
-  }
-
-  /**
-   * Drops replay records whose message can no longer be accepted. Exact, not a fixed retention:
-   * a copy after timestamp + ttl is refused as MESSAGE_EXPIRED before the store is consulted.
-   */
-  private sweep(force = false): void {
-    const now = this.now().getTime();
-    if (!force && now - this.lastSweep < SWEEP_EVERY_MS) return;
-    this.lastSweep = now;
-    for (const [k, v] of this.seen) if (v.validUntilMs < now) this.seen.delete(k);
+    return this.replays.size();
   }
 
   /** Cancels any callbacks still scheduled. */
@@ -195,150 +163,64 @@ export class FdEdge {
       });
     };
 
-    if (!role || !identity) {
-      finish(404, JSON.stringify({ error: `the workbench plays no role at /fd/v0.1/${segment}` }));
-      return;
-    }
+    // 1. route
+    if (!role || !identity) return finish(404, JSON.stringify({ error: `the workbench plays no role at /fd/v0.1/${segment}` }));
     const match = this.matcher.match(method, path, role);
-    if (!match) {
-      finish(404, JSON.stringify({ error: `no FD action is served at ${method} ${path} for ${role}` }));
-      return;
-    }
+    if (!match) return finish(404, JSON.stringify({ error: `no FD action is served at ${method} ${path} for ${role}` }));
     const { route, params } = match;
 
+    // 2. size
     let raw: Buffer;
     try {
       raw = await readBody(req, MAX_BODY_BYTES);
     } catch (e) {
-      if (e instanceof BodyTooLargeError) {
-        const code = this.opts.codes.transport("MESSAGE_TOO_LARGE");
-        findings.push({ severity: "error", code: code.code, message: e.message });
-        finish(200, JSON.stringify(this.nack({}, code, e.message, route.sender)), { action: route.action });
-        return;
-      }
-      throw e;
+      if (!(e instanceof BodyTooLargeError)) throw e;
+      const code = this.opts.codes.transport("MESSAGE_TOO_LARGE");
+      findings.push({ severity: "error", code: code.code, message: e.message });
+      return finish(200, JSON.stringify(this.nack({}, code, e.message, route.sender)), { action: route.action });
     }
     const text = raw.toString("utf8");
-    let parsed: unknown;
-    let parseError: string | undefined;
-    if (method !== "GET") {
-      try {
-        parsed = JSON.parse(text);
-      } catch (e) {
-        parseError = (e as Error).message;
-      }
-    }
-    const body = isObj(parsed) ? parsed : null;
+    const { body, parseError } = method === "GET" ? { body: null, parseError: undefined } : parseBody(text);
     const ctx = body && isObj(body["context"]) ? (body["context"] as JsonObject) : undefined;
 
     let signerRecord: RegistryRecord | undefined;
-    // The idempotency reservation for this message, settled on every path out of here.
     let reserved: string | undefined;
-    let validUntilMs = 0;
-    let settle: (s: Stored | undefined) => void = () => undefined;
     try {
-      // Signature, over the raw bytes as received. A session may turn the check off (header validation).
-      const checkSignature = this.opts.policy?.checkSignature ? await this.opts.policy.checkSignature({ receiver: identity, claimed: counterparty, context: ctx }) : true;
-      const verdict = await verifyAuthorization({
-        header: authorization,
-        body: raw,
-        skewSeconds: this.opts.skewSeconds ?? 30,
-        now: Math.floor(this.now().getTime() / 1000),
-        publicKeyFor: async (sub, uk) => {
-          signerRecord = await this.opts.registry.lookup(sub, uk);
-          return signerRecord?.signing_public_key;
-        },
-      });
-      let signer: { subscriberId: string; uniqueKeyId: string; record: RegistryRecord };
-      if (verdict.ok) {
-        signer = { subscriberId: verdict.parts.subscriberId, uniqueKeyId: verdict.parts.uniqueKeyId, record: signerRecord! };
-        counterpartyVerified = true;
-      } else if (!checkSignature) {
-        // Not checked: the sender is who the keyId, or else the context, says it is.
-        const isOnMsg = route.action.startsWith("on_");
-        const claimedId = counterparty ?? (ctx ? String(ctx[isOnMsg ? "bpp_id" : "bap_id"] ?? "") : "");
-        if (!claimedId) throw new Rejection(this.opts.codes.transport("SIGNATURE_INVALID"), `${verdict.failure}: ${verdict.detail}; and no sender is named`);
-        const known = await this.opts.registry.lookup(claimedId).catch(() => undefined);
-        signer = { subscriberId: claimedId, uniqueKeyId: known?.ukId ?? "", record: known ?? { subscriber_id: claimedId, ukId: "", signing_public_key: "" } };
-        findings.push({ severity: "info", code: "SIGNATURE_NOT_CHECKED", message: `header validation is off for this session; the signature was not checked (${verdict.failure})` });
-      } else {
-        const code = verdict.failure === "UNKNOWN_KEY" ? this.opts.codes.transport("SUBSCRIBER_NOT_REGISTERED") : this.opts.codes.transport("SIGNATURE_INVALID");
-        throw new Rejection(code, `${verdict.failure}: ${verdict.detail}`);
-      }
+      // 3. signer
+      const { signer, verified } = await identifySigner(
+        { route, receiver: identity, authorization, raw, claimed: counterparty, context: ctx, findings, onRecord: (r) => (signerRecord = r) },
+        { codes: this.opts.codes, registry: this.opts.registry, ...(this.opts.policy ? { policy: this.opts.policy } : {}), skewSeconds: this.skewSeconds, now: () => this.now() },
+      );
       counterparty = signer.subscriberId;
+      counterpartyVerified = verified;
 
       let replyContext: JsonObject;
       let storeKey: string | undefined;
+      let validUntilMs = 0;
       const digest = bodyDigest(raw);
       if (method === "GET") {
         if (raw.length > 0) findings.push({ severity: "warning", code: "GET_WITH_BODY", message: "a GET read carries no body; the body was ignored" });
         replyContext = this.getContext(route, identity, signer.record);
       } else {
-        if (parseError !== undefined || !body) {
-          throw new Rejection(this.opts.codes.transport("BODY_NOT_JSON"), parseError ?? "the body is not a JSON object");
-        }
-        const check = this.opts.validator.validateAt(route.requestSchema!, body);
-        if (!check.valid) {
-          const first = firstSchemaError(check.errors);
-          throw new Rejection(this.opts.codes.transport("SCHEMA_VIOLATION"), first.message, first.fieldPath);
-        }
-        const c = ctx!;
-        if (c["action"] !== route.action) {
-          throw new Rejection(this.opts.codes.transport("ACTION_PATH_MISMATCH"), `context.action is ${String(c["action"])}, but ${method} ${path} is ${route.action}`, "/context/action");
-        }
-        if (c["version"] !== this.release) {
-          throw new Rejection(this.opts.codes.transport("VERSION_UNSUPPORTED"), `context.version is ${String(c["version"])}; this workbench implements ${this.release}`, "/context/version");
-        }
-        const validity = messageValidity(String(c["timestamp"]), String(c["ttl"]), this.now(), (this.opts.skewSeconds ?? 30) * 1000);
-        if (!validity.ok) throw new Rejection(this.opts.codes.transport("MESSAGE_EXPIRED"), validity.detail, "/context/timestamp");
-        validUntilMs = validity.expiresAt.getTime() + (this.opts.skewSeconds ?? 30) * 1000;
-        const isOn = route.action.startsWith("on_");
-        const recipientKey = isOn ? "bap_id" : "bpp_id";
-        const broadcastAtIndex = route.action === "discovery_schemes_query" && identity.role === "INDEX" && c["bpp_id"] === undefined && c["bpp_uri"] === undefined;
-        if (broadcastAtIndex) {
-          // The broadcast form asks the gateway to fan out; with no gateway in the path it reaches the index directly.
-          findings.push({ severity: "info", code: "BROADCAST_AT_INDEX", message: "a broadcast discovery query (no bpp_id/bpp_uri) reached the index directly; answered as the index" });
-        } else if (c[recipientKey] !== identity.subscriberId) {
-          throw new Rejection(this.opts.codes.transport("RECIPIENT_MISMATCH"), `${recipientKey} is ${String(c[recipientKey])}; this endpoint is ${identity.subscriberId}`, `/context/${recipientKey}`);
-        }
-        const senderKey = isOn ? "bpp_id" : "bap_id";
-        if (c[senderKey] !== signer.subscriberId) {
-          throw new Rejection(this.opts.codes.transport("SENDER_MISMATCH"), `${senderKey} is ${String(c[senderKey])}, but the message is signed by ${signer.subscriberId}`, `/context/${senderKey}`);
-        }
-        const senderUriKey = isOn ? "bpp_uri" : "bap_uri";
-        const registered = signer.record.subscriber_url?.replace(/\/+$/, "");
-        if (registered && !uriWithin(String(c[senderUriKey]), registered)) {
-          throw new Rejection(
-            this.opts.codes.transport("SENDER_MISMATCH"),
-            `${senderUriKey} ${String(c[senderUriKey])} does not agree with ${signer.subscriberId}'s registered subscriber_url ${registered}`,
-            `/context/${senderUriKey}`,
-          );
-        }
-        replyContext = c;
-        storeKey = `${signer.subscriberId}|${identity.subscriberId}|${route.action}|${String(c["message_id"])}`;
-        const inFlight = this.pending.get(storeKey);
-        const prior = this.seen.get(storeKey) ?? (inFlight && inFlight.digest === digest ? await inFlight.done : undefined);
+        // 4. message
+        const checked = checkMessage({ route, receiver: identity, method, path, body, parseError, signer, findings }, { codes: this.opts.codes, validator: this.opts.validator, release: this.release, skewSeconds: this.skewSeconds, now: () => this.now() });
+        replyContext = checked.context;
+        validUntilMs = checked.validUntilMs;
+        // 5. replay
+        storeKey = `${signer.subscriberId}|${identity.subscriberId}|${route.action}|${String(replyContext["message_id"])}`;
+        const prior = await this.replays.lookup(storeKey, digest, String(replyContext["message_id"]), this.opts.codes);
         if (prior) {
-          if (prior.digest === digest) {
-            findings.push({ severity: "info", code: "REPLAY", message: `repeated message_id; the original response (exchange #${prior.seq}) is replayed` });
-            finish(prior.status, prior.body, { action: route.action, replayOf: prior.seq, ...this.ids(c) }, text);
-            return;
-          }
-          throw new Rejection(this.opts.codes.transport("MESSAGE_ID_REUSED"), `message_id ${String(c["message_id"])} was used with a different body (exchange #${prior.seq})`, "/context/message_id");
+          findings.push({ severity: "info", code: "REPLAY", message: `repeated message_id; the original response (exchange #${prior.seq}) is replayed` });
+          return finish(prior.status, prior.body, { action: route.action, replayOf: prior.seq, ...this.ids(replyContext) }, text);
         }
-        if (inFlight && inFlight.digest !== digest) {
-          throw new Rejection(this.opts.codes.transport("MESSAGE_ID_REUSED"), `message_id ${String(c["message_id"])} is being processed with a different body`, "/context/message_id");
-        }
-        // The deployment's own checks (session settings: protocol rules, time, history).
-        const refused = this.opts.policy?.check ? await this.opts.policy.check({ receiver: identity, route, body: body!, context: c, signerId: signer.subscriberId }) : undefined;
+        // 6. policy
+        const refused = this.opts.policy?.check ? await this.opts.policy.check({ receiver: identity, route, body: body!, context: replyContext, signerId: signer.subscriberId }) : undefined;
         if (refused) throw new Rejection(this.opts.codes.transport(refused.transport), refused.message, refused.fieldPath);
-      }
-      if (storeKey) {
-        const done = new Promise<Stored | undefined>((r) => (settle = r));
-        this.pending.set(storeKey, { digest, done });
+        this.replays.reserve(storeKey, digest);
         reserved = storeKey;
       }
 
+      // 7. handler
       let outcome: InboundOutcome;
       try {
         const query = Object.fromEntries(new URL(fullUrl, "https://localhost").searchParams);
@@ -348,52 +230,19 @@ export class FdEdge {
         throw new Rejection(this.opts.codes.transport("INTERNAL_ERROR"), "the workbench could not produce an answer");
       }
 
-      if (outcome.kind === "nack") {
-        const code = this.opts.codes.get(outcome.code);
-        if (!code) {
-          findings.push({ severity: "error", code: "WORKBENCH_DEFECT", message: `the simulator named an uncatalogued code ${outcome.code}` });
-          throw new Rejection(this.opts.codes.transport("INTERNAL_ERROR"), "the workbench could not produce an answer");
-        }
-        throw new Rejection(code, outcome.message, outcome.fieldPath);
-      }
-      let status: number;
-      let out: JsonObject;
-      if (outcome.kind === "sync") {
-        out = outcome.body;
-        out["context"] = method === "GET" ? replyContext : { ...replyContext, timestamp: istTimestamp(this.now()) };
-        const env = isObj(out["fdEnvelope"]) ? (out["fdEnvelope"] as JsonObject) : (out["fdEnvelope"] = {});
-        if (method === "GET") delete env["inReplyTo"];
-        else env["inReplyTo"] = replyContext["message_id"] as string;
-        const check = this.opts.validator.validateAt(route.responseSchema!, out);
-        if (!check.valid) {
-          const first = firstSchemaError(check.errors);
-          findings.push({ severity: "error", code: "WORKBENCH_DEFECT", message: `the workbench's own answer is invalid: ${first.message}`, fieldPath: first.fieldPath });
-          throw new Rejection(this.opts.codes.transport("INTERNAL_ERROR"), "the workbench produced an invalid answer");
-        }
-        status = 200;
-      } else {
-        out = { context: replyContext, message: { ack: { status: "ACK" } } };
-        status = outcome.kind === "async" ? 202 : 200;
-        for (const plan of outcome.followUps ?? []) this.schedule(identity.role, plan);
-      }
-      const outText = JSON.stringify(out);
-      const ex = this.ids(method === "GET" ? replyContext : ctx);
-      finish(status, outText, { action: route.action, ...ex }, text);
+      // 8. answer
+      const out = answer(route, method, replyContext, outcome, findings, { codes: this.opts.codes, validator: this.opts.validator, now: () => this.now() });
+      for (const plan of out.followUps) this.schedule(identity.role, plan);
+      const outText = JSON.stringify(out.body);
+      finish(out.status, outText, { action: route.action, ...this.ids(method === "GET" ? replyContext : ctx) }, text);
       if (storeKey) {
-        const stored = { digest, status, body: outText, seq: this.lastSeq(), validUntilMs };
-        this.sweep();
-        this.seen.set(storeKey, stored);
-        this.pending.delete(storeKey);
+        this.replays.commit(storeKey, { digest, status: out.status, body: outText, seq: this.lastSeq(), validUntilMs });
         reserved = undefined;
-        settle(stored);
       }
     } catch (e) {
       // A rejected message stores nothing, so a retry is checked afresh; a concurrent duplicate
       // waiting on this one is released and processed on its own.
-      if (reserved) {
-        this.pending.delete(reserved);
-        settle(undefined);
-      }
+      if (reserved) this.replays.release(reserved);
       if (!(e instanceof Rejection)) throw e;
       findings.push({ severity: "error", code: e.code.code, message: e.message, ...(e.fieldPath ? { fieldPath: e.fieldPath } : {}) });
       const echo = method === "GET" && signerRecord ? this.getContext(route, identity, signerRecord) : (ctx ?? {});
