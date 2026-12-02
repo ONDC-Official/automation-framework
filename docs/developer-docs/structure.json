@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "label": "About ONDC",
+      "pages": [
+        "about-ondc",
+        "key-concepts",
+        "how-ondc-works",
+        "roles-and-participants"
+      ]
+    },
+    {
+      "label": "Protocol",
+      "pages": [
+        "protocol-context",
+        "protocol-message-ids",
+        "protocol-api-calls",
+        "protocol-ack-nack",
+        "protocol-subscription"
+      ]
+    },
+    {
+      "label": "ONDC Infra",
+      "subgroups": [
+        {
+          "label": "Shared Infra",
+          "pages": [
+            "workbench",
+            "network-observability"
+          ]
+        },
+        {
+          "label": "Core Infra",
+          "pages": [
+            "registry",
+            "gateway",
+            "gcr",
+            "payment-assurance"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "ONDC Security",
+      "pages": [
+        "signing-and-verification"
+      ]
+    },
+    {
+      "label": "Reference",
+      "pages": [
+        "api-reference",
+        "error-codes",
+        "city-state-codes",
+        "ondc-FAQs"
+      ]
+    }
+  ]
+}
