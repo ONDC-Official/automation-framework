@@ -809,6 +809,30 @@ describe("end to end: each flow in each role it tests", { concurrency: false }, 
     }
   }
 
+  it("testing mode keeps working after the website's base URL changes (sessions on the old origin stay remembered)", { timeout: 90_000 }, async () => {
+    const f = flows.find((x) => x.id === "fd_booking")!;
+    const OTHER = "http://workbench.internal/api-service/ONDC:FIS14:FD/0.1.4";
+    for (const base of [TESTING, OTHER]) {
+      const bap = testingSession("BAP", `${base}/buyer`);
+      const bpp = testingSession("BPP", `${base}/seller`);
+      const tx = randomUUID();
+      try {
+        const b = await wbCall("POST", "/mock/flows/new", { session_id: bpp, flow_id: f.id, transaction_id: tx });
+        assert.match(String(b["message"]), /waiting for the investor-app session to start/, JSON.stringify(b));
+        const a = await wbCall("POST", "/mock/flows/new", { session_id: bap, flow_id: f.id, transaction_id: randomUUID() });
+        assert.equal(a["message"], "Mock Service is now listening for the next action", JSON.stringify(a));
+        await settle(bpp, f.id, "DEPOSIT_ISSUER", tx, f);
+        await settle(bap, f.id, "INVESTOR_APP", tx, f);
+        const flowTx = (sid: string) => (JSON.parse(redis.data.get(sid)!) as { flowMap: Record<string, string> }).flowMap[f.id];
+        assert.equal(flowTx(bap), tx, `${base}: the investor-app session has the transaction`);
+        assert.equal(flowTx(bpp), tx, `${base}: the issuer session has the transaction`);
+      } finally {
+        redis.data.delete(`${base}/buyer`);
+        redis.data.delete(`${base}/seller`);
+      }
+    }
+  });
+
   it("the workbench's own state survives a restart: issuer, engine and replays come back from Redis, and flows carry on", { timeout: 120_000 }, async () => {
     await runFlow("fd_booking", "INVESTOR_APP");
     const before = { issuer: wb.parts().issuer!.snapshot(), engine: wb.workbench!.snapshot() };

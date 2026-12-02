@@ -256,6 +256,8 @@ export class WorkbenchEngine {
     return this.o.redis.setJson(`FLOW_STATUS_${tx}::${sub}`, { status }, FLOW_STATUS_TTL);
   }
   private remember(sessionId: string, s: SessionCache) {
+    // Most recently active last: sessionAt prefers it among testing-mode sessions.
+    this.sessions.delete(s.subscriberUrl);
     this.sessions.set(s.subscriberUrl, { sessionId, npType: s.npType });
     if (s.subscriberId) this.urlOfSigner.set(s.subscriberId, s.subscriberUrl);
     const own = this.ownParticipant(s.subscriberUrl);
@@ -269,13 +271,19 @@ export class WorkbenchEngine {
     return this.o.parts().identities[m[1] === "seller" ? "DEPOSIT_ISSUER" : "INVESTOR_APP"];
   }
 
-  /** The session whose participant is at `url`: its subscriber URL, or in testing mode the workbench's own part it names. */
+  /**
+   * The session whose participant is at `url`: its subscriber URL, or in testing mode the workbench's own part it names.
+   * Testing-mode sessions on another origin (the website's VITE_BASE_URL changed) stay remembered, and all of them name
+   * the same own part, so the most recently active one is taken, not the first ever seen.
+   */
   private sessionAt(url: string): string | undefined {
-    for (const sub of this.sessions.keys()) {
+    const subs = [...this.sessions.keys()];
+    const exact = subs.find((sub) => uriWithin(url, sub));
+    if (exact) return exact;
+    return subs.reverse().find((sub) => {
       const own = this.ownParticipant(sub);
-      if (uriWithin(url, sub) || (own && uriWithin(url, own.uri))) return sub;
-    }
-    return undefined;
+      return own !== undefined && uriWithin(url, own.uri);
+    });
   }
 
   /** The session gains a transaction for a flow (api-service's part). */
