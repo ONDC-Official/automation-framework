@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FD Workbench</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dd; --accent:#1f5fbf; --ok:#1d7a46; --warn:#9a6400; --err:#b3261e; --code:#f1f0ec; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --panel:#1e1e1c; --ink:#ecebe6; --muted:#a3a29b; --line:#33322f; --accent:#7aa7ff; --ok:#5ccf8a; --warn:#e0b050; --err:#ff8a80; --code:#262624; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:16px 20px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; }
+  header .tag { color:var(--muted); font-size:12px; }
+  main { display:grid; grid-template-columns:minmax(320px, 440px) 1fr; gap:16px; padding:16px 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:16px; }
+  h2 { font-size:14px; margin:0 0 10px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
+  input, select, textarea { width:100%; font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:5px; background:var(--bg); color:var(--ink); }
+  textarea { font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; min-height:220px; }
+  button { font:inherit; padding:6px 12px; border-radius:5px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; margin-top:10px; }
+  button.secondary { background:transparent; color:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td, th { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  code, pre { font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--code); border-radius:4px; }
+  code { padding:1px 4px; word-break:break-all; }
+  pre { padding:8px; overflow:auto; max-height:360px; white-space:pre-wrap; word-break:break-word; }
+  .muted { color:var(--muted); }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
+  .row { cursor:pointer; } .row:hover { background:var(--code); }
+  .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .pill { display:inline-block; font-size:11px; padding:0 6px; border-radius:9px; border:1px solid currentColor; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FD Workbench</h1>
+  <span class="tag" id="spec"></span>
+  <span class="tag">Answers come from the spec's worked examples, personalised to your identifiers. They are schema-valid; their figures are not yet computed.</span>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>The workbench</h2>
+      <div id="identities" class="muted">Loading…</div>
+      <p class="note">Registry lookup: <code id="lookup"></code></p>
+    </section>
+    <section>
+      <h2>Register your app</h2>
+      <label>Role your app plays</label>
+      <select id="p-role"><option value="INVESTOR_APP">Investor app (the workbench plays the issuer and the index)</option><option value="DEPOSIT_ISSUER">Deposit issuer (the workbench plays the investor app)</option></select>
+      <label>subscriber_id</label><input id="p-id" placeholder="fd.myapp.in">
+      <label>ukId (unique_key_id)</label><input id="p-uk" placeholder="k1">
+      <label>signing_public_key (Base64, 32 bytes)</label><input id="p-key">
+      <label>subscriber_url (your base URI, https://…/fd/v0.1)</label><input id="p-url" placeholder="https://localhost:9443/fd/v0.1">
+      <button id="p-save">Register</button>
+      <div id="p-out" class="note"></div>
+      <div id="participants" class="note"></div>
+    </section>
+    <section>
+      <h2>Send from the workbench</h2>
+      <label>Action</label><select id="s-action"></select>
+      <label>To</label><select id="s-to"></select>
+      <div id="s-params"></div>
+      <label>Body <span class="muted" id="s-source"></span></label>
+      <textarea id="s-body" spellcheck="false"></textarea>
+      <p class="note">The workbench sets <code>context</code> (ids, URIs, message_id, timestamp, ttl) and signs the message.</p>
+      <button id="s-send">Send</button>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Exchanges <span class="muted" id="count"></span></h2>
+      <table><thead><tr><th>#</th><th>Dir</th><th>Action</th><th>Status</th><th>Findings</th></tr></thead><tbody id="log"></tbody></table>
+    </section>
+    <section id="detail-box" hidden>
+      <h2>Exchange <span id="detail-title"></span></h2>
+      <div id="detail"></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+// The control token: embedded when this browser is on the workbench's machine, otherwise asked for once.
+const embedded = "__FD_CONTROL_TOKEN__";
+let token = embedded || sessionStorage.getItem("fd-control-token") || "";
+if (!token) { token = (prompt("The workbench's control token (in <state>/control-token):") || "").trim(); sessionStorage.setItem("fd-control-token", token); }
+const api = async (path, opts = {}) => {
+  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), "x-fd-control-token": token } });
+  if (r.status === 401) { sessionStorage.removeItem("fd-control-token"); alert("The control token was refused. Reload and enter it again."); }
+  return r.json();
+};
+const withToken = (path) => path + (path.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let actions = [], participants = [], exchanges = [];
+
+async function loadInfo() {
+  const info = await api("/control/info");
+  $("spec").textContent = `ONDC:FIS14:FD ${info.spec.version} · spec ${info.spec.sha256.slice(0, 12)}`;
+  $("lookup").textContent = info.registry.lookup;
+  $("identities").innerHTML = "<table>" + info.workbench.map((w) =>
+    `<tr><td><b>${esc(w.role)}</b><br><code>${esc(w.subscriber_id)}</code> · ukId <code>${esc(w.ukId)}</code><br>subscriber_url <code>${esc(w.subscriber_url)}</code><br>key <code>${esc(w.signing_public_key)}</code></td></tr>`).join("") + "</table>" +
+    (info.tls ? `<p class="note">Self-signed certificate: <code>${esc(info.tls.certificate)}</code></p>` : "");
+}
+async function loadParticipants() {
+  participants = await api("/control/participants");
+  $("participants").innerHTML = participants.length ? "Registered: " + participants.map((p) => `<code>${esc(p.subscriber_id)}</code> (${esc(p.role)})`).join(", ") : "No app registered yet.";
+  fillTargets();
+}
+async function loadActions() {
+  actions = (await api("/control/actions")).filter((a) => (a.sender === "INVESTOR_APP" || a.sender === "DEPOSIT_ISSUER") && a.kind !== "callback");
+  $("s-action").innerHTML = actions.map((a) => `<option value="${a.action}">${a.action} — ${a.method} ${a.path} (${a.sender === "INVESTOR_APP" ? "to your issuer" : "to your investor app"})</option>`).join("");
+  await pickAction();
+}
+function fillTargets() {
+  const a = actions.find((x) => x.action === $("s-action").value);
+  const list = participants.filter((p) => !a || p.role === a.receiver);
+  $("s-to").innerHTML = list.length ? list.map((p) => `<option>${esc(p.subscriber_id)}</option>`).join("") : `<option value="">Register an app playing ${a ? a.receiver : ""} first</option>`;
+}
+async function pickAction() {
+  const a = actions.find((x) => x.action === $("s-action").value);
+  if (!a) return;
+  $("s-params").innerHTML = a.pathParams.map((p) => `<label>${p}</label><input data-param="${p}">`).join("");
+  $("s-source").textContent = a.method === "POST" ? `template: ${a.request}` : "(a GET has no body)";
+  $("s-body").value = a.method === "POST" ? JSON.stringify(await api("/control/compose/" + a.action), null, 2) : "";
+  $("s-body").disabled = a.method !== "POST";
+  fillTargets();
+}
+$("s-action").onchange = pickAction;
+$("s-send").onclick = async () => {
+  const params = {};
+  document.querySelectorAll("[data-param]").forEach((i) => (params[i.dataset.param] = i.value));
+  let body;
+  if (!$("s-body").disabled) { try { body = JSON.parse($("s-body").value); } catch (e) { alert("Body is not JSON: " + e.message); return; } }
+  const r = await api("/control/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: $("s-action").value, to: $("s-to").value, params, body }) });
+  if (r.error) alert(r.error);
+};
+$("p-save").onclick = async () => {
+  const r = await api("/control/participants", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+    role: $("p-role").value, subscriber_id: $("p-id").value.trim(), ukId: $("p-uk").value.trim(), signing_public_key: $("p-key").value.trim(), subscriber_url: $("p-url").value.trim() }) });
+  $("p-out").innerHTML = r.error ? `<span class="err">${esc(r.error)}</span>` : `<span class="ok">Registered.</span> ${r.warning ? `<span class="warn">${esc(r.warning)}</span>` : ""}`;
+  loadParticipants();
+};
+function sev(e) { return e.findings.some((f) => f.severity === "error") ? "err" : e.findings.some((f) => f.severity === "warning") ? "warn" : "ok"; }
+function renderLog() {
+  $("count").textContent = `(${exchanges.length})`;
+  $("log").innerHTML = exchanges.slice().reverse().map((e) => `<tr class="row" data-seq="${e.seq}"><td>${e.seq}</td><td>${e.direction === "in" ? "→ in" : "← out"}</td><td>${esc(e.action ?? e.url)}${e.replayOf ? ' <span class="pill">replay</span>' : ""}</td><td>${e.status ?? "—"}</td><td class="${sev(e)}">${e.findings.length ? esc(e.findings.map((f) => f.code).join(", ")) : "ok"}</td></tr>`).join("");
+  document.querySelectorAll(".row").forEach((r) => (r.onclick = () => show(Number(r.dataset.seq))));
+}
+const pretty = (t) => { try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return t; } };
+function show(seq) {
+  const e = exchanges.find((x) => x.seq === seq); if (!e) return;
+  $("detail-box").hidden = false;
+  $("detail-title").textContent = `#${e.seq} · ${e.direction} · ${e.action ?? ""}`;
+  $("detail").innerHTML = `<p><code>${esc(e.method)} ${esc(e.url)}</code> → ${e.status ?? "no answer"} in ${e.durationMs} ms</p>` +
+    (e.findings.length ? "<ul>" + e.findings.map((f) => `<li class="${f.severity === "error" ? "err" : f.severity === "warning" ? "warn" : "muted"}"><b>${esc(f.code)}</b> ${esc(f.message)}${f.fieldPath ? ` <code>${esc(f.fieldPath)}</code>` : ""}</li>`).join("") + "</ul>" : '<p class="ok">No findings.</p>') +
+    (e.authorization ? `<label>Authorization</label><pre>${esc(e.authorization)}</pre>` : "") +
+    `<label>Request</label><pre>${esc(pretty(e.requestBody) || "(empty)")}</pre><label>Response</label><pre>${esc(pretty(e.responseBody) || "(none)")}</pre>`;
+}
+async function start() {
+  await loadInfo(); await loadActions(); await loadParticipants();
+  exchanges = await api("/control/exchanges"); renderLog();
+  const es = new EventSource(withToken("/control/events"));
+  es.onmessage = (m) => { exchanges.push(JSON.parse(m.data)); renderLog(); };
+}
+start();
+</script>
+</body>
+</html>

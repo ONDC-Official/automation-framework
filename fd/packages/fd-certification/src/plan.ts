@@ -25,7 +25,7 @@
  * Scenarios (an issuer only; they play the investor app against it): each playable scenario
  * whose action groups are declared, whose servicing types are supported and, for the
  * existing-customer check, where etbCheckSupported is declared. A scenario that moves the
- * business clock, or uses the spec's worked deposit, runs only against the playground's own
+ * business clock, or uses the spec's worked deposit, runs only against the workbench's own
  * issuer and is excluded, saying so.
  *
  * The investor-app conformance pack (an investor app only): IA-1 to IA-7, sent as the first
@@ -99,8 +99,8 @@ export function buildPlan(d: Declaration, role: CertifiedRole, routes: Route[], 
       if (missing.length > 0) excluded = `needs ${missing.join(" and ")}, not declared`;
       else if (unsupported.length > 0) excluded = `sends ${unsupported.join(" and ")}, not in servicingActionsSupported`;
       else if (n.etb && caps["etbCheckSupported"] !== true) excluded = "needs etbCheckSupported, not declared";
-      else if (n.ownIssuer === "clock") excluded = "moves the business clock: runs only against the playground's own issuer";
-      else if (n.ownIssuer === "worked deposit") excluded = "uses the spec's worked deposit and scheme figures: runs only against the playground's own issuer";
+      else if (n.ownIssuer === "clock") excluded = "moves the business clock: runs only against the workbench's own issuer";
+      else if (n.ownIssuer === "worked deposit") excluded = "uses the spec's worked deposit and scheme figures: runs only against the workbench's own issuer";
       if (excluded) items.push({ id, kind: "scenario", requirement: "excluded", note: excluded });
       else items.push({ id, kind: "scenario", requirement: "required", note: s.coverage === "partial" ? `partial: ${s.note}` : s.note });
     }

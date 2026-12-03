@@ -68,7 +68,7 @@ Always checked, on every step (protocol rules, so no flow has to ask): a request
 refusal is not refused; a quote hashes to its own termsDigest and every quoteDigest a message echoes
 (message, application, deposit) is its quote's termsDigest; a replayed request (`retry`) gets the
 original answer unchanged. A failed check makes the step ERROR on the
-website's flow screen (`apps/playground/src/workbench/judge.ts`).
+website's flow screen (`apps/fd-workbench/src/validations/l2/judge.ts`).
 
 **The generated parts** describe the protocol the way every domain's build does, so the website's
 Developer Guide and Protocol Playground show FD's fields, action graph and rules like any domain's.

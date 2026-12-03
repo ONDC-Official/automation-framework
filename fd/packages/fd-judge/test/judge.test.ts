@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Exchange } from "@ondc-fd/fd-edge";
+import type { Exchange } from "@ondc-fd/fd-transport";
 import { loadRouteTable } from "@ondc-fd/fd-routes";
 import { judge, maskJson, maskText, measurableSla, reportHtml } from "../src/index.ts";
 

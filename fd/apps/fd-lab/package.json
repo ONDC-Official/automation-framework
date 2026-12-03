@@ -1,0 +1,22 @@
+{
+  "name": "@ondc-fd/lab",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Developer tools around the FD workbench, kept out of it: the console, sending by hand, the demo, certification scenarios, the coverage sweep, the investor-app pack, the judge's report, the test clock, keygen and sign. Plugged into a workbench with `npm run lab`; none of it is on the website's path.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ondc-fd/fd-calculations": "0.0.0",
+    "@ondc-fd/fd-errors": "0.0.0",
+    "@ondc-fd/fd-issuer-model": "0.0.0",
+    "@ondc-fd/fd-judge": "0.0.0",
+    "@ondc-fd/fd-scenarios": "0.0.0",
+    "@ondc-fd/fd-schemas": "0.0.0",
+    "@ondc-fd/fd-signing": "0.0.0",
+    "@ondc-fd/fd-templates": "0.0.0",
+    "@ondc-fd/fd-transport": "0.0.0",
+    "@ondc-fd/workbench": "0.0.0"
+  }
+}

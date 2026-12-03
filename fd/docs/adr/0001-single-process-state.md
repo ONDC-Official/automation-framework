@@ -8,19 +8,19 @@ shape), so the choice of Redis/Mongo is still open and does not block certificat
 ## Context
 
 The HLD's FD stack (option C) keeps durable state in shared stores: replay and idempotency
-records in Redis, and evidence, sessions, runs and verdicts in Mongo. It runs fd-edge as a
+records in Redis, and evidence, sessions, runs and verdicts in Mongo. It runs fd-transport as a
 service any number of instances can share.
 
 Phases 3 to 7 built something different. Everything runs in one Node process
-(`apps/playground`), and its state is:
+(`apps/fd-workbench`), and its state is:
 
 | State | Where it lives now | Lost on restart? |
 |---|---|---|
-| Replay and idempotency records (`sender\|recipient\|action\|message_id`) | fd-edge memory; pruned once `ttl` + clock skew has passed | Yes. A copy that arrives after a restart and within its ttl is processed again. |
+| Replay and idempotency records (`sender\|recipient\|action\|message_id`) | fd-transport memory; pruned once `ttl` + clock skew has passed | Yes. A copy that arrives after a restart and within its ttl is processed again. |
 | Applications, quotes, consents, deposits, servicing requests, grievances | `IssuerModel` memory | Yes. After a restart the issuer holds only the worked deposit and refuses everything else with `FD-PROTOCOL-9111`. |
-| Registered participants | `.playground/participants.json` | No |
-| Signing keys, control token and TLS key (0600), TLS certificate | `.playground/` | No |
-| Evidence | memory (last 2000) plus `.playground/evidence.jsonl`, masked | The file stays |
+| Registered participants | `.fd-workbench/participants.json` | No |
+| Signing keys, control token and TLS key (0600), TLS certificate | `.fd-workbench/` | No |
+| Evidence | memory (last 2000) plus `.fd-workbench/evidence.jsonl`, masked | The file stays |
 | Scenario and pack results, for reports | memory | Yes |
 | Sessions and runs | none: a report judges a participant over a `since` window | n/a |
 
@@ -28,7 +28,7 @@ Phases 3 to 7 built something different. Everything runs in one Node process
 
 The phases so far had to prove the protocol was implemented exactly: signing byte-identical to
 ONDC's SDK, all 134 reference figures, the spec's guard order, 29 certification scenarios. One
-process with no external services made that quick to test: every test starts a fresh playground
+process with no external services made that quick to test: every test starts a fresh workbench
 in about a second, and CI needs nothing but Node.
 
 ## The decision needed
@@ -54,7 +54,7 @@ Options:
   Redis/Mongo ones for the hosted workbench. Add a session/run model: a run has an id, a
   participant, a start and end, and its evidence and verdict are stored against it.
   *Recommended.* It is the HLD's design, and the interfaces keep the tests as fast as now.
-- **B. One instance per participant session.** Start a playground per session and keep it
+- **B. One instance per participant session.** Start a workbench per session and keep it
   single-process. Simple, but restarts still lose state and it does not scale.
 - **C. Keep it local only.** Ship the workbench as a tool participants run themselves, and drop
   the hosted phase 9. This contradicts the HLD and decision 3 (login → session → `/fd/*`).

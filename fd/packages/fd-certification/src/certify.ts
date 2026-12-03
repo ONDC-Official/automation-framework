@@ -15,8 +15,8 @@
  * REFUSED decision supersedes an older VALID one, because it describes the participant as it is now.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { jcs } from "@ondc-fd/fd-engine";
-import { signBytes, verifyBytes } from "@ondc-fd/fd-wire";
+import { jcs } from "@ondc-fd/fd-calculations";
+import { signBytes, verifyBytes } from "@ondc-fd/fd-signing";
 import type { Declaration } from "./declaration.ts";
 import { keyIdOf } from "./keys.ts";
 import type { NetworkAdminKey } from "./keys.ts";

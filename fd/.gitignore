@@ -1,6 +1,8 @@
 node_modules/
 *.log
 .DS_Store
+.fd-workbench/
+# The old state folder (private keys, control token): kept ignored so it is never committed.
 .playground/
 .trace/
 .participant/

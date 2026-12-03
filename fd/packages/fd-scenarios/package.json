@@ -8,10 +8,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ondc-fd/fd-edge": "0.0.0",
-    "@ondc-fd/fd-engine": "0.0.0",
+    "@ondc-fd/fd-transport": "0.0.0",
+    "@ondc-fd/fd-calculations": "0.0.0",
     "@ondc-fd/fd-errors": "0.0.0",
-    "@ondc-fd/fd-simulator": "0.0.0",
-    "@ondc-fd/fd-wire": "0.0.0"
+    "@ondc-fd/fd-issuer-model": "0.0.0",
+    "@ondc-fd/fd-signing": "0.0.0"
   }
 }

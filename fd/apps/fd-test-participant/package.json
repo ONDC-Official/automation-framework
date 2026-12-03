@@ -1,0 +1,14 @@
+{
+  "name": "@ondc-fd/test-participant",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The FD test participant: plays the participant under test (issuer or investor app) in FD's flows against the FD workbench, with its own page. A second workbench with its own subscriber ids and keys.",
+  "type": "module",
+  "dependencies": {
+    "@ondc-fd/fd-routes": "0.0.0",
+    "@ondc-fd/fd-templates": "0.0.0",
+    "@ondc-fd/fd-transport": "0.0.0",
+    "@ondc-fd/lab": "0.0.0",
+    "@ondc-fd/workbench": "0.0.0"
+  }
+}

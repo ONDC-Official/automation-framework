@@ -3,7 +3,7 @@
  * and the exchanges it rests on, the scenarios, coverage, and every exchange with its bodies
  * masked. Also the JSON it is built from.
  */
-import type { Exchange } from "@ondc-fd/fd-edge";
+import type { Exchange } from "@ondc-fd/fd-transport";
 import type { Check, ScenarioOutcome, Verdict } from "./judge.ts";
 import { maskExchange } from "./mask.ts";
 

@@ -1,12 +1,12 @@
 /**
  * The Network Admin signing key. It lives only here, in its own file (0600), never in the
- * playground's participant keys: the workbench's roles sign messages, the Network Admin signs
+ * workbench's participant keys: the workbench's roles sign messages, the Network Admin signs
  * certificates.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { generateKeyPair } from "@ondc-fd/fd-wire";
+import { generateKeyPair } from "@ondc-fd/fd-signing";
 
 export interface NetworkAdminKey {
   /** `na-` and the first 16 hex of the public key's SHA-256: changes whenever the key does. */

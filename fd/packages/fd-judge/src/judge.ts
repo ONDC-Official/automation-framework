@@ -24,7 +24,7 @@
  * The actions it must take part in are its role's, in the action groups it declares
  * (`actionGroups`; all of them when it declares none).
  */
-import type { Exchange } from "@ondc-fd/fd-edge";
+import type { Exchange } from "@ondc-fd/fd-transport";
 import type { Route } from "@ondc-fd/fd-routes";
 
 export type Outcome = "pass" | "fail" | "info" | "not-run";

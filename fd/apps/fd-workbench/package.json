@@ -1,0 +1,23 @@
+{
+  "name": "@ondc-fd/workbench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The FD workbench: FD's api-service, mock service and report service for the website, and FD's counterparty (issuer, index, investor app) on one HTTPS origin, with a mock Registry and a console.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ondc-fd/fd-certification": "0.0.0",
+    "@ondc-fd/fd-transport": "0.0.0",
+    "@ondc-fd/fd-calculations": "0.0.0",
+    "@ondc-fd/fd-errors": "0.0.0",
+    "@ondc-fd/fd-judge": "0.0.0",
+    "@ondc-fd/fd-routes": "0.0.0",
+    "@ondc-fd/fd-scenarios": "0.0.0",
+    "@ondc-fd/fd-schemas": "0.0.0",
+    "@ondc-fd/fd-issuer-model": "0.0.0",
+    "@ondc-fd/fd-templates": "0.0.0",
+    "@ondc-fd/fd-signing": "0.0.0"
+  }
+}

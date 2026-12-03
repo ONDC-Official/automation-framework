@@ -5,7 +5,7 @@
  *
  *   automated       every outcome the scenario names is checked by the runner
  *   partial         the runner checks part of it; `note` says what is not modelled yet
- *   needs-feature   the playground issuer does not model what it needs yet; `note` says what
+ *   needs-feature   the workbench issuer does not model what it needs yet; `note` says what
  *   investor-app    it tests an investor app's own behaviour, which the protocol cannot observe
  *                   from outside (de-duplication, keeping the highest version): needs a person
  *   out-of-scope    it needs the ONDC gateway (phase 10)
@@ -22,7 +22,7 @@ export interface ScenarioInfo {
   coverage: Coverage;
   /** What is checked, or what is missing. */
   note: string;
-  /** Moves the issuer's business clock: runs only against the playground's own issuer. */
+  /** Moves the issuer's business clock: runs only against the workbench's own issuer. */
   needsClock?: boolean;
   /** Needs a PAN the issuer under test knows (RunTarget.knownPan); skipped without one. */
   needsKnownPan?: boolean;
@@ -40,7 +40,7 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
   7: { coverage: "partial", note: "Create, kyc_initiate, then application_resume with the resumeToken alone returns the same application (id, version, state), a nextAction that is an x-fd-action, and refuses another token. KYC_PENDING itself is not modelled (kyc_initiate is accepted), and that the app resumes on another device is internal to the app." },
   8: { coverage: "needs-feature", note: "Document review and on_action_required (RESUBMIT_DOCUMENT) are not modelled." },
   9: { coverage: "needs-feature", note: "Issuer-hosted KYC and its server leg (on_kyc_status) are not modelled." },
-  10: { coverage: "needs-feature", note: "Payment failure on the rails is not modelled: the playground realises every accepted payment (P-4)." },
+  10: { coverage: "needs-feature", note: "Payment failure on the rails is not modelled: the workbench realises every accepted payment (P-4)." },
   11: { coverage: "needs-feature", note: "VKYC windows, REFUND_PENDING and on_refund_status are not modelled." },
   12: { coverage: "investor-app", note: "Redelivering on_deposit_booked is easy; that the app keeps one deposit, one row and one notification is internal to the app." },
   13: { coverage: "needs-feature", note: "Lifecycle events (INTEREST_PAYOUT_FAILED) are not modelled." },
@@ -50,7 +50,7 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
   17: { coverage: "automated", note: "A body changed after signing is refused with FD-PROTOCOL-9103." },
   18: { coverage: "automated", note: "A message past timestamp + ttl is refused with FD-PROTOCOL-9105." },
   19: { coverage: "automated", note: "eligibility_check with no consent, and with a consent for another purpose, is refused with a CONSENT class error and changes nothing; with an ELIGIBILITY_CHECK consent naming the issuer it is answered." },
-  20: { coverage: "needs-feature", note: "Booking terms are fixed by the quote in the playground, so a booking at another rate cannot be attempted through the protocol yet." },
+  20: { coverage: "needs-feature", note: "Booking terms are fixed by the quote in the workbench, so a booking at another rate cannot be attempted through the protocol yet." },
   21: { coverage: "needs-feature", note: "The issuer does not validate nominations (appointeeForMinorNominee) yet." },
   22: { coverage: "needs-feature", note: "The issuer does not validate nominations or mark minors and appointees yet." },
   23: { coverage: "automated", note: "Five nominees are refused by the schema (maxItems 4) with a fieldPath, and nothing is recorded: never truncated." },
@@ -98,9 +98,9 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
  *   groups      the action groups it exercises (all must be declared)
  *   servicing   servicing request types it sends (all must be in servicingActionsSupported)
  *   etb         it needs etbCheckSupported (eligibility_check is sent only where declared)
- *   ownIssuer   why it runs only against the playground's own issuer: it moves the business
+ *   ownIssuer   why it runs only against the workbench's own issuer: it moves the business
  *               clock, or it uses the spec's worked deposit and the scheme's figures
- * Derived from the actions each scenario sends (see runner.ts). A catalogue test checks every
+ * Derived from the actions each scenario sends (see scenarios.ts). A catalogue test checks every
  * playable scenario has an entry.
  */
 export interface ScenarioNeeds {

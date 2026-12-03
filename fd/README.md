@@ -15,16 +15,17 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `packages/fd-routes` | The generated route table, its integrity check and a path matcher. |
 | `packages/fd-schemas` | The generated schema bundle and a validator for FD bodies. |
 | `packages/fd-errors` | The generated error catalogue, with lookup by code, by reason and by transport name. |
-| `packages/fd-templates` | A generated, schema-valid body for every action, for the playground. |
-| `packages/fd-wire` | ONDC signing (Ed25519 + BLAKE-512), byte-identical to ONDC's official SDK, and message time. |
-| `packages/fd-edge` | Serves every FD action at its spec path; checks signature, schema, context and idempotency; sends signed callbacks, webhooks and requests; keeps the evidence log. |
-| `packages/fd-engine` | The normative interest computation, withdrawal figures and the quote's `termsDigest`, in exact arithmetic. See `packages/fd-engine/README.md`. |
-| `packages/fd-simulator` | Plays the workbench's side of an exchange. The workbench issuer and index (`IssuerModel`) answer only from what they hold, computed by the engine; requests the workbench sends as investor app are composed from the templates. |
-| `apps/playground` | The FD playground: see below. |
+| `packages/fd-templates` | A generated, schema-valid body for every action, for the workbench. |
+| `packages/fd-signing` | ONDC signing (Ed25519 + BLAKE-512), byte-identical to ONDC's official SDK, and message time. |
+| `packages/fd-transport` | Serves every FD action at its spec path; checks signature, schema, context and idempotency; sends signed callbacks, webhooks and requests; keeps the evidence log. |
+| `packages/fd-calculations` | The normative interest computation, withdrawal figures and the quote's `termsDigest`, in exact arithmetic. See `packages/fd-calculations/README.md`. |
+| `packages/fd-issuer-model` | Plays the workbench's side of an exchange. The workbench issuer and index (`IssuerModel`) answer only from what they hold, computed by fd-calculations; requests the workbench sends as investor app are composed from the templates. |
+| `apps/fd-workbench` | **The FD workbench**: FD's api-service, mock service and report service for the website, and FD's counterparty (issuer, index, investor app), with a mock Registry. Layout, rules and "where to add X": `apps/fd-workbench/README.md`. |
+| `apps/fd-test-participant` | The test participant: plays the participant under test (issuer or investor app) against the workbench, with its own page. |
 | `packages/fd-scenarios` | The 60 certification scenarios: a catalogue saying honestly which run today, deliberate faults, and the runner. See below. |
 | `packages/fd-judge` | The judge: a verdict on a participant from the evidence, the HTML/JSON report, and personal-data masking. See below. |
 | `packages/fd-certification` | Certification: the plan from a participant's capability declaration, runs, the VALID or REFUSED decision signed with the Network Admin key, verification, lapse, waivers, appeals, go-live. See below. |
-| `apps/harness` | **The independent harness**: an FD counterparty built only from the pinned spec, sharing no code with the packages above. See below. |
+| `apps/fd-harness` | **The independent harness**: an FD counterparty built only from the pinned spec, sharing no code with the packages above. See below. |
 | `traceability/matrix.json` | Generated: every action, error code, PRD requirement, design principle, use case and certification scenario. |
 | `tools/spec-check` | Checks the spec for internal consistency. |
 | `tools/generate` | Writes everything under `generated/` and `traceability/`. Refuses while the spec check has an error. |
@@ -34,7 +35,7 @@ only from the pinned spec in `spec/`; nothing in here is hand-copied from it.
 | `tools/upstream-import` | Exports the protocol repository's corpus into `upstream/`. |
 | `reports/` | Generated reports. Do not edit. |
 
-Formats of everything generated: `FORMAT.md`. How to change anything (a flow, a check, an action, a rule, the protocol): `DEVELOPING.md`.
+Formats of everything generated: `docs/formats.md`. How to change anything (a flow, a check, an action, a rule, the protocol): `docs/developing.md`.
 
 ## Commands
 
@@ -56,19 +57,25 @@ npm run trace:ci        # coverage from .trace/ and the tags; fails below tools/
 
 Node 24 or later runs the TypeScript sources directly; there is no build step.
 
-## Playground
+## Running the workbench
 
 The workbench as **deposit issuer**, **index** and **investor app** on one HTTPS origin, with a
-Registry stub and a console. Point your app at it and it answers as the counterparty.
+Registry stub. Point your app at it and it answers as the counterparty.
+
+The developer tools are kept out of the workbench, in their own app, **`apps/fd-lab`**: the console,
+sending by hand, the demo, the certification scenarios, the coverage sweep, the investor-app pack, the
+judge's report, the test clock, keygen and sign. `npm run lab` starts the workbench with them plugged in;
+`npm run workbench` starts it without them (what the website uses).
 
 ```bash
-npm run playground                 # https://localhost:7443 — console at /
+npm run workbench           # https://localhost:7443 — the workbench alone (no console)
+npm run lab                 # the same, with fd-lab plugged in — console at /
 npm run participant         # a pretend participant (issuer + investor app) to register, on :7444
 npm run participant:drive   # its investor app sends its requests to the workbench issuer
-npm run playground:demo            # a built-in demo participant runs 23 checks against a fresh playground
-npm run playground:keygen          # a key pair for your app, as the Registry takes it
-npm run playground:sign -- --key <privateKey> --subscriber <id> --ukid <k> --body body.json
-npm run harness                    # the independent harness runs its journey against the playground on :7443
+npm run lab:demo            # a built-in demo participant runs 23 checks against a fresh workbench
+npm run lab:keygen          # a key pair for your app, as the Registry takes it
+npm run lab:sign -- --key <privateKey> --subscriber <id> --ukid <k> --body body.json
+npm run harness             # the independent harness runs its journey against the workbench on :7443
 ```
 
 | What | Where |
@@ -77,9 +84,9 @@ npm run harness                    # the independent harness runs its journey ag
 | Workbench as index | `https://localhost:7443/fd/v0.1/index` — `index.fd-workbench.local` |
 | Workbench as investor app (your app is an issuer) | `https://localhost:7443/fd/v0.1/investor-app` — `investor-app.fd-workbench.local` |
 | Registry lookup | `POST https://localhost:7443/registry/v2.0/lookup` with `{subscriber_id, ukId}` |
-| Console and control API | `https://localhost:7443/` and `/control/*` |
+| Control API (and, with `npm run lab`, the console) | `/control/*` (and `https://localhost:7443/`) |
 
-1. **Register your app** in the console (or `POST /control/participants`): its role,
+1. **Register your app** with `POST /control/participants` (or in fd-lab's console): its role,
    `subscriber_id`, `ukId`, signing public key and `subscriber_url` (its `https://…/fd/v0.1` base).
    Workbench keys are in `/control/info` and in the Registry lookup.
 2. **Call the workbench** at the spec's paths, signed as ONDC signs. A SYNC action is answered in
@@ -87,22 +94,22 @@ npm run harness                    # the independent harness runs its journey ag
    `{bap_uri}/on_<action>`. Every rejection is a `NACK` with a catalogued code: signature,
    schema (with `fieldPath`), action/path mismatch, expired `ttl`, wrong recipient or sender,
    `message_id` reused with another body, unknown signer, body over 8 MiB.
-3. **Or have the workbench call you** from the console: a request to your issuer, or a webhook
+3. **Or have the workbench call you** from fd-lab's console (`npm run lab`): a request to your issuer, or a webhook
    to your investor app. Its answer is checked against the spec. `POST /control/investor-app/run
    {"to": "<subscriber_id>"}` runs the investor-app conformance pack (below) against your app.
-4. **Watch** every exchange in the console, with what the workbench found wrong; the evidence is
-   also appended to `.playground/evidence.jsonl`.
+4. **Watch** every exchange in fd-lab's console, with what the workbench found wrong; the evidence is
+   also appended to `.fd-workbench/evidence.jsonl`.
 
 A repeated `message_id` with the same body gets the original response, concurrent duplicates
-included. The playground serves HTTPS with a self-signed certificate (`.playground/tls/`),
+included. The workbench serves HTTPS with a self-signed certificate (`.fd-workbench/tls/`),
 because the spec requires `https://` URIs, and accepts self-signed certificates when it calls
 you. It binds to 127.0.0.1.
 
 **The control API needs a token.** Every `/control/*` call except `GET /control/info` needs the
 header `x-fd-control-token` (or `?token=`, for links and the console's event stream). The token is
-made once and kept in `.playground/control-token` (mode 0600); the console served to a loopback
+made once and kept in `.fd-workbench/control-token` (mode 0600); fd-lab's console served to a loopback
 browser has it embedded, anyone else is asked for it. The harness reads it with
-`--control-token` or `FD_PLAYGROUND_CONTROL_TOKEN`.
+`--control-token` or `FD_CONTROL_TOKEN`.
 
 **The workbench's own identities are reserved.** `issuer.fd-workbench.local`,
 `index.fd-workbench.local` and `investor-app.fd-workbench.local` cannot be registered, replaced or
@@ -113,7 +120,7 @@ participant may declare its `actionGroups` when it registers; the judge then req
 engine, not copied from the examples:
 
 - `quote_request`: a binding quote priced from the issuer's rate card
-  (`packages/fd-simulator/fixtures/rate-card.source.json`, workbench data), with its
+  (`packages/fd-issuer-model/fixtures/rate-card.source.json`, workbench data), with its
   `termsDigest` and the issuer's signature over the digest bytes.
 - `application_create` and every version-guarded action: an application ledger. A request
   decided against another version gets `FD-PROTOCOL-0011`, a wrong `quoteDigest`
@@ -139,8 +146,8 @@ engine, not copied from the examples:
 
 The index lists only this issuer: its scheme, rate card and capability profile, and a computed
 `discovery_schemes_query` over its rate card (filters, sort, paging). Where the spec leaves an
-issuer's choice open, the playground's choice is named (P-1 to P-12, at the top of
-`packages/fd-simulator/src/issuer.ts`).
+issuer's choice open, the workbench's choice is named (P-1 to P-12, at the top of
+`packages/fd-issuer-model/src/issuer.ts`).
 
 **What it is not, yet.** Servicing requests are acknowledged and held, not executed (no
 withdrawal, closure or nominee change is carried out), and refunds, maturity and renewal, VKYC
@@ -157,27 +164,27 @@ catalogued in `packages/fd-scenarios`, each labelled honestly:
 |---|---|---|
 | automated | 22 | every outcome the scenario names is checked |
 | partial | 7 | part of it is checked; the catalogue says what is not modelled |
-| needs a feature | 28 | the playground issuer does not model it yet (KYC, refunds, renewals, nominee rules, executed withdrawals, grievance resolution) |
+| needs a feature | 28 | the workbench issuer does not model it yet (KYC, refunds, renewals, nominee rules, executed withdrawals, grievance resolution) |
 | needs a person | 2 | an investor app's internal behaviour (de-duplication, keeping the highest version) |
 | needs the gateway | 1 | phase 10 |
 
 ```bash
-npm run scenarios                     # the 29 playable scenarios against a fresh playground
-npm run scenarios -- --only 17,34     # chosen ones, with skipped ones explained
+npm run lab:scenarios                     # the 29 playable scenarios against a fresh workbench
+npm run lab:scenarios -- --only 17,34     # chosen ones, with skipped ones explained
 ```
 
-The runner plays the investor app against an issuer: the playground's own, or a participant
-issuer registered with it (`POST /control/scenarios/run {"numbers": [17, 34], "to": "<subscriber_id>"}`;
+The runner (fd-lab) plays the investor app against an issuer: the workbench's own, or a participant
+issuer registered with it (with `npm run lab`: `POST /control/scenarios/run {"numbers": [17, 34], "to": "<subscriber_id>"}`;
 `GET /control/scenarios` lists the catalogue). Scenario 2 (an existing customer) needs a PAN the
-issuer holds: the playground's own uses the worked journey's; for yours, add `"knownPan": "<PAN>"`.
+issuer holds: the workbench's own uses the worked journey's; for yours, add `"knownPan": "<PAN>"`.
 Scenarios that register a throwaway participant (52, 56) need your issuer to look keys up in the
-playground's Registry. Each scenario is a list of steps and stops at its
+workbench's Registry. Each scenario is a list of steps and stops at its
 first failed step; scenario 46 is judged last, over every rejection the run saw.
 
-- **Test clock.** `POST /control/clock {"advance": "PT46M"}` moves the playground issuer's
+- **Test clock.** `POST /control/clock {"advance": "PT46M"}` moves the workbench issuer's
   business time (quote expiry, value dates, previews); `{"reset": true}` returns it. Message
   timestamps and ttl checks stay on real time, so a participant's messages are never refused
-  because a scenario moved the clock. Clock scenarios run only against the playground's own issuer.
+  because a scenario moved the clock. Clock scenarios run only against the workbench's own issuer.
 - **Faults.** A request can carry a deliberate deviation (`OutboundPlan.fault`): edited before
   signing (the workbench then skips its own schema check) or changed after it. The label is kept
   in the evidence. `packages/fd-scenarios/src/faults.ts` lists them.
@@ -188,7 +195,7 @@ first failed step; scenario 46 is judged last, over every rejection the run saw.
 
 The scenarios test an issuer. For an investor app, the workbench plays the issuer and sends it
 the spec's `on_lifecycle_event` webhook, correctly and broken seven ways
-(`POST /control/investor-app/run {"to": "<subscriber_id>"}`; without `to`, the playground's own):
+(`POST /control/investor-app/run {"to": "<subscriber_id>"}`; without `to`, the workbench's own):
 
 | Check | The app must |
 |---|---|
@@ -231,13 +238,14 @@ The same function gives the live verdict (the evidence so far) and the final one
 | The workbench behaved | the workbench itself was at fault, which makes the run unreliable |
 
 ```bash
-npm run scenarios -- --report report.html     # scenarios, then the report on the playground's own issuer
-TOKEN=$(cat .playground/control-token)
+npm run lab:scenarios -- --report report.html # scenarios, then the report on the workbench's own issuer
+# the judge's report on any participant, from a workbench started with npm run lab:
+TOKEN=$(cat .fd-workbench/control-token)
 curl -k -H "x-fd-control-token: $TOKEN" "https://localhost:7443/control/report.html?participant=<subscriber_id>[&since=<seq>]"
 curl -k -H "x-fd-control-token: $TOKEN" "https://localhost:7443/control/report?participant=<subscriber_id>"   # JSON
 ```
 
-**Personal data is masked** in the evidence file (`.playground/evidence.jsonl`) and in every report:
+**Personal data is masked** in the evidence file (`.fd-workbench/evidence.jsonl`) and in every report:
 identifiers (PAN, Aadhaar), tax ids, mobile numbers and account numbers keep their last 4; emails
 and UPI ids their first letter and domain; dates of birth and address lines are removed; pincodes
 keep 2 digits; names keep initials; place of birth, an address's city and district, estimated
@@ -253,7 +261,7 @@ use `since=` to judge a clean window.
 
 `packages/fd-certification` decides whether a participant may go live, from runs judged by
 fd-judge. The Network Admin key that signs the decision lives only in its own directory
-(`.playground/certification/key/`, 0600), apart from the workbench's message-signing keys.
+(`.fd-workbench/certification/key/`, 0600), apart from the workbench's message-signing keys.
 
 **1. Declare.** Register the participant with its capability declaration, the spec's own
 `Participant` object (as `discovery_capability_read` publishes it): `POST /control/participants
@@ -268,7 +276,7 @@ for an investor app). Its `actionGroups` become the participant's.
 |---|---|---|
 | Requests, and their callbacks | required (the workbench sends them) | required (the app's tester drives them) |
 | Webhooks | `on_payment_status`, `on_deposit_booked` required (they follow every payment); the rest are event-driven and **when-seen**: the protocol gives the workbench no way to cause them | required (the workbench sends them), limited to `capabilities.webhooksSupported` when declared |
-| Scenarios | the playable ones its declared groups, servicing types and `etbCheckSupported` admit; clock and worked-deposit scenarios are excluded (they run only against the playground's issuer) | — |
+| Scenarios | the playable ones its declared groups, servicing types and `etbCheckSupported` admit; clock and worked-deposit scenarios are excluded (they run only against the workbench's issuer) | — |
 | The pack (IA-1..IA-7) | — | required, on the first webhook the app must receive |
 
 Undeclared groups are excluded.
@@ -280,7 +288,7 @@ must answer); for an investor app, `{"pack": true, "sweep": true}` (the pack, an
 must receive), while the app's tester drives its own requests at the workbench. Then `POST
 /control/runs/<runId>/finish` judges the window (the declared groups) and keeps its masked
 evidence. `POST /control/runs/<runId>/play` adds more; `DELETE` stops it. Runs are kept as files
-(`.playground/certification/runs/`) and survive a restart.
+(`.fd-workbench/certification/runs/`) and survive a restart.
 
 **4. Decide.** `POST /cert/issue {"participant": "<id>", "runs": ["RUN-…"], "waivers": [{"item":
 "action:…", "reason": "…", "grantedBy": "…"}]}` (control token). The certificate is **VALID** only
@@ -321,7 +329,7 @@ service or report service.
 |---|---|
 | its source in automation-specifications (`config/`) | `spec/` (below), built by FD's own build tool |
 | its build in automation-db, served by the config service at `/ui/flow` | The same: `npm run fd:load` puts FD's build there. Flows load by role (tags `INVESTOR-UNDER-TEST` / `ISSUER-UNDER-TEST`): a BAP session gets the 8 investor-app flows, a BPP session the 8 issuer flows. |
-| mock service `flows/new`, `flows/proceed`, `flows/current-status` | The FD workbench's `/control/workbench/mock/flows/*` (`apps/playground/src/workbench/`): the mock's mapper, pending-step truth table, dispatch rules and messages, over the session's flows. It plays the participant's counterparty and sends its own steps (`builders/`). |
+| mock service `flows/new`, `flows/proceed`, `flows/current-status` | The FD workbench's `/control/workbench/mock/flows/*` (`apps/fd-workbench/src/fd-mock-service/`): the mock's mapper, pending-step truth table, dispatch rules and messages, over the session's flows. It plays the participant's counterparty and sends its own steps (`apps/fd-workbench/src/fd-mock-service/service/generate/`). Recording every message is `apps/fd-workbench/src/fd-api-service/recorder.ts`. |
 | api-service: receives the participant's calls, checks them, records them | The issuer at `<origin>/api-service/ONDC:FIS14:FD/0.1.4/seller/<spec path>`, the investor app at `…/buyer/…`, the index for discovery. Every message goes to the transaction's apiList (Redis `<txId>::<subscriberUrl>`) and its payload to automation-db (`POST /payload`); the first request of a flow binds the expectation (Redis `<subscriberUrl>`); webhooks join their flow through `fdEnvelope.correlation`. |
 
 The website's backend has one switch (automation-frontend `backend/src/services/fdWorkbenchService.ts`):
@@ -339,7 +347,7 @@ imported at `28394cb6`.
 **What a step does differently** comes from its directive in the flow file (`scenario`: retry,
 staleVersion, wrongDigest, mutate, expectError, deliveries, staleSnapshot, userInputs). The build
 keeps each one with its step; the FD workbench reads them from the build in automation-db
-(`workbench/directives.ts`), as the mock service reads a domain's mock config, and refuses a flow
+(`fd-mock-service/service/flows/directives.ts`), as the mock service reads a domain's mock config, and refuses a flow
 that asks for something it cannot play. The flows play scenario 34 (stale version), 35 (replay), 36
 (replaced quote's digest), 37 (second PAN), 103 (answer-time samples) with the issuer under test;
 6 (quote expires, re-quote), 8 (RESUBMIT_DOCUMENT), 11 (VKYC window lapses, refund), 12
@@ -351,18 +359,18 @@ either.
 
 | Level | What | Where |
 |---|---|---|
-| L0 | schema | fd-edge, every message both ways |
-| L1 | signature, envelope, context, ids, FD's protocol rules | fd-edge, fd-wire |
+| L0 | schema | fd-transport, every message both ways |
+| L1 | signature, envelope, context, ids, FD's protocol rules | fd-transport, fd-signing |
 | L2, the flow's own checks | a request sent to be refused gets exactly the expected code (`expectError`; staleVersion → FD-PROTOCOL-0011; wrongDigest → FD-PRODUCT-0011); a correct request is not refused; FD-PROTOCOL-0011 carries the current version, FD-PROTOCOL-0012 the field; a webhook states the state its step names | `workbench/judge.ts` running `workbench/checks/` (one file per kind), when the message arrives; a failure makes the step ERROR on the flow screen, with the reason kept on the step |
 
-**Changing it:** `DEVELOPING.md` has the recipes (add a flow, a check, a directive, an action, an L1
+**Changing it:** `docs/developing.md` has the recipes (add a flow, a check, a directive, an action, an L1
 rule; change the protocol) and where each part lives.
 
-The rules in `checks/` follow the contract engine of fd-protocol's workbench work
+The rules in `validations/l2/checks/` follow the contract engine of fd-protocol's workbench work
 (automation-fd-contract), written here for the FD workbench. General cross-message checks (the
 correlation chain, refund, cancellation and withdrawal content) belong with the report.
 
-**Every FD action can be built**, on both sides: the investor app's requests (`workbench/builders/`, one file per spec action group, including
+**Every FD action can be built**, on both sides: the investor app's requests (`fd-mock-service/service/generate/investor-app/`, one file per spec action group, including
 discovery at the index, portfolio, deposit reads, servicing, documents, grievances,
 `application_resume`, `sla_escalation`) and the issuer's webhooks (the issuer model's `push()`,
 P-14 and P-15: KYC, action required, state change, refunds, payment, booking, lifecycle event,
@@ -373,7 +381,7 @@ at the index, so it is tested with an investor app only.
 **Payload validation** (the website's Schema Validation page and the Protocol Playground's
 payload viewer) sends a pasted payload to the api-service's `test/<action>`. For FD the website
 backend's switch sends it to the FD workbench, which answers at
-`<origin>/api-service/ONDC:FIS14:FD/0.1.4/test/<action>` (`workbench/validate.ts`): L0, the action's
+`<origin>/api-service/ONDC:FIS14:FD/0.1.4/test/<action>` (`fd-api-service/validate-payload.ts`): L0, the action's
 request schema with every error; L1, `context.action` and `context.version`. A valid payload gets an
 ACK; otherwise a NACK whose `error.message` lists `<json pointer>: <problem>` per line, which the
 page highlights. L1 here is the action's rules in FD's build (`x-validations`), read from
@@ -389,14 +397,14 @@ original whose `message_id` it repeats.
 (the journeys' action graph) and `x-validations` (FD's L1 rules in JVAL) are generated from the
 protocol and the flows into `spec/attributes/`, `spec/actions/` and `spec/validations/`
 (`npm run fd:describe`), so the website's Developer Guide shows them for FD like any domain's. The
-FD workbench runs the L1 rules (`workbench/jval.ts`) on pasted payloads, and the tests check every
+FD workbench runs the L1 rules (`validations/l1/jval.ts`) on pasted payloads, and the tests check every
 message of every flow passes them. Each step's `generate`, `validate` and `requirements` scripts
-are pass-throughs: the FD workbench does that work in its own code (`builders/`, the issuer model,
-`checks/`).
+are pass-throughs: the FD workbench does that work in its own code (`fd-mock-service/service/generate/`, the issuer model,
+`validations/l2/checks/`).
 
 **State across a restart.** The FD workbench keeps what its issuer holds, its engine's
 per-transaction memory and its replay store in the shared Redis (`FD_WORKBENCH_STATE::<issuer id>`,
-30 days, renewed on every write; `workbench/keeper.ts`), and restores them at start: a running flow,
+30 days, renewed on every write; `state/state-snapshot.ts`), and restores them at start: a running flow,
 or a deposit read weeks after booking, survives a restart.
 
 **The website's testing mode** (`https://testing`, the workbench against itself) works for FD as for
@@ -409,14 +417,14 @@ engine matches the endpoint by its path, so the website's origin (`VITE_BASE_URL
 workbench's.
 
 **Reports.** Generate Report on the website works for FD as for any domain: the website backend's
-FD switch sends it to the FD workbench (`workbench/report/`), which checks each message (schema, FD's
+FD switch sends it to the FD workbench (`fd-report-service/`), which checks each message (schema, FD's
 rules, the flow's own check of the step), each flow (every step done; for an issuer under test, the
 journey checks across its messages), renders the report in the report service's layout and saves it
 to automation-db, so View Report reads it back.
 
 **Session settings.** The website's validation toggles (header, protocol and time checks, stop
-after the first NACK) apply to FD sessions as to any domain's (`workbench/settings.ts`; see
-DEVELOPING.md), and FD's L1 rules run live on each incoming message when protocol validations are on.
+after the first NACK) apply to FD sessions as to any domain's (`fd-api-service/session-validations.ts`; see
+`docs/developing.md`), and FD's L1 rules run live on each incoming message when protocol validations are on.
 
 **The test participant** plays the participant under test, so you can run any flow without an FD
 app of your own. Its page (http://localhost:7445) shows what to enter on the website, lets you
@@ -440,11 +448,11 @@ config service):
 FD_DB_KEY=<automation-db API key> npm run fd:load
 # 1. the workbench, in workbench mode                                    (fd/)
 FD_WORKBENCH_REDIS=redis://localhost:6379/0 FD_WORKBENCH_DB=http://localhost:5001 \
-FD_WORKBENCH_DB_KEY=<automation-db API key> npm run playground          # https://localhost:7443
+FD_WORKBENCH_DB_KEY=<automation-db API key> npm run workbench          # https://localhost:7443
 # 2. the test participant; both its roles go in the workbench's Registry  (fd/)
 CONFIG_SERVICE=http://localhost:5556 npm run participant                 # https://localhost:7444, page :7445
 # 3. the website's backend (automation-frontend/backend), .env with:
-#    FD_WORKBENCH_URL=https://localhost:7443  FD_CONTROL_TOKEN=<fd/.playground/control-token>
+#    FD_WORKBENCH_URL=https://localhost:7443  FD_CONTROL_TOKEN=<fd/.fd-workbench/control-token>
 #    FD_WORKBENCH_INSECURE_TLS=true
 npm run dev
 # 4. the website (automation-frontend/frontend)
@@ -455,7 +463,7 @@ npm run dev -- --port 5173
 a deployment the api gateway routes that prefix to the FD workbench; locally the test participant
 finds the workbench through its Registry entry and does not need it.
 
-Tests: `apps/playground/test/workbench.test.ts` runs every flow in every role its tags name, end
+Tests: `apps/fd-workbench/test/fd-mock-service/process-flow.test.ts` runs every flow in every role its tags name, end
 to end (a Redis like the website's, the website's calls, the test participant), plus three
 test-only flows that play every builder no build flow uses yet; it checks what each flow's
 description says happens, that every step passes the flow's own checks, and each L2 rule on
@@ -463,10 +471,10 @@ crafted messages.
 
 ## Independent harness
 
-`apps/harness` plays an investor app against an FD issuer and index, and judges every answer
+`apps/fd-harness` plays an investor app against an FD issuer and index, and judges every answer
 from the spec alone. It **shares no code with the workbench**: it imports only Node, `ajv` and
 `yaml`, and a test fails if it imports a workbench package or reads a generated file. Built from
-the same packages, the demo can only show that the playground agrees with itself; the harness
+the same packages, the demo can only show that the workbench agrees with itself; the harness
 can show that it agrees with the spec.
 
 What it derives from the pinned spec itself (checking the pin):
@@ -480,7 +488,7 @@ What it derives from the pinned spec itself (checking the pin):
 - expected preview figures, from the spec's own response examples.
 
 ```bash
-npm run playground        # in one terminal
+npm run workbench        # in one terminal
 npm run harness           # in another: 14 checks against https://localhost:7443
 npm run harness -- --target https://localhost:9443
 ```
@@ -493,6 +501,6 @@ the spec's examples and adding up, a below-minimum partial rejected, a tampered 
 Every callback and webhook is verified through the Registry and against the schema.
 
 Limits: it plays the investor app only (not an issuer), and it registers itself through the
-playground's control API, so today it runs against the playground. Pointing it at another
+workbench's control API, so today it runs against the workbench. Pointing it at another
 participant needs a Registry entry for the harness and a small change to `cli.ts`.
 

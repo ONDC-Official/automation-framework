@@ -3,8 +3,8 @@
  * faults edit the built message (the workbench then skips its own schema check); after-signing
  * faults change the bytes once the signature has been made over the original.
  */
-import type { JsonObject, OutboundFault } from "@ondc-fd/fd-edge";
-import { istTimestamp } from "@ondc-fd/fd-wire";
+import type { JsonObject, OutboundFault } from "@ondc-fd/fd-transport";
+import { istTimestamp } from "@ondc-fd/fd-signing";
 
 const ctxOf = (body: JsonObject) => body["context"] as JsonObject;
 

@@ -18,7 +18,7 @@
  * SHA-256 are, so the record still proves what arrived.
  */
 import { createHash } from "node:crypto";
-import type { Exchange } from "@ondc-fd/fd-edge";
+import type { Exchange } from "@ondc-fd/fd-transport";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 

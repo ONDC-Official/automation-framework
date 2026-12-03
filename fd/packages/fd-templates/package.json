@@ -2,7 +2,7 @@
   "name": "@ondc-fd/fd-templates",
   "version": "0.0.0",
   "private": true,
-  "description": "A schema-valid body template for every FD action (generated from the pinned spec's worked examples), for the playground to send and answer with.",
+  "description": "A schema-valid body template for every FD action (generated from the pinned spec's worked examples), for the workbench to send and answer with.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

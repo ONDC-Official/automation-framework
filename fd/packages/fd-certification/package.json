@@ -8,11 +8,11 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ondc-fd/fd-engine": "0.0.0",
+    "@ondc-fd/fd-calculations": "0.0.0",
     "@ondc-fd/fd-judge": "0.0.0",
     "@ondc-fd/fd-routes": "0.0.0",
     "@ondc-fd/fd-scenarios": "0.0.0",
     "@ondc-fd/fd-schemas": "0.0.0",
-    "@ondc-fd/fd-wire": "0.0.0"
+    "@ondc-fd/fd-signing": "0.0.0"
   }
 }

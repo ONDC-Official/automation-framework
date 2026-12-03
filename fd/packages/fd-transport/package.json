@@ -1,0 +1,16 @@
+{
+  "name": "@ondc-fd/fd-transport",
+  "version": "0.0.0",
+  "private": true,
+  "description": "FD transport: serves every FD action at its spec path, checks signature, schema, context and idempotency, and sends signed callbacks, webhooks and requests.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ondc-fd/fd-errors": "0.0.0",
+    "@ondc-fd/fd-routes": "0.0.0",
+    "@ondc-fd/fd-schemas": "0.0.0",
+    "@ondc-fd/fd-signing": "0.0.0"
+  }
+}

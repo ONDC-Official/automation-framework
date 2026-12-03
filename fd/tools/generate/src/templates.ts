@@ -8,7 +8,7 @@ import { GenerateError } from "./errors-util.ts";
 export const TEMPLATES_FORMAT = "fd-templates/1";
 
 /**
- * A body the playground can send or answer with, for every action:
+ * A body the workbench can send or answer with, for every action:
  *
  *   request   every POST — operations, callbacks and webhooks
  *   response  every SYNC operation's business answer

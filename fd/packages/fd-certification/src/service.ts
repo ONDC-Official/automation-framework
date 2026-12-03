@@ -1,7 +1,7 @@
 /**
  * fd-certification as one object: the Network Admin key, the run and certificate stores, the
  * plan, the decision, verification, appeals and go-live. Playing runs (scenarios, the pack, the
- * sweep) and judging them is the caller's (the playground's); this service only records and decides.
+ * sweep) and judging them is the caller's (the workbench's); this service only records and decides.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

@@ -1,4 +1,4 @@
-# The FD workbench (fd-edge, simulator, judge, certification in one process; see ADR 0001).
+# The FD workbench (fd-transport, issuer model, judge, certification in one process; see ADR 0001).
 # Node runs the TypeScript sources directly: there is no build step.
 #
 #   docker build -t fd-workbench fd/
@@ -22,5 +22,5 @@ RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
 EXPOSE 7443
-ENTRYPOINT ["node", "apps/playground/src/cli.ts"]
+ENTRYPOINT ["node", "apps/fd-workbench/src/cli.ts"]
 CMD ["start", "--host", "0.0.0.0", "--port", "7443", "--state", "/data"]

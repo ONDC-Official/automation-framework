@@ -14,17 +14,17 @@
  * of a failed authentication, GatewayNack; with no gateway in the path the callee answers 200.)
  */
 import { randomUUID } from "node:crypto";
-import type { Evidence, Exchange, FdEdge, JsonObject } from "@ondc-fd/fd-edge";
-import { request } from "@ondc-fd/fd-edge";
+import type { Evidence, Exchange, FdTransport, JsonObject } from "@ondc-fd/fd-transport";
+import { request } from "@ondc-fd/fd-transport";
 import type { ErrorCodes } from "@ondc-fd/fd-errors";
-import type { Simulator } from "@ondc-fd/fd-simulator";
-import { authorizationHeader, generateKeyPair, istTimestamp } from "@ondc-fd/fd-wire";
-import type { Endpoint, StepResult } from "./runner.ts";
+import type { Simulator } from "@ondc-fd/fd-issuer-model";
+import { authorizationHeader, generateKeyPair, istTimestamp } from "@ondc-fd/fd-signing";
+import type { Endpoint, StepResult } from "./kit.ts";
 import { faults } from "./faults.ts";
 
 export interface InvestorAppTarget {
   /** The workbench's edge; the pack sends as its DEPOSIT_ISSUER. */
-  edge: FdEdge;
+  edge: FdTransport;
   evidence: Evidence;
   simulator: Simulator;
   codes: ErrorCodes;
@@ -67,7 +67,7 @@ export async function runInvestorAppChecks(t: InvestorAppTarget): Promise<Invest
   const WEBHOOK = t.webhook ?? "on_lifecycle_event";
   if (!PACK_WEBHOOKS.includes(WEBHOOK)) throw new Error(`the pack cannot send ${WEBHOOK}; it sends one of ${PACK_WEBHOOKS.join(", ")}`);
   const other = WEBHOOK === "on_deposit_booked" ? "on_payment_status" : "on_deposit_booked";
-  const send = (opts: { fault?: Parameters<FdEdge["send"]>[1]["fault"]; edit?: Parameters<FdEdge["send"]>[1]["edit"] } = {}) => {
+  const send = (opts: { fault?: Parameters<FdTransport["send"]>[1]["fault"]; edit?: Parameters<FdTransport["send"]>[1]["edit"] } = {}) => {
     const body = t.simulator.compose(WEBHOOK);
     return t.edge.send("DEPOSIT_ISSUER", { action: WEBHOOK, toUri: t.app.uri, toSubscriberId: t.app.subscriberId, body, ...(opts.fault ? { fault: opts.fault } : {}), ...(opts.edit ? { edit: opts.edit } : {}) });
   };

@@ -52,7 +52,7 @@ describe("the plan", () => {
     assert.ok(req(p, "excluded").includes("action:grievance_raise"), "GRIEVANCE is not declared");
   });
 
-  it("chooses scenarios by groups, servicing types and the ETB check, and excludes the playground-only ones saying why", () => {
+  it("chooses scenarios by groups, servicing types and the ETB check, and excludes the workbench-only ones saying why", () => {
     const p = buildPlan(issuerDecl(), "DEPOSIT_ISSUER", table.routes, catalogue, SCENARIO_NEEDS);
     const note = (id: string) => p.items.find((i) => i.id === id)!;
     assert.equal(note("scenario:17").requirement, "required");
