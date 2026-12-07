@@ -514,3 +514,91 @@ describe("application_resume (P-9)", () => {
     assert.equal((m["application"] as JsonObject)["applicationId"], applicationId, "the application keeps its id");
   });
 });
+
+describe("options outside the scheme's declaration (owner's decision, 7 Dec 2026)", () => {
+  let q: JsonObject;
+  let id: string;
+  beforeEach(() => {
+    q = quoted();
+    id = create(q).applicationId;
+  });
+  const caps = () => issuer.scheme["capabilities"] as JsonObject;
+
+  it("refuses a payment mode outside paymentModesAccepted with FD-PARTICIPANT-9103 at its fieldPath, and changes nothing", () => {
+    caps()["paymentModesAccepted"] = ["UPI"];
+    const confirmed = callbacks(act("application_confirm", id, q, 1)).first;
+    assert.equal(errorOf(confirmed), undefined);
+    const before = read(id);
+    const { first } = callbacks(act("payment_instruct", id, q, Number(before["version"]), (m) => ((m["paymentInstruction"] as JsonObject)["mode"] = "IMPS")));
+    assert.deepEqual([errorOf(first)?.["code"], errorOf(first)?.["fieldPath"]], ["FD-PARTICIPANT-9103", "/message/paymentInstruction/mode"]);
+    assert.deepEqual(read(id), before);
+    const ok = callbacks(act("payment_instruct", id, q, Number(before["version"]))).first;
+    assert.equal(errorOf(ok), undefined, "a declared mode (the template's UPI) is accepted");
+  });
+
+  it("refuses a KYC method outside kycMethodsAccepted with FD-PARTICIPANT-9104 at its fieldPath, and changes nothing", () => {
+    const before = read(id);
+    const { first } = callbacks(act("kyc_initiate", id, q, 1, (m) => (m["method"] = "AA_MEDIATED")));
+    assert.deepEqual([errorOf(first)?.["code"], errorOf(first)?.["fieldPath"]], ["FD-PARTICIPANT-9104", "/message/method"]);
+    assert.deepEqual(read(id), before);
+    for (const method of caps()["kycMethodsAccepted"] as string[]) {
+      const fresh = create(q).applicationId;
+      assert.equal(errorOf(callbacks(act("kyc_initiate", fresh, q, 1, (m) => (m["method"] = method))).first), undefined, method);
+    }
+  });
+
+  it("both codes are in the error catalogue as PARTICIPANT class", () => {
+    for (const code of ["FD-PARTICIPANT-9103", "FD-PARTICIPANT-9104"]) assert.equal(codes.get(code)?.class, "PARTICIPANT", code);
+  });
+});
+
+describe("NOMINEE_UPDATE, carried out (P-12 as amended 7 Dec 2026)", () => {
+  const worked = "FD-EXBANK-0000912233";
+  let seq = 0;
+  const create = (requestType: string, payload: JsonObject) => {
+    const body = sim.compose("servicing_request_create", { depositId: worked });
+    const req = (body["message"] as JsonObject)["servicingRequest"] as JsonObject;
+    Object.assign(req, { depositId: worked, servicingRequestId: `SRQ-T-${++seq}`, requestType, payload });
+    return outcome(issuer.handle(message("servicing_request_create", body, { depositId: worked })));
+  };
+  const deposit = () => (((outcome(issuer.handle(message("deposit_read", null, { depositId: worked }))) as { body: JsonObject }).body["message"] as JsonObject)["deposit"] as JsonObject);
+  const capture = { capturedAt: "2027-01-20T18:04:49.000+05:30", capturedBy: "fd.exampledistributor.in", declarationTextVersion: "nomination-text-v1.0-en-IN", authenticationMethod: "ELECTRONIC_SIGNATURE", authenticationRef: "ESIGN-1" };
+  const nominee = (partyId: string, share: number): JsonObject => ({ partyId, role: "NOMINEE", entityClass: "INDIVIDUAL_RESIDENT", residencyStatus: "RESIDENT", name: partyId, dateOfBirth: "1990-11-02", relationshipToHolder: "SON", nomineeAllocationPercent: share });
+
+  it("completes a valid replacement in one callback that carries nomineeAcknowledgement, and the deposit holds the new nomination", () => {
+    const o = create("NOMINEE_UPDATE", { nomination: { mode: "SIMULTANEOUS", nominees: [nominee("PTY-7", 70), nominee("PTY-8", 30)], capture } });
+    conforms("servicing_request_create", o);
+    const { first } = callbacks(o);
+    assert.equal((first["servicingRequest"] as JsonObject)["state"], "COMPLETED");
+    const ack = first["nomineeAcknowledgement"] as JsonObject;
+    assert.deepEqual((ack["nominees"] as JsonObject[]).map((n) => [n["partyId"], n["allocationPercent"]]), [["PTY-7", 70], ["PTY-8", 30]]);
+    const d = deposit();
+    assert.deepEqual(((d["nomination"] as JsonObject)["nominees"] as JsonObject[]).map((n) => n["partyId"]), ["PTY-7", "PTY-8"]);
+    assert.equal(d["noNomineeDeclaration"], undefined, "never both");
+  });
+
+  it("completes the opt-out; the acknowledgement carries the declaration and no nominee list", () => {
+    const declaration = { declaredAt: "2027-03-10T19:42:06.000+05:30", capturedBy: "fd.exampledistributor.in", declarationTextVersion: "no-nominee-text-v1.0-en-IN" };
+    const o = create("NOMINEE_UPDATE", { noNomineeDeclaration: declaration });
+    conforms("servicing_request_create", o);
+    const ack = callbacks(o).first["nomineeAcknowledgement"] as JsonObject;
+    assert.deepEqual(ack["noNomineeDeclaration"], declaration);
+    assert.equal(ack["nominees"], undefined);
+    assert.equal(deposit()["nomination"], undefined, "never both");
+  });
+
+  it("rejects a replacement that breaks a rule with its code at the payload's fieldPath, and the deposit keeps what it had", () => {
+    const before = deposit();
+    const o = create("NOMINEE_UPDATE", { nomination: { mode: "SIMULTANEOUS", nominees: [nominee("PTY-7", 60), nominee("PTY-8", 30)], capture } });
+    conforms("servicing_request_create", o);
+    const req = callbacks(o).first["servicingRequest"] as JsonObject;
+    assert.equal(req["state"], "REJECTED");
+    assert.deepEqual([(req["rejection"] as JsonObject)["code"], (req["rejection"] as JsonObject)["fieldPath"]], ["FD-PROTOCOL-0014", "/message/servicingRequest/payload/nomination/nominees/1"]);
+    assert.deepEqual(deposit(), before);
+  });
+
+  it("refuses a request type the scheme does not declare with FD-PARTICIPANT-0003", () => {
+    const o = create("LIEN_MARK", {});
+    assert.deepEqual([o.kind === "nack" && o.code, o.kind === "nack" && o.fieldPath], ["FD-PARTICIPANT-0003", "/message/servicingRequest/requestType"]);
+  });
+});

@@ -49,6 +49,7 @@ describe("certification scenarios against the workbench's own issuer", () => {
   it("scenario 22: minor nominee with an appointee accepted and acknowledged", passes(22)); // @covers scenario:22
   it("scenario 23: five nominees refused, never truncated", passes(23)); // @covers scenario:23
   it("scenario 24: successive nomination with allocations refused", passes(24)); // @covers scenario:24
+  it("scenario 25: NOMINEE_UPDATE with a replacement nomination completed and acknowledged", passes(25)); // @covers scenario:25
   it("scenario 28: withdrawal below the minimum refused with a fieldPath", passes(28)); // @covers scenario:28
   it("scenario 34: confirm against a stale version after the quote expired", passes(34)); // @covers scenario:34
   it("scenario 35: replayed guarded request gets the original response", passes(35)); // @covers scenario:35
@@ -56,6 +57,7 @@ describe("certification scenarios against the workbench's own issuer", () => {
   it("scenario 37: a different PAN refused, the established value stands", passes(37)); // @covers scenario:37
   it("scenario 39: party_submit with a NOMINEE party refused", passes(39)); // @covers scenario:39
   it("scenario 40: nomination authenticated by an unaccepted method refused", passes(40)); // @covers scenario:40
+  it("scenario 42: NOMINEE_UPDATE with the opt-out completed and acknowledged", passes(42)); // @covers scenario:42
   it("scenario 45: NOMINEE_UPDATE and DOCUMENT_REQUEST previews not applicable", passes(45)); // @covers scenario:45
   it("scenario 46: every rejection carries its registered code", passes(46)); // @covers scenario:46
   it("scenario 47: dotted action name refused", passes(47)); // @covers scenario:47
@@ -72,7 +74,7 @@ describe("certification scenarios against the workbench's own issuer", () => {
 
   it("ran every playable scenario and skipped the rest with a reason", () => {
     assert.equal(results.length, 60);
-    assert.equal(results.filter((r) => r.outcome !== "skipped").length, 33);
+    assert.equal(results.filter((r) => r.outcome !== "skipped").length, 35);
     for (const r of results.filter((x) => x.outcome === "skipped")) assert.ok(r.reason, `scenario ${r.number}`);
   });
 
@@ -96,7 +98,7 @@ describe("the scenario and clock control API", () => {
     const { status, body } = await call("GET", "/control/scenarios");
     assert.equal(status, 200);
     assert.equal((body["scenarios"] as unknown[]).length, 60);
-    assert.equal((body["playable"] as number[]).length, 33);
+    assert.equal((body["playable"] as number[]).length, 35);
   });
 
   it("moves the business clock forward and back to real time", async () => {

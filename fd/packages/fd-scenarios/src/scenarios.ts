@@ -29,6 +29,17 @@ async function nominationOf(k: Kit, quote: JsonObject): Promise<JsonObject> {
   return obj(obj(obj(obj(parse(e.responseBody)["message"])["scheme"])["capabilities"])["nomination"]);
 }
 
+/** Sends a NOMINEE_UPDATE carrying `payload` on `depositId`; returns its callback's request and message. */
+async function nomineeUpdate(k: Kit, depositId: string, payload: JsonObject): Promise<{ request: JsonObject; message: JsonObject }> {
+  const body = k.t.simulator.compose("servicing_request_create", { depositId });
+  const req = obj((body["message"] as JsonObject)["servicingRequest"]);
+  Object.assign(req, { depositId, servicingRequestId: `SRQ-SC-${randomUUID().slice(0, 8).toUpperCase()}`, requestType: "NOMINEE_UPDATE", payload });
+  const e = await k.send("servicing_request_create", body, { params: { depositId } });
+  expect(e.status === 202, `servicing_request_create: HTTP ${e.status} ${e.responseBody.slice(0, 200)}`);
+  const message = await k.awaitOne("on_servicing_request", k.replyTo(e.messageId!));
+  return { request: obj(message["servicingRequest"]), message };
+}
+
 /** A nominee_register body decided against `version`, authenticated by a method the scheme accepts, changed by `edit`. */
 function nomination(k: Kit, applicationId: string, quote: JsonObject, version: number, declared: JsonObject, edit: (m: JsonObject) => void): JsonObject {
   const body = k.onApplication("nominee_register", applicationId, quote, version);
@@ -347,6 +358,34 @@ export const SCENARIOS: Record<number, Scenario> = {
     });
   },
 
+  25: async (k, step) => {
+    let depositId = "";
+    let declared: JsonObject = {};
+    await step("a booked deposit, and the scheme's declared nomination rules", async () => {
+      const booked = await k.book();
+      depositId = String(booked.deposit["depositId"]);
+      declared = await nominationOf(k, booked.quote);
+      return depositId;
+    });
+    await step("NOMINEE_UPDATE with a complete replacement nomination (the spec's example) → COMPLETED, with nomineeAcknowledgement", async () => {
+      const accepted = (declared["authenticationMethodsAccepted"] as string[]) ?? [];
+      const nominationBody: JsonObject = {
+        mode: "SIMULTANEOUS",
+        nominees: [adultNominee("PTY-2", 33.33), { ...adultNominee("PTY-3", 33.33), name: "Meera Iyer", dateOfBirth: "1993-04-19", relationshipToHolder: "DAUGHTER" }, minorNominee("PTY-4", 33.34)],
+        appointees: [{ partyId: "PTY-5", role: "APPOINTEE", entityClass: "INDIVIDUAL_RESIDENT", residencyStatus: "RESIDENT", name: "Ravi Iyer", dateOfBirth: "1990-11-02", relationshipToHolder: "FATHER", actsFor: "PTY-4" }],
+        capture: { capturedAt: "2027-01-20T18:04:49.000+05:30", capturedBy: "fd.exampledistributor.in",declarationTextVersion: "nomination-text-v1.0-en-IN", authenticationMethod: accepted[0] ?? "ELECTRONIC_SIGNATURE", authenticationRef: `ESIGN-SC-${randomUUID().slice(0, 8)}` },
+      };
+      const { request: req, message } = await nomineeUpdate(k, depositId, { nomination: nominationBody });
+      expect(req["state"] === "COMPLETED", `state ${String(req["state"])}: ${JSON.stringify(req["rejection"] ?? {})}`);
+      const ack = obj(message["nomineeAcknowledgement"]);
+      expect(ack["acknowledged"] === true, `no nomineeAcknowledgement: ${JSON.stringify(message).slice(0, 300)}`);
+      const nominees = (ack["nominees"] as JsonObject[]) ?? [];
+      expect(nominees.map((n) => `${String(n["partyId"])}:${String(n["allocationPercent"])}:${String(n["isMinor"])}`).join(",") === "PTY-2:33.33:false,PTY-3:33.33:false,PTY-4:33.34:true", `nominees ${JSON.stringify(nominees)}`);
+      expect(((ack["appointees"] as JsonObject[]) ?? []).some((a) => a["partyId"] === "PTY-5" && a["actsFor"] === "PTY-4"), `appointees ${JSON.stringify(ack["appointees"])}`);
+      return `COMPLETED; ${nominees.length} nominees acknowledged, appointee PTY-5 for PTY-4`;
+    });
+  },
+
   28: async (k, step) => {
     await step("a partial withdrawal below the minimum → FD-SERVICING-0007 at /message/amount", async () => {
       const err = k.expectNack(await k.preview(WORKED_DEPOSIT, { requestType: "PARTIAL_WITHDRAWAL", requestedEffectiveDate: "2027-04-06", amount: { amount: "5000.00", currency: "INR", minorUnits: 2 } }), "FD-SERVICING-0007");
@@ -497,6 +536,23 @@ export const SCENARIOS: Record<number, Scenario> = {
       const app = await k.read(applicationId);
       expect(app["nomination"] === undefined && app["version"] === 1, "something was recorded");
       return "NOMINATION_AUTHENTICATION_INSUFFICIENT, application unchanged";
+    });
+  },
+
+  42: async (k, step) => {
+    let depositId = "";
+    await step("a booked deposit", async () => {
+      depositId = String((await k.book()).deposit["depositId"]);
+      return depositId;
+    });
+    await step("NOMINEE_UPDATE with the opt-out → COMPLETED; nomineeAcknowledgement carries the declaration, not a nominee list", async () => {
+      const declaration = { declaredAt: "2027-03-10T19:42:06.000+05:30", capturedBy: "fd.exampledistributor.in", declarationTextVersion: "no-nominee-text-v1.0-en-IN" };
+      const { request: req, message } = await nomineeUpdate(k, depositId, { noNomineeDeclaration: declaration });
+      expect(req["state"] === "COMPLETED", `state ${String(req["state"])}: ${JSON.stringify(req["rejection"] ?? {})}`);
+      const ack = obj(message["nomineeAcknowledgement"]);
+      expect(ack["acknowledged"] === true && isObj(ack["noNomineeDeclaration"]), `the acknowledgement does not carry the declaration: ${JSON.stringify(ack)}`);
+      expect(ack["nominees"] === undefined, `the acknowledgement lists nominees: ${JSON.stringify(ack["nominees"])}`);
+      return "COMPLETED; the opt-out acknowledged";
     });
   },
 

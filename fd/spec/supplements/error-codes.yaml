@@ -233,6 +233,16 @@ transportCodes:
     name: OBJECT_NOT_HELD_BY_CALLER
     retryable: false
     meaning: The path names an application or deposit the authenticated caller does not hold. The signature does not cover the path, so the callee checks the caller against the object it names and refuses rather than disclose it (securitySchemes.ondcSignature; certification scenario 52).
+  FD-PARTICIPANT-9103:
+    class: PARTICIPANT
+    name: PAYMENT_MODE_NOT_DECLARED
+    retryable: false
+    meaning: The payment instruction's `mode` is not in the scheme's `capabilities.paymentModesAccepted`. The declaration was readable before the call (Capability Declaration), so the defect is the caller's, as with SERVICING_ACTION_NOT_DECLARED. `fieldPath` names the mode.
+  FD-PARTICIPANT-9104:
+    class: PARTICIPANT
+    name: KYC_METHOD_NOT_DECLARED
+    retryable: false
+    meaning: '`kyc_initiate` asks for a `method` that is not in the scheme''s `capabilities.kycMethodsAccepted`. The declaration was readable before the call (Capability Declaration), so the defect is the caller''s. `fieldPath` names the method.'
   FD-TECHNICAL-9101:
     class: TECHNICAL
     name: INTERNAL_ERROR

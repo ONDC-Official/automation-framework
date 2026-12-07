@@ -34,13 +34,27 @@ Submodule baseline (committed in #1556): every submodule on `main`; `automation-
 
 Owner's direction (3 Dec 2026): keep the testing harness and developer tools separate from the main code. **`apps/fd-lab`** now holds the console, sending by hand (`/control/actions`, `compose`, `send`), the exchange log (`exchanges`, `events`), scenarios, the coverage sweep, the investor-app pack, the judge's report, the test clock, and the `demo`, `scenarios`, `keygen`, `sign` commands. It plugs into the workbench's process as a `WorkbenchExtension` (`apps/fd-workbench/src/server.ts`), because its tools need the workbench's keys and live log; `npm run lab` starts the workbench with it, `npm run workbench` without it (what the website uses). The workbench never imports fd-lab (structure test). Certification (`src/certification/`, `/cert/*`) stayed in the workbench: it is a product feature, parked, not a developer tool. The test participant starts its own workbench with the lab (its `drive` uses the sweep). Scripts renamed: `workbench:demo`/`keygen`/`sign` and `scenarios` → `lab:*`.
 
+## Owner decisions taken on the user's instruction (7 Dec 2026)
+
+The user asked Claude to act as owner for these. Each is reversible; reverse it here first.
+
+| # | Decision | Status |
+|---|---|---|
+| D-1 | An option outside the scheme's declaration is the caller's defect, PARTICIPANT class, as SERVICING_ACTION_NOT_DECLARED is: workbench transport codes `FD-PARTICIPANT-9103 PAYMENT_MODE_NOT_DECLARED` and `FD-PARTICIPANT-9104 KYC_METHOD_NOT_DECLARED` (spec/supplements/error-codes.yaml, 91xx, rule SUP-05) | Built: payment_instruct and kyc_initiate refuse them, fieldPath named. The bank still runs a hosted KYC for every declared method |
+| D-2 | A website FD session carries the participant's declaration. Issuer (BPP): read from its own `discovery_capability_read` / `discovery_scheme_read` when the session starts. Investor app (BAP): its Registry entry, or a short form | Not built: needs the website backend's FD switch to pass the session to the workbench (`/control/sessions` already takes a declaration) |
+| D-3 | Sample bank profiles are allowed (full-bank = today's scheme; small-bank; nbfc), as test data the workbench owns, never presented as the spec's | Not built |
+| D-4 | Default thoroughness for generated flows: every declared option; every-pair available | Not built (no generator yet) |
+| D-5 | P-12 amended: a NOMINEE_UPDATE is carried out (the spec requires the completing callback to carry nomineeAcknowledgement); withdrawals stay acknowledged and held | Built |
+
 ## Flow groups and nomination checks (7 Dec 2026, local, not committed)
 
-From the design review "FD on today's flow-testing screen" (keep FD in the website's existing screens; data before UI). Full verify 883/883.
+From the design review "FD on today's flow-testing screen" (keep FD in the website's existing screens; data before UI). Full verify 883/883, then 897/897 after D-1 and D-5.
+
+- **NOMINEE_UPDATE carried out (D-5).** `servicing_request_create` with NOMINEE_UPDATE: a replacement nomination is checked as nominee_register's is (fieldPath under `/message/servicingRequest/payload/nomination`), or the opt-out is taken; the deposit holds one or the other, never both; one callback, COMPLETED, with `nomineeAcknowledgement` (shared `nomineeAcknowledgement()` in nomination.ts). A broken one is REJECTED with its code and the deposit is unchanged. A request type the scheme does not declare is now refused on create too (FD-PARTICIPANT-0003). Scenarios 25 (`ownIssuer: "declared nomination"`) and 42 play: 35 of 60.
 
 - **Flow groups.** Every flow carries exactly one group tag: CORE, EXCEPTION, REFUSAL, FAULT, TIME or SLA (`FLOW_GROUPS` in `tools/fd-build/src/build.ts`; the build refuses a flow without exactly one). The website's Settings › Flow Filters already lists every flow tag but WORKBENCH, so the groups need no website change once `fd:load` loads the build.
 - **The issuer checks nominations as the spec requires** (`packages/fd-issuer-model/src/nomination.ts`, called from `nominee_register`): FD-PROTOCOL-0013/0014/0015/0016/0017/0018/0019 against the scheme's `capabilities.nomination`, minority judged on the nomination date (the day of `capture.capturedAt`). The acknowledgement now lists `appointees`. Scenarios 21, 22, 24, 40 play (33 of 60); 21, 22, 40 read the declared rules at the index, so they are `ownIssuer: "declared nomination"` and excluded from a participant issuer's plan with that reason.
-- **Not done, and why:** the website does not show a step's `payloads.findings` (two-file change in automation-frontend, left to the owner); generated flows per declared option wait until the bank follows its declaration (it accepts any payment mode and always runs hosted KYC); NOMINEE_UPDATE execution (scenarios 25, 42) and residency checks (41) are not built.
+- **Not done, and why:** the website does not show a step's `payloads.findings` (two-file change in automation-frontend, left to the owner); generated flows per declared option wait until the bank behaves per declared KYC method (it refuses undeclared ones since D-1, but runs a hosted KYC for each declared one); residency checks (41) are not built.
 - `node_modules` workspace links were stale after the restructure; `npm install` refreshed them (package-lock unchanged).
 
 ## Layout and commands
@@ -309,7 +323,7 @@ Workbench issuer (top of `packages/fd-issuer-model/src/issuer.ts`). These are wo
 - **P-9** `application_resume`: next action by state; `quote_request` plus a `RE_QUOTE` action once the quote has expired.
 - **P-10** KYC standing and ETB rest on the issuer's records: the worked journey holder's PAN, and PANs on deposits it booked.
 - **P-11** The index lists only this issuer (scheme, rate card, capability profile; computed discovery).
-- **P-12** Servicing requests are acknowledged and held, not executed; a second withdrawal in flight → `FD-SERVICING-0004`.
+- **P-12** Servicing requests are acknowledged and held, not executed; a second withdrawal in flight → `FD-SERVICING-0004`. Amended 7 Dec 2026 (D-5): a NOMINEE_UPDATE is carried out and completed with `nomineeAcknowledgement`.
 - **P-13** A re-quote with `previousQuoteId` re-binds the application to the new quote, with no version bump (to raise with the working group).
 - **P-14** Scripted transactions (website flows): the issuer-initiated steps a flow names are sent when the flow reaches them (KYC, payment realised and booked, VKYC window, refunds, RESUBMIT_DOCUMENT).
 - **P-15** More issuer-initiated steps: `on_lifecycle_event` (INTEREST_ACCRUED on the booked deposit, computed to today, never before its value date), `on_grievance_status` (ACKNOWLEDGED → IN_PROGRESS → RESOLVED, NO_ACTION_REQUIRED), `on_sla_escalation` (once the application's slaDeadline has passed).

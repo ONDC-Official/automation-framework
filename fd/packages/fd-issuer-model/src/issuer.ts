@@ -9,7 +9,7 @@ import { loadRateCard, lowestRate } from "./rate-card.ts";
 import type { Bucket } from "./rate-card.ts";
 import type { AppRecord, Script, DepositRecord, IssuerOptions, Err } from "./records.ts";
 import { maskOf, maskAccount } from "./masking.ts";
-import { nominationProblem } from "./nomination.ts";
+import { nominationProblem, nomineeAcknowledgement } from "./nomination.ts";
 import { withdrawalTermsOf, bandJson, partialTermsOf } from "./withdrawal-terms.ts";
 import { ISSUER_NAME, ISSUER_LICENCE, panList, workedJourneyPan } from "./issuer-facts.ts";
 
@@ -426,6 +426,11 @@ export class IssuerModel {
       }
       case "payment_instruct": {
         const pi = clone<JsonObject>(m["paymentInstruction"] as JsonObject);
+        // Only a declared mode (owner's decision, 7 Dec 2026: FD-PARTICIPANT-9103, the caller's defect).
+        const modes = (this.scheme["capabilities"] as JsonObject)["paymentModesAccepted"];
+        if (Array.isArray(modes) && typeof pi["mode"] === "string" && !(modes as string[]).includes(pi["mode"] as string)) {
+          return fail({ code: "FD-PARTICIPANT-9103", message: `mode ${String(pi["mode"])} is not in the scheme's paymentModesAccepted (${(modes as string[]).join(", ")})`, fieldPath: "/message/paymentInstruction/mode" });
+        }
         if (!amountOf(pi["amount"]).eq(amountOf(rec.quote["requestedAmount"]))) {
           return fail({ code: "FD-PROTOCOL-0012", message: `the amount must equal the quoted principal ${String((rec.quote["requestedAmount"] as JsonObject)["amount"])} exactly`, fieldPath: "/message/paymentInstruction/amount/amount" });
         }
@@ -523,6 +528,13 @@ export class IssuerModel {
       default: {
         // kyc_initiate, kyc_assertion_submit, account_link, payment_report:
         // accepted, and the version moves on — an accepted submission is a change.
+        if (action === "kyc_initiate") {
+          // Only a declared method (owner's decision, 7 Dec 2026: FD-PARTICIPANT-9104, the caller's defect).
+          const methods = (this.scheme["capabilities"] as JsonObject)["kycMethodsAccepted"];
+          if (Array.isArray(methods) && typeof m["method"] === "string" && !(methods as string[]).includes(m["method"] as string)) {
+            return fail({ code: "FD-PARTICIPANT-9104", message: `method ${String(m["method"])} is not in the scheme's kycMethodsAccepted (${(methods as string[]).join(", ")})`, fieldPath: "/message/method" });
+          }
+        }
         const script = this.scripts.get(rec.transactionId);
         this.advance(rec, (a) => {
           if (action === "account_link" && isObj(m["account"])) a["fundingAccount"] = maskAccount(m["account"] as JsonObject);
@@ -848,27 +860,7 @@ export class IssuerModel {
   }
 
   private acknowledgement(rec: AppRecord): JsonObject {
-    const at = istTimestamp(this.now());
-    if (rec.nomination) {
-      const n = rec.nomination;
-      return {
-        acknowledged: true,
-        acknowledgedAt: at,
-        nomineeRegistrationReference: `NOM-WB-${randomUUID().slice(0, 8).toUpperCase()}`,
-        mode: (n["mode"] as string) ?? "SIMULTANEOUS",
-        nominees: ((n["nominees"] as JsonObject[]) ?? []).map((p) => ({
-          partyId: p["partyId"] as string,
-          name: p["name"] as string,
-          ...(typeof p["nomineeAllocationPercent"] === "number" ? { allocationPercent: p["nomineeAllocationPercent"] } : {}),
-          ...(typeof p["sequence"] === "number" ? { sequence: p["sequence"] } : {}),
-          isMinor: p["entityClass"] === "INDIVIDUAL_MINOR",
-        })),
-        ...(Array.isArray(n["appointees"]) && (n["appointees"] as JsonObject[]).length
-          ? { appointees: (n["appointees"] as JsonObject[]).map((p) => ({ partyId: p["partyId"] as string, name: p["name"] as string, actsFor: p["actsFor"] as string })) }
-          : {}),
-      };
-    }
-    return { acknowledged: true, acknowledgedAt: at, ...(rec.noNomineeDeclaration ? { noNomineeDeclaration: clone(rec.noNomineeDeclaration) } : {}) };
+    return nomineeAcknowledgement(rec.nomination, rec.noNomineeDeclaration, istTimestamp(this.now()));
   }
 
   /** The deposit, booked on the quote's value date at the quoted rate (P-1): the binding guarantee. */
@@ -1341,6 +1333,11 @@ export class IssuerModel {
     if (held && held.holder !== msg.signer.subscriberId) return { kind: "nack", code: "FD-PARTICIPANT-9102", message: `servicing request ${id} is held through another investor app` };
     if (req["depositId"] !== depositId) return { kind: "nack", code: "FD-PROTOCOL-0012", message: `the request names deposit ${String(req["depositId"])}, but the path names ${depositId}`, fieldPath: "/message/servicingRequest/depositId" };
     const corr = { depositId, servicingRequestId: id };
+    const supported = (this.scheme["capabilities"] as JsonObject)["servicingActionsSupported"];
+    if (Array.isArray(supported) && !(supported as string[]).includes(String(req["requestType"]))) {
+      return { kind: "nack", code: "FD-PARTICIPANT-0003", message: `this scheme does not declare ${String(req["requestType"])} in servicingActionsSupported`, fieldPath: "/message/servicingRequest/requestType" };
+    }
+    if (req["requestType"] === "NOMINEE_UPDATE") return this.nomineeUpdate(msg, h.rec, req, corr);
     const withdrawal = ["PREMATURE_FULL_WITHDRAWAL", "PARTIAL_WITHDRAWAL"];
     if (withdrawal.includes(String(req["requestType"]))) {
       const inFlight = [...this.servicing.values()].find((x) => x.depositId === depositId && x.request["servicingRequestId"] !== id && withdrawal.includes(String(x.request["requestType"])) && !["COMPLETED", "REJECTED", "CANCELLED"].includes(String(x.request["state"])));
@@ -1353,6 +1350,38 @@ export class IssuerModel {
     const acknowledged: JsonObject = { ...req, state: "ACKNOWLEDGED", obligedParty: "N-02 DEPOSIT_ISSUER", acknowledgedAt: now };
     this.servicing.set(id, { request: acknowledged, depositId, ...(h.rec.holder ? { holder: h.rec.holder } : { holder: msg.signer.subscriberId }) });
     return this.reply(msg, { servicingRequest: clone(acknowledged) }, corr);
+  }
+
+  /**
+   * A NOMINEE_UPDATE, carried out (P-12 as amended 7 Dec 2026): the complete new nomination, checked
+   * as nominee_register's is, or the opt-out, replaces what the deposit holds, and the callback that
+   * completes it carries nomineeAcknowledgement (servicing paths, "NOMINEE_UPDATE"). A nomination that
+   * breaks a rule is rejected with its code, never truncated, and the deposit keeps its nomination.
+   */
+  private nomineeUpdate(msg: InboundMessage, rec: DepositRecord, req: JsonObject, corr: JsonObject): InboundOutcome {
+    const id = String(req["servicingRequestId"]);
+    const payload = isObj(req["payload"]) ? (req["payload"] as JsonObject) : {};
+    const now = istTimestamp(this.now());
+    const holder = rec.holder ?? msg.signer.subscriberId;
+    if (isObj(payload["nomination"])) {
+      const holders = ((rec.deposit["parties"] as JsonObject[] | undefined) ?? []).filter((p) => isObj(p) && p["role"] === "HOLDER");
+      const declared = (this.scheme["capabilities"] as JsonObject)["nomination"];
+      const problem = nominationProblem(payload["nomination"] as JsonObject, isObj(declared) ? (declared as JsonObject) : undefined, holders, this.today(), "/message/servicingRequest/payload/nomination");
+      if (problem) {
+        const rejected = { ...req, state: "REJECTED", acknowledgedAt: now, resolvedAt: now, rejection: this.error(problem) };
+        this.servicing.set(id, { request: rejected, depositId: String(rec.deposit["depositId"]), holder });
+        return this.reply(msg, { servicingRequest: clone(rejected) }, corr);
+      }
+      rec.deposit["nomination"] = clone(payload["nomination"]);
+      delete rec.deposit["noNomineeDeclaration"];
+    } else {
+      rec.deposit["noNomineeDeclaration"] = clone(payload["noNomineeDeclaration"]);
+      delete rec.deposit["nomination"];
+    }
+    const completed: JsonObject = { ...req, state: "COMPLETED", acknowledgedAt: now, resolvedAt: now, resolution: isObj(payload["nomination"]) ? "The nomination is replaced." : "The nomination is replaced by the depositor's declaration that there is no nominee." };
+    this.servicing.set(id, { request: completed, depositId: String(rec.deposit["depositId"]), holder });
+    const ack = nomineeAcknowledgement(rec.deposit["nomination"] as JsonObject | undefined, rec.deposit["noNomineeDeclaration"] as JsonObject | undefined, now);
+    return this.reply(msg, { servicingRequest: clone(completed), nomineeAcknowledgement: ack }, corr);
   }
 
   servicingRead(msg: InboundMessage): InboundOutcome {

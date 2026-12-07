@@ -1,7 +1,7 @@
 {
   "counts": {
     "action": 60,
-    "error": 62,
+    "error": 64,
     "principle": 14,
     "requirement": 178,
     "scenario": 60,
@@ -640,6 +640,22 @@
       "phase": null,
       "source": "workbench",
       "title": "PARTICIPANT OBJECT_NOT_HELD_BY_CALLER (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PARTICIPANT-9103",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PARTICIPANT PAYMENT_MODE_NOT_DECLARED (transport)"
+    },
+    {
+      "citedBy": [],
+      "id": "error:FD-PARTICIPANT-9104",
+      "kind": "error",
+      "phase": null,
+      "source": "workbench",
+      "title": "PARTICIPANT KYC_METHOD_NOT_DECLARED (transport)"
     },
     {
       "citedBy": [],

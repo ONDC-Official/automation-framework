@@ -6,10 +6,10 @@ const catalogue = loadErrorCatalogue();
 const codes = new ErrorCodes(catalogue);
 
 describe("the error catalogue", () => {
-  it("holds the spec's 24 codes, the workbench's 23 reason codes and 15 transport codes", () => {
+  it("holds the spec's 24 codes, the workbench's 23 reason codes and 17 transport codes", () => {
     assert.equal(catalogue.codes.filter((c) => c.source === "spec").length, 24);
     assert.equal(catalogue.codes.filter((c) => c.source === "workbench" && c.reason !== null).length, 23);
-    assert.equal(catalogue.codes.filter((c) => c.reason === null).length, 15);
+    assert.equal(catalogue.codes.filter((c) => c.reason === null).length, 17);
   });
   it("finds a transport code by name, and never by reason", () => {
     assert.equal(codes.transport("SIGNATURE_INVALID").code, "FD-PROTOCOL-9103");

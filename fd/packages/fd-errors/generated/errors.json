@@ -172,6 +172,24 @@
       "source": "workbench"
     },
     {
+      "class": "PARTICIPANT",
+      "code": "FD-PARTICIPANT-9103",
+      "meaning": "The payment instruction's `mode` is not in the scheme's `capabilities.paymentModesAccepted`. The declaration was readable before the call (Capability Declaration), so the defect is the caller's, as with SERVICING_ACTION_NOT_DECLARED. `fieldPath` names the mode.",
+      "name": "PAYMENT_MODE_NOT_DECLARED",
+      "reason": null,
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
+      "class": "PARTICIPANT",
+      "code": "FD-PARTICIPANT-9104",
+      "meaning": "`kyc_initiate` asks for a `method` that is not in the scheme's `capabilities.kycMethodsAccepted`. The declaration was readable before the call (Capability Declaration), so the defect is the caller's. `fieldPath` names the method.",
+      "name": "KYC_METHOD_NOT_DECLARED",
+      "reason": null,
+      "retryable": false,
+      "source": "workbench"
+    },
+    {
       "class": "PAYMENT",
       "code": "FD-PAYMENT-9001",
       "meaning": "The account could not be verified by the method used (penny drop, penny-less or issuer-internal), or the name did not match. `fieldPath` names the account.",

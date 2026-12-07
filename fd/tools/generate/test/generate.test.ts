@@ -67,7 +67,7 @@ describe("generateAll", () => {
 describe("the traceability matrix", () => {
   const m = JSON.parse(readFileSync(join(ROOT, OUTPUTS.traceability), "utf8"));
   it("lists every action, code, requirement, principle, use case and scenario", () => {
-    assert.deepEqual(m.counts, { action: 60, error: 62, requirement: 178, principle: 14, useCase: 81, scenario: 60 });
+    assert.deepEqual(m.counts, { action: 60, error: 64, requirement: 178, principle: 14, useCase: 81, scenario: 60 });
   });
   it("records which actions cite each requirement", () => {
     const item = m.items.find((i: { id: string }) => i.id === "requirement:FD-PRD-09");

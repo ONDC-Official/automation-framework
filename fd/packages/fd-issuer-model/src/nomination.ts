@@ -22,6 +22,7 @@
  * Minority is judged from the date of birth on the nomination date: the day of `capture.capturedAt`
  * (India time, as the timestamp states it), else the business date the issuer received it.
  */
+import { randomUUID } from "node:crypto";
 import type { JsonObject } from "@ondc-fd/fd-transport";
 import type { CivilDate } from "@ondc-fd/fd-calculations";
 import { addMonths, compareDates, parseDate } from "@ondc-fd/fd-calculations";
@@ -165,4 +166,33 @@ export function nominationProblem(n: JsonObject, caps: JsonObject | undefined, h
     }
   }
   return undefined;
+}
+
+/**
+ * The issuer's explicit acknowledgement (NomineeAcknowledgement) of a nomination or of the opt-out,
+ * at `at`: on on_deposit_booked, and on the on_servicing_request that completes a NOMINEE_UPDATE.
+ * It states the mode, each nominee's share or sequence and minority, and each appointee with the
+ * minor they act for.
+ */
+export function nomineeAcknowledgement(nomination: JsonObject | undefined, noNominee: JsonObject | undefined, at: string): JsonObject {
+  if (nomination) {
+    const n = nomination;
+    return {
+      acknowledged: true,
+      acknowledgedAt: at,
+      nomineeRegistrationReference: `NOM-WB-${randomUUID().slice(0, 8).toUpperCase()}`,
+      mode: (n["mode"] as string) ?? "SIMULTANEOUS",
+      nominees: ((n["nominees"] as JsonObject[]) ?? []).map((p) => ({
+        partyId: p["partyId"] as string,
+        name: p["name"] as string,
+        ...(typeof p["nomineeAllocationPercent"] === "number" ? { allocationPercent: p["nomineeAllocationPercent"] } : {}),
+        ...(typeof p["sequence"] === "number" ? { sequence: p["sequence"] } : {}),
+        isMinor: p["entityClass"] === "INDIVIDUAL_MINOR",
+      })),
+      ...(Array.isArray(n["appointees"]) && (n["appointees"] as JsonObject[]).length
+        ? { appointees: (n["appointees"] as JsonObject[]).map((p) => ({ partyId: p["partyId"] as string, name: p["name"] as string, actsFor: p["actsFor"] as string })) }
+        : {}),
+    };
+  }
+  return { acknowledged: true, acknowledgedAt: at, ...(noNominee ? { noNomineeDeclaration: structuredClone(noNominee) } : {}) };
 }
