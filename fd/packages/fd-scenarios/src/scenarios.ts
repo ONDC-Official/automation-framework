@@ -9,11 +9,35 @@ import { accrue, formatDate, parseDate, Ratio } from "@ondc-fd/fd-calculations";
 import type { CompoundingFrequency, DayCountConvention, PayoutFrequency, RoundingRule } from "@ondc-fd/fd-calculations";
 import { faults } from "./faults.ts";
 import { isObj, obj, sleep, parse, nack, amountOf, expect } from "./kit.ts";
-import type { Scenario } from "./kit.ts";
+import type { Kit, Scenario } from "./kit.ts";
 
 // ── the scenarios ───────────────────────────────────────────────────────────────────────────
 
 const WORKED_DEPOSIT = "FD-EXBANK-0000912233";
+
+/** NominationAuthenticationMethod, as the spec lists it. */
+const NOMINATION_METHODS = ["ELECTRONIC_SIGNATURE", "AADHAAR_E_AUTHENTICATION", "INTERNET_BANKING_2FA", "MOBILE_BANKING_2FA", "WET_SIGNATURE"];
+
+/** The nominees of the spec's examples (RegisterNomineesMinorWithAppointee): an adult son and a minor granddaughter. */
+const adultNominee = (partyId: string, share?: number, extra: JsonObject = {}): JsonObject => ({ partyId, role: "NOMINEE", entityClass: "INDIVIDUAL_RESIDENT", residencyStatus: "RESIDENT", name: "Ravi Iyer", dateOfBirth: "1990-11-02", relationshipToHolder: "SON", ...(share !== undefined ? { nomineeAllocationPercent: share } : {}), ...extra });
+const minorNominee = (partyId: string, share: number): JsonObject => ({ partyId, role: "NOMINEE", entityClass: "INDIVIDUAL_MINOR", residencyStatus: "RESIDENT", name: "Ananya Iyer", dateOfBirth: "2015-08-14", relationshipToHolder: "GRANDCHILD", nomineeAllocationPercent: share });
+
+/** The scheme's declared nomination rules (capabilities.nomination), read at the index, which lists the workbench's own issuer. */
+async function nominationOf(k: Kit, quote: JsonObject): Promise<JsonObject> {
+  const e = await k.send("discovery_scheme_read", {}, { params: { schemeId: String(quote["schemeId"]) }, to: k.t.index });
+  expect(e.status === 200, `discovery_scheme_read: HTTP ${e.status} ${e.responseBody.slice(0, 200)}`);
+  return obj(obj(obj(obj(parse(e.responseBody)["message"])["scheme"])["capabilities"])["nomination"]);
+}
+
+/** A nominee_register body decided against `version`, authenticated by a method the scheme accepts, changed by `edit`. */
+function nomination(k: Kit, applicationId: string, quote: JsonObject, version: number, declared: JsonObject, edit: (m: JsonObject) => void): JsonObject {
+  const body = k.onApplication("nominee_register", applicationId, quote, version);
+  const m = body["message"] as JsonObject;
+  const accepted = (declared["authenticationMethodsAccepted"] as string[]) ?? [];
+  if (accepted.length) obj(m["capture"])["authenticationMethod"] = accepted[0]!;
+  edit(m);
+  return body;
+}
 
 export const SCENARIOS: Record<number, Scenario> = {
   1: async (k, step) => {
@@ -240,6 +264,89 @@ export const SCENARIOS: Record<number, Scenario> = {
     });
   },
 
+  21: async (k, step) => {
+    let quote: JsonObject = {};
+    let applicationId = "";
+    let declared: JsonObject = {};
+    await step("an application, and the scheme's declared nomination rules", async () => {
+      ({ quote } = await k.quote());
+      ({ applicationId } = await k.create(quote));
+      declared = await nominationOf(k, quote);
+      return `${applicationId}; appointeeForMinorNominee ${String(declared["appointeeForMinorNominee"])}`;
+    });
+    await step("a minor nominee without an appointee → accepted, or APPOINTEE_REQUIRED where the scheme requires one", async () => {
+      const body = nomination(k, applicationId, quote, 1, declared, (m) => {
+        m["nominees"] = [adultNominee("PTY-2", 60), minorNominee("PTY-4", 40)];
+        delete m["appointees"];
+      });
+      const { message } = await k.guarded("nominee_register", applicationId, body);
+      if (declared["appointeeForMinorNominee"] === "REQUIRED") {
+        const err = obj(k.errorOf(message));
+        expect(err["code"] === "FD-PROTOCOL-0017" && err["fieldPath"] === "/message/nominees/1", `expected FD-PROTOCOL-0017 at /message/nominees/1, got ${JSON.stringify(err)}`);
+        return "APPOINTEE_REQUIRED at /message/nominees/1";
+      }
+      expect(!k.errorOf(message), `refused: ${JSON.stringify(message["error"])}`);
+      expect(isObj(obj(message["application"])["nomination"]), "the nomination is not on the application");
+      return "accepted (appointee optional)";
+    });
+  },
+
+  22: async (k, step) => {
+    let quote: JsonObject = {};
+    let applicationId = "";
+    let declared: JsonObject = {};
+    let version = 1;
+    await step("an application, and the scheme's declared nomination rules", async () => {
+      ({ quote } = await k.quote());
+      ({ applicationId } = await k.create(quote));
+      declared = await nominationOf(k, quote);
+      return applicationId;
+    });
+    await step("a minor nominee with an appointee naming her in actsFor (the spec's example) → accepted", async () => {
+      const body = nomination(k, applicationId, quote, version, declared, (m) => {
+        m["nominees"] = [adultNominee("PTY-2", 60), minorNominee("PTY-4", 40)];
+        m["appointees"] = [{ partyId: "PTY-5", role: "APPOINTEE", entityClass: "INDIVIDUAL_RESIDENT", residencyStatus: "RESIDENT", name: "Ravi Iyer", dateOfBirth: "1990-11-02", relationshipToHolder: "FATHER", actsFor: "PTY-4" }];
+      });
+      const { message } = await k.guarded("nominee_register", applicationId, body);
+      expect(!k.errorOf(message), `refused: ${JSON.stringify(message["error"])}`);
+      version = Number(obj(message["application"])["version"]);
+      return `accepted, v${version}`;
+    });
+    await step("confirm and pay; on_deposit_booked acknowledges the minor (isMinor) and lists the appointee", async () => {
+      const confirmed = await k.guarded("application_confirm", applicationId, k.onApplication("application_confirm", applicationId, quote, version));
+      expect(!k.errorOf(confirmed.message), `confirm was rejected: ${JSON.stringify(confirmed.message["error"])}`);
+      const paid = await k.guarded("payment_instruct", applicationId, k.onApplication("payment_instruct", applicationId, quote, Number(obj(confirmed.message["application"])["version"])));
+      expect(!k.errorOf(paid.message), `payment was rejected: ${JSON.stringify(paid.message["error"])}`);
+      const booked = await k.awaitOne("on_deposit_booked", k.forApplication(applicationId));
+      const ack = obj(booked["nomineeAcknowledgement"]);
+      const minor = ((ack["nominees"] as JsonObject[]) ?? []).find((n) => n["partyId"] === "PTY-4");
+      expect(minor?.["isMinor"] === true, `the minor nominee is not marked isMinor: ${JSON.stringify(ack["nominees"])}`);
+      const appointees = (ack["appointees"] as JsonObject[]) ?? [];
+      expect(appointees.some((a) => a["partyId"] === "PTY-5" && a["actsFor"] === "PTY-4"), `the appointee is not listed: ${JSON.stringify(ack["appointees"])}`);
+      return "PTY-4 isMinor; appointee PTY-5 acts for PTY-4";
+    });
+  },
+
+  24: async (k, step) => {
+    let applicationId = "";
+    await step("an application to nominate on", async () => {
+      ({ applicationId } = await k.create((await k.quote()).quote));
+      return applicationId;
+    });
+    await step("a SUCCESSIVE nomination that carries allocations → refused, nothing recorded", async () => {
+      const body = k.t.simulator.compose("nominee_register", { applicationId }, 1);
+      const m = body["message"] as JsonObject;
+      m["mode"] = "SUCCESSIVE";
+      m["nominees"] = [adultNominee("PTY-3", 50, { sequence: 1 }), adultNominee("PTY-2", 50, { sequence: 2 })];
+      const e = await k.send("nominee_register", body, { params: { applicationId }, fault: faults.edit("successive with allocations", () => {}) });
+      // The schema forbids an allocation in SUCCESSIVE mode; an issuer that does not validate the schema reports NOMINEE_ALLOCATION_INVALID.
+      const err = k.expectNack(e, (x) => x["code"] === "FD-PROTOCOL-9102" || x["code"] === "FD-PROTOCOL-0014");
+      const app = await k.read(applicationId);
+      expect(app["nomination"] === undefined && app["version"] === 1, "something was recorded");
+      return `${String(err["code"])}, application unchanged`;
+    });
+  },
+
   28: async (k, step) => {
     await step("a partial withdrawal below the minimum → FD-SERVICING-0007 at /message/amount", async () => {
       const err = k.expectNack(await k.preview(WORKED_DEPOSIT, { requestType: "PARTIAL_WITHDRAWAL", requestedEffectiveDate: "2027-04-06", amount: { amount: "5000.00", currency: "INR", minorUnits: 2 } }), "FD-SERVICING-0007");
@@ -366,6 +473,30 @@ export const SCENARIOS: Record<number, Scenario> = {
       obj(((body["message"] as JsonObject)["parties"] as JsonObject[])[0])["role"] = "NOMINEE";
       const err = k.expectNack(await k.send("party_submit", body, { params: { applicationId }, fault: faults.edit("NOMINEE party on party_submit", () => {}) }), "FD-PROTOCOL-9102");
       return `FD-PROTOCOL-9102 at ${String(err["fieldPath"])}`;
+    });
+  },
+
+  40: async (k, step) => {
+    let quote: JsonObject = {};
+    let applicationId = "";
+    let method = "";
+    await step("an application, and a method the scheme does not accept", async () => {
+      ({ quote } = await k.quote());
+      ({ applicationId } = await k.create(quote));
+      const accepted = ((await nominationOf(k, quote))["authenticationMethodsAccepted"] as string[]) ?? [];
+      method = NOMINATION_METHODS.find((x) => !accepted.includes(x)) ?? "";
+      expect(method !== "", "the scheme accepts every authentication method: there is none to refuse");
+      return `${method} (accepted: ${accepted.join(", ")})`;
+    });
+    await step("a nomination authenticated that way → FD-PROTOCOL-0019 at /message/capture/authenticationMethod; nothing recorded", async () => {
+      const body = k.onApplication("nominee_register", applicationId, quote, 1);
+      obj(obj(body["message"])["capture"])["authenticationMethod"] = method;
+      const { message } = await k.guarded("nominee_register", applicationId, body);
+      const err = obj(k.errorOf(message));
+      expect(err["code"] === "FD-PROTOCOL-0019" && err["fieldPath"] === "/message/capture/authenticationMethod", `expected FD-PROTOCOL-0019 at /message/capture/authenticationMethod, got ${JSON.stringify(err)}`);
+      const app = await k.read(applicationId);
+      expect(app["nomination"] === undefined && app["version"] === 1, "something was recorded");
+      return "NOMINATION_AUTHENTICATION_INSUFFICIENT, application unchanged";
     });
   },
 

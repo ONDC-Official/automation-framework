@@ -101,6 +101,7 @@ export function buildPlan(d: Declaration, role: CertifiedRole, routes: Route[], 
       else if (n.etb && caps["etbCheckSupported"] !== true) excluded = "needs etbCheckSupported, not declared";
       else if (n.ownIssuer === "clock") excluded = "moves the business clock: runs only against the workbench's own issuer";
       else if (n.ownIssuer === "worked deposit") excluded = "uses the spec's worked deposit and scheme figures: runs only against the workbench's own issuer";
+      else if (n.ownIssuer === "declared nomination") excluded = "reads the scheme's declared nomination rules from the index, which lists only the workbench's own issuer";
       if (excluded) items.push({ id, kind: "scenario", requirement: "excluded", note: excluded });
       else items.push({ id, kind: "scenario", requirement: "required", note: s.coverage === "partial" ? `partial: ${s.note}` : s.note });
     }

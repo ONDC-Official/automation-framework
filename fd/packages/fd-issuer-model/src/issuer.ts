@@ -9,6 +9,7 @@ import { loadRateCard, lowestRate } from "./rate-card.ts";
 import type { Bucket } from "./rate-card.ts";
 import type { AppRecord, Script, DepositRecord, IssuerOptions, Err } from "./records.ts";
 import { maskOf, maskAccount } from "./masking.ts";
+import { nominationProblem } from "./nomination.ts";
 import { withdrawalTermsOf, bandJson, partialTermsOf } from "./withdrawal-terms.ts";
 import { ISSUER_NAME, ISSUER_LICENCE, panList, workedJourneyPan } from "./issuer-facts.ts";
 
@@ -474,6 +475,13 @@ export class IssuerModel {
         return { kind: "async", followUps: [this.callback(msg, cb, app)] };
       }
       case "nominee_register": {
+        if (!isObj(m["noNomineeDeclaration"])) {
+          // The checks the spec leaves to the issuer, against what this scheme declares (nomination.ts).
+          const holders = [...rec.parties.values()].filter((p) => p["role"] === "HOLDER");
+          const declared = (this.scheme["capabilities"] as JsonObject)["nomination"];
+          const problem = nominationProblem(m, isObj(declared) ? (declared as JsonObject) : undefined, holders, this.today());
+          if (problem) return fail(problem);
+        }
         this.advance(rec, (a) => {
           if (isObj(m["noNomineeDeclaration"])) {
             rec.noNomineeDeclaration = clone(m["noNomineeDeclaration"]);
@@ -855,6 +863,9 @@ export class IssuerModel {
           ...(typeof p["sequence"] === "number" ? { sequence: p["sequence"] } : {}),
           isMinor: p["entityClass"] === "INDIVIDUAL_MINOR",
         })),
+        ...(Array.isArray(n["appointees"]) && (n["appointees"] as JsonObject[]).length
+          ? { appointees: (n["appointees"] as JsonObject[]).map((p) => ({ partyId: p["partyId"] as string, name: p["name"] as string, actsFor: p["actsFor"] as string })) }
+          : {}),
       };
     }
     return { acknowledged: true, acknowledgedAt: at, ...(rec.noNomineeDeclaration ? { noNomineeDeclaration: clone(rec.noNomineeDeclaration) } : {}) };

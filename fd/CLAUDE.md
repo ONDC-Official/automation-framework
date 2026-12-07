@@ -34,6 +34,15 @@ Submodule baseline (committed in #1556): every submodule on `main`; `automation-
 
 Owner's direction (3 Dec 2026): keep the testing harness and developer tools separate from the main code. **`apps/fd-lab`** now holds the console, sending by hand (`/control/actions`, `compose`, `send`), the exchange log (`exchanges`, `events`), scenarios, the coverage sweep, the investor-app pack, the judge's report, the test clock, and the `demo`, `scenarios`, `keygen`, `sign` commands. It plugs into the workbench's process as a `WorkbenchExtension` (`apps/fd-workbench/src/server.ts`), because its tools need the workbench's keys and live log; `npm run lab` starts the workbench with it, `npm run workbench` without it (what the website uses). The workbench never imports fd-lab (structure test). Certification (`src/certification/`, `/cert/*`) stayed in the workbench: it is a product feature, parked, not a developer tool. The test participant starts its own workbench with the lab (its `drive` uses the sweep). Scripts renamed: `workbench:demo`/`keygen`/`sign` and `scenarios` → `lab:*`.
 
+## Flow groups and nomination checks (7 Dec 2026, local, not committed)
+
+From the design review "FD on today's flow-testing screen" (keep FD in the website's existing screens; data before UI). Full verify 883/883.
+
+- **Flow groups.** Every flow carries exactly one group tag: CORE, EXCEPTION, REFUSAL, FAULT, TIME or SLA (`FLOW_GROUPS` in `tools/fd-build/src/build.ts`; the build refuses a flow without exactly one). The website's Settings › Flow Filters already lists every flow tag but WORKBENCH, so the groups need no website change once `fd:load` loads the build.
+- **The issuer checks nominations as the spec requires** (`packages/fd-issuer-model/src/nomination.ts`, called from `nominee_register`): FD-PROTOCOL-0013/0014/0015/0016/0017/0018/0019 against the scheme's `capabilities.nomination`, minority judged on the nomination date (the day of `capture.capturedAt`). The acknowledgement now lists `appointees`. Scenarios 21, 22, 24, 40 play (33 of 60); 21, 22, 40 read the declared rules at the index, so they are `ownIssuer: "declared nomination"` and excluded from a participant issuer's plan with that reason.
+- **Not done, and why:** the website does not show a step's `payloads.findings` (two-file change in automation-frontend, left to the owner); generated flows per declared option wait until the bank follows its declaration (it accepts any payment mode and always runs hosted KYC); NOMINEE_UPDATE execution (scenarios 25, 42) and residency checks (41) are not built.
+- `node_modules` workspace links were stale after the restructure; `npm install` refreshed them (package-lock unchanged).
+
 ## Layout and commands
 
 See `fd/README.md`, `fd/apps/fd-workbench/README.md` (the workbench's layout, its import rules and where to add X), `fd/docs/developing.md` (the recipes) and `fd/docs/formats.md` (every generated format).

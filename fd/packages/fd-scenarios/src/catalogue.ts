@@ -51,10 +51,10 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
   18: { coverage: "automated", note: "A message past timestamp + ttl is refused with FD-PROTOCOL-9105." },
   19: { coverage: "automated", note: "eligibility_check with no consent, and with a consent for another purpose, is refused with a CONSENT class error and changes nothing; with an ELIGIBILITY_CHECK consent naming the issuer it is answered." },
   20: { coverage: "needs-feature", note: "Booking terms are fixed by the quote in the workbench, so a booking at another rate cannot be attempted through the protocol yet." },
-  21: { coverage: "needs-feature", note: "The issuer does not validate nominations (appointeeForMinorNominee) yet." },
-  22: { coverage: "needs-feature", note: "The issuer does not validate nominations or mark minors and appointees yet." },
+  21: { coverage: "automated", note: "A minor nominee without an appointee is accepted, or refused with FD-PROTOCOL-0017 at /message/nominees/1 where the scheme declares appointeeForMinorNominee REQUIRED." },
+  22: { coverage: "automated", note: "The spec's minor-with-appointee nomination is accepted; on_deposit_booked marks the minor isMinor and lists the appointee with actsFor." },
   23: { coverage: "automated", note: "Five nominees are refused by the schema (maxItems 4) with a fieldPath, and nothing is recorded: never truncated." },
-  24: { coverage: "needs-feature", note: "The issuer does not validate nominations (successive mode with allocations) yet." },
+  24: { coverage: "automated", note: "A SUCCESSIVE nomination carrying allocations is refused (the schema's FD-PROTOCOL-9102, or FD-PROTOCOL-0014) and nothing is recorded." },
   25: { coverage: "needs-feature", note: "NOMINEE_UPDATE is previewed but servicing requests are not executed." },
   26: { coverage: "needs-feature", note: "Withdrawals are previewed but not executed." },
   27: { coverage: "needs-feature", note: "Withdrawals are not executed, so a request citing an expired preview cannot be refused yet." },
@@ -70,7 +70,7 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
   37: { coverage: "automated", note: "A second party_submit with a different PAN: FD-PROTOCOL-0012 with a fieldPath; the established value stands." },
   38: { coverage: "investor-app", note: "Out-of-order callbacks can be sent; that the app keeps the highest version is internal to the app." },
   39: { coverage: "automated", note: "party_submit carrying a NOMINEE party is refused by the schema." },
-  40: { coverage: "needs-feature", note: "The issuer does not check nomination authentication methods yet." },
+  40: { coverage: "automated", note: "A nomination authenticated by a method outside authenticationMethodsAccepted is refused with FD-PROTOCOL-0019 at /message/capture/authenticationMethod, and nothing is recorded." },
   41: { coverage: "needs-feature", note: "The issuer does not validate nominee and holder residency yet." },
   42: { coverage: "needs-feature", note: "NOMINEE_UPDATE is not executed." },
   43: { coverage: "needs-feature", note: "No NBFC-D scheme fixture with a lock-in." },
@@ -99,7 +99,8 @@ const COVERAGE: Record<number, Omit<ScenarioInfo, "number" | "section" | "text">
  *   servicing   servicing request types it sends (all must be in servicingActionsSupported)
  *   etb         it needs etbCheckSupported (eligibility_check is sent only where declared)
  *   ownIssuer   why it runs only against the workbench's own issuer: it moves the business
- *               clock, or it uses the spec's worked deposit and the scheme's figures
+ *               clock, it uses the spec's worked deposit and the scheme's figures, or it reads the
+ *               scheme's declared nomination rules from the index, which lists only that issuer
  * Derived from the actions each scenario sends (see scenarios.ts). A catalogue test checks every
  * playable scenario has an entry.
  */
@@ -107,7 +108,7 @@ export interface ScenarioNeeds {
   groups: string[];
   servicing?: string[];
   etb?: boolean;
-  ownIssuer?: "clock" | "worked deposit";
+  ownIssuer?: "clock" | "worked deposit" | "declared nomination";
 }
 export const SCENARIO_NEEDS: Record<number, ScenarioNeeds> = {
   1: { groups: ["BOOKING"] },
@@ -119,13 +120,17 @@ export const SCENARIO_NEEDS: Record<number, ScenarioNeeds> = {
   17: { groups: ["BOOKING"] },
   18: { groups: ["BOOKING"] },
   19: { groups: ["BOOKING"], etb: true },
+  21: { groups: ["BOOKING"], ownIssuer: "declared nomination" },
+  22: { groups: ["BOOKING"], ownIssuer: "declared nomination" },
   23: { groups: ["BOOKING"] },
+  24: { groups: ["BOOKING"] },
   28: { groups: ["SERVICING"], servicing: ["PARTIAL_WITHDRAWAL"], ownIssuer: "worked deposit" },
   34: { groups: ["BOOKING"], ownIssuer: "clock" },
   35: { groups: ["BOOKING"] },
   36: { groups: ["BOOKING"] },
   37: { groups: ["BOOKING"] },
   39: { groups: ["BOOKING"] },
+  40: { groups: ["BOOKING"], ownIssuer: "declared nomination" },
   45: { groups: ["SERVICING"], servicing: ["NOMINEE_UPDATE", "DOCUMENT_REQUEST"], ownIssuer: "worked deposit" },
   46: { groups: [] },
   47: { groups: ["BOOKING"] },
