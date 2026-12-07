@@ -10,6 +10,7 @@ meta:
   tags:
     - WORKBENCH
     - REPORTABLE
+    - CORE
 steps:
   - api: consent_grant
     description: Grant consent

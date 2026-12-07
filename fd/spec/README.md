@@ -35,7 +35,7 @@ meta:
   usecase: FIXED DEPOSIT
   description: "Scenario 34, confirm against a stale version (issuer under test): …"
   underTest: [DEPOSIT_ISSUER]       # INVESTOR_APP and/or DEPOSIT_ISSUER: which sessions load it
-  tags: [WORKBENCH]
+  tags: [WORKBENCH, REFUSAL]        # exactly one group: CORE, EXCEPTION, REFUSAL, FAULT, TIME or SLA
 steps:
   - api: consent_grant              # an FD action (operation, callback or webhook)
     description: Grant consent

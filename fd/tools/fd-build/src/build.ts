@@ -1,4 +1,4 @@
-/**
+                        /**
  * FD's build: fd/spec (the protocol, the flows, the docs) → the build automation-db keeps for every
  * domain, so the config service serves FD's flows like any domain's. FD's counterpart of
  * @ondc/build-tools, which only understands Beckn domains.
@@ -25,6 +25,18 @@ import type { Route } from "@ondc-fd/fd-routes";
 import type { Templates } from "@ondc-fd/fd-templates";
 
 export const ROLE_TAG = { INVESTOR_APP: "INVESTOR-UNDER-TEST", DEPOSIT_ISSUER: "ISSUER-UNDER-TEST" } as const;
+
+/**
+ * The group a flow belongs to, one per flow, carried as a tag. The website's Settings › Flow
+ * Filters lists every flow tag, so these let a tester show one kind of flow at a time:
+ *   CORE        the main journey, everything accepted
+ *   EXCEPTION   a journey that ends otherwise (refund, cancel, consent withdrawn, action required)
+ *   REFUSAL     a message that must be refused with a named code
+ *   FAULT       delivery faults: replays, redeliveries, out-of-order callbacks
+ *   TIME        a deadline passes (quote validity, VKYC window)
+ *   SLA         answer times measured for certification
+ */
+export const FLOW_GROUPS = ["CORE", "EXCEPTION", "REFUSAL", "FAULT", "TIME", "SLA"] as const;
 type UnderTest = keyof typeof ROLE_TAG;
 
 /** A declared check on a step's message (`expect`). */
@@ -189,6 +201,8 @@ export function buildFd(specDir: string, routes: Route[], templates?: Templates)
     if (!index.usecases.includes(m.usecase)) p(`meta.usecase ${m.usecase} is not one of ${index.usecases.join(", ")}`);
     if (!m.description) p("meta.description is empty");
     if (!Array.isArray(m.underTest) || m.underTest.length === 0 || !m.underTest.every((u) => u in ROLE_TAG)) p("meta.underTest lists INVESTOR_APP and/or DEPOSIT_ISSUER");
+    const groups = (m.tags ?? []).filter((t) => (FLOW_GROUPS as readonly string[]).includes(t));
+    if (groups.length !== 1) p(`meta.tags names exactly one group of ${FLOW_GROUPS.join(", ")}${groups.length ? ` (it names ${groups.join(", ")})` : ""}`);
     const seen = new Map<string, number>();
     const lastId = new Map<string, string>();
     const steps = (f.steps ?? []).map((s, i) => {

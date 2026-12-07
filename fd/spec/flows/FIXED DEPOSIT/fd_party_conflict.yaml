@@ -9,6 +9,7 @@ meta:
   tags:
     - WORKBENCH
     - REPORTABLE
+    - REFUSAL
 steps:
   - api: consent_grant
     description: Grant consent

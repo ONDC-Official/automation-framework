@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import { parse, stringify } from "yaml";
 import { loadRouteTable } from "@ondc-fd/fd-routes";
 import { loadTemplates } from "@ondc-fd/fd-templates";
-import { BuildError, buildFd } from "../src/build.ts";
+import { BuildError, buildFd, FLOW_GROUPS } from "../src/build.ts";
 
 const SPEC = resolve(import.meta.dirname, "../../../spec");
 const routes = loadRouteTable().routes;
@@ -79,6 +79,14 @@ describe("FD build", () => {
   it("refuses an unknown directive, and one on the wrong kind of step", () => {
     refuses(broken("fd_booking", (f) => (f.steps[0].scenario = { shout: true })), /unknown directive shout/);
     refuses(broken("fd_booking", (f) => (f.steps[0].scenario = { deliveries: 5 })), /deliveries applies to a webhook/);
+  });
+  it("every flow carries exactly one group tag, kept in the build for the website's Flow Filters", () => {
+    const groupOf = (f: Obj) => (f.tags as string[]).filter((t) => (FLOW_GROUPS as readonly string[]).includes(t));
+    for (const f of build["x-flows"] as Obj[]) assert.equal(groupOf(f).length, 1, `${f.id}: ${groupOf(f).join(", ")}`);
+    assert.deepEqual(groupOf(flow("fd_booking")), ["CORE"]);
+    assert.deepEqual(groupOf(flow("fd_stale_version")), ["REFUSAL"]);
+    refuses(broken("fd_booking", (f) => (f.meta.tags = ["WORKBENCH", "REPORTABLE"])), /fd_booking\.yaml: meta.tags names exactly one group/);
+    refuses(broken("fd_booking", (f) => f.meta.tags.push("FAULT")), /it names CORE, FAULT/);
   });
   it("refuses a flow without a role, and a flow id that is not its file's", () => {
     refuses(broken("fd_booking", (f) => (f.meta.underTest = [])), /meta.underTest lists/);
