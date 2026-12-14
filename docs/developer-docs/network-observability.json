@@ -1,5 +1,6 @@
 {
   "label": "Network Observability",
-  "short_description": "Learn about Network Observability(NO)",
-  "description": ""
+  "short_description": "Network Observability (NO) — the policy-mandatory framework NPs push anonymised transaction logs into, from on_search onward, for network health and compliance.",
+  "group": "ONDC Infra",
+  "subgroup": "Shared Infra"
 }
