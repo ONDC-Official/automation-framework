@@ -19,6 +19,9 @@ Status: **local** = patched only on this machine · **upstream** = real fix merg
 | 8 | FD API service needs identity, registry, internal key, CA | `fd-full/docker-compose.fd-api.yml` (env from `fd-stack/keys/workbench.env`, `FD_REGISTRY_URL`, `IN_HOUSE_REGISTRY`, `FD_REQUIRE_HTTPS=false`, `PWB_INTERNAL_KEY`, `SSL_CERT_FILE`) | Deploy config for the FD API service (real keys, registry, HTTPS on) | local |
 | 9 | Playground and report-service need FD settings | `fd-full/docker-compose.fd.yml` (`FD_SPEC`, `FD_SUBSCRIBER_ID`, `FD_SUBSCRIBER_URL_BASE`, `FD_REGISTRY_URL`, signing key, `PWB_INTERNAL_KEY`, `/fd` volume) | Deploy config | local |
 | 10 | fd-stack hard-codes Vidit's framework path | 6 files in `fd-stack` edited to this folder; `keys/`, `tls/` generated (test-only) | fd-stack reads the path from an env var | local |
+| 11 | Vidit's private repos (`fd-stack`, `fd-harness`, `fd-protocol`, `automation-fd-contract`) aren't readable from this account (404) | 15 Dec (P0-11): `fd-stack/` and `fd-harness/` copied from the 20 Nov snapshot in `../fd-local-setup/fd-workbench/` (without `node_modules`, `dist`, `keys`, `tls`, `reports`); the engine is this repo's `automation-fd-contract/` (`7014317`). All git-excluded | Access to the repos, or move them to the org | local |
+| 12 | The FD spec branch `draft-FIS14FD-0.1.4` isn't on this machine (and a `draft-*` push deploys) | 15 Dec (P0-11): `local-tooling/spec-config/` copied from the snapshot's `to_pwb.py` output (`specs-fd/config`, 20 Nov) and passed as `FD_SPEC_DIR` to `fd-stack/build.sh` and `seed.mjs`; no spec branch created | CI release of the spec branch (tracker P1-11) | local |
+| 13 | `fd-stack/build.sh` runs plain `git` in the submodules, which refuses them here ("dubious ownership"); `seed.mjs` needs the playground's `node_modules`, which the submodule checkout doesn't have | 15 Dec (P0-11): `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'` on the build command only (global git config untouched); `FD_STACK_NODE_DEPS` pointed at an installed scratch export of mock `d0c2422` | Fix the folder ownership; fd-stack installs its own node deps | local |
 
 ## Side effects to undo or keep in mind
 
@@ -33,6 +36,7 @@ Status: **local** = patched only on this machine · **upstream** = real fix merg
 
 | Gap | Where |
 |---|---|
+| **Two spec revisions in play (found 15 Dec, P0-11).** The FD API service's route table is built from the `to_pwb.py` config (`local-tooling/spec-config/specs/openapi.yaml`, `version: 0.1.4`; has `x-fd-kind`, `x-fd-callback`, `x-fd-in-reply-to`). The engine reads the contract's fixture (`automation-fd-contract/test/fixtures/ondc-fd-protocol.yaml`, `0.1.4-draft`; has `x-fd-version-guard`, `x-fd-obliged-party`, `x-fd-value-scope` instead). Same 60 routes, different `tableHash` from `deriveRouteTable` (`624cd25f…` vs `98fafece…`). The e2e runs still pass, but the gate and the engine don't judge against one spec | fd-protocol / fd-contract; pin one spec commit (tracker P2-04, N11) |
 | Gateway doesn't reject wrong-module calls or calls to routes the workbench should receive | beckn-plugins (fd-gate) |
 | A refused first message isn't recorded | API service / recorder |
 | Certificate keys can't rotate | automation-db |
