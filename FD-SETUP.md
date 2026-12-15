@@ -288,65 +288,26 @@ starts the TLS proxy (4443 → 4100), then runs the 13-step booking journey and 
 
 ---
 
-## Step 11 – The full workbench from this folder (`fd-full/`, local only)
+## Known issues on the full workbench (found 2026-12-14)
 
-fd-stack runs only api/mock/recorder/redis. The full workbench (UI, ui-backend, config-service, db-service,
-report-service, nginx `api-gateway`, …) is built from this folder with three local files in `fd-full/`
-(listed in `.git/info/exclude`):
-
-| File | What it does |
-|---|---|
-| `fd-full/build.sh images` | builds 3 images with unpublished FD code vendored in: `fd-full-mock:dev` (playground + engine, fd-stack's recipe), `fd-full-report:dev` (report-service + engine, Node 20, lock file kept), `fd-full-db:dev` (db-service + the local FD `@ondc/build-tools`) |
-| `fd-full/build.sh api` | `scripts/build-api-service.sh draft-FIS14FD-0.1.4` with `PWB_TOOLING_DIR`, `SPECS_LOCAL`, `PLUGINS_GIT/REF` (as LOCAL_SETUP.md says); writes `api-service/`, `docker-compose.api.yml`, pushes the spec to db-service |
-| `fd-full/docker-compose.fd.yml`, `docker-compose.fd-api.yml` | FD settings: the three images, workbench identity from `fd-stack/keys/workbench.env`, registry stub, internal key, CA, `CONFIG_SERVICE_URL` for report-service |
-| `fd-full/up.sh [svc…] [--no-build]` | `docker compose` with all four files |
-| `fd-full/run-journey.sh [flow]` | ui-backend `POST /sessions` + `POST /flow/new`, then the harness investor journey through `localhost:3032` |
-
-Order: `./fd-full/build.sh images` → `./fd-full/up.sh` → `./fd-full/build.sh api` (needs db-service up) →
-`./fd-full/up.sh` again → `./fd-full/run-journey.sh`. Logs and the report: `fd-full/logs/`.
-
-Before this, the containers of another folder's stack (`~/Documents/fd-protocol-beckn-final/automation-framework`,
-18 containers with the same names and ports) were removed on request (2026-12-14); its images, volumes and files
-were not touched.
-
-Changes to tracked files: `build-api-service.sh` rewrote `API_SVC` in root `.env`
-(`http://host.docker.internal:3032/api-service` → `http://api-service:80/api-service`; old copy in
-`fd-full/.env.before-api-build`).
-
-**Result (2026-12-14):** `fd_booking` through the full workbench, session made by ui-backend: journey PASS
-(13 steps), report-service verdict PASS, 0 findings.
-
-Three things found on the way:
+Running FD on the full workbench (UI, ui-backend, config-service, db-service, report-service, nginx `api-gateway`)
+rather than fd-stack turned up three things:
 1. **db-service drops the FD route table.** Its `@ondc/build-tools` is the released 0.0.32, which has no FD
    code (the FD build uses the same version number), so `meta.fdRoutes` is never stored and config-service
-   answers "No FD route table". Fixed locally by `fd-full-db:dev`. Needs build-tools published (and automation-db's
+   answers "No FD route table". Needs build-tools published (and automation-db's
    dependency bumped) before release.
 2. **Behind nginx, the API service's call to the mock is canceled** (`Async request failed … context canceled`,
    every call; 0 in fd-stack, where the harness talks to the API directly with keep-alive). ONIX sends the
    ACK, then calls the mock on the incoming request's context; nginx's default `Connection: close` ends that
    connection as soon as it has the ACK, which cancels the call: `eligibility_check` never reached the mock.
    Worked around locally in the generated, git-ignored `api-service/nginx/default.conf` (an `upstream` with
-   `keepalive` + `proxy_set_header Connection ""`; the generated original is `fd-full/nginx-default.conf.generated`;
+   `keepalive` + `proxy_set_header Connection ""`;
    `build-api-service.sh` overwrites it). **Worth raising with Vidit:** a deployment behind nginx would hit it too;
    the real fix is an async call that doesn't use the request's context.
 3. report-service reads `CONFIG_SERVICE_URL` (other services get `CONFIG_SERVICE`/`CONFIG_SVC`), without which
    the FD judge has no route table and every run FAILs.
 
-## Docs built from this setup
-
-Working folder `fd-docs/` (excluded from git like the clones): `sources/prs/` holds the 12 PR descriptions;
-each page has its own folder and is published as a private claude.ai artifact.
-
-| Page | Source | Link |
-|---|---|---|
-| FD in the workbench (architecture) | `fd-docs/architecture/index.html`, built by `python3 fd-docs/architecture/build_page.py` (one-shot restructure; diagram code in comp_map.py, modules_mock.py, inside_diagrams.py, build_trace.py). Previous long version: `fd-docs/architecture/index-full-v5.html`. Trace logs: `fd-stack/reports/trace-*.log` | https://claude.ai/artifact/Ufxmumdc8gXzwNMB74wgkW (version 1797275505-1e10, page is public) |
-| FD vs Beckn on the workbench | `fd-docs/compare/index.html`, built by `python3 fd-docs/compare/build.py` (theme shared via `fd-docs/shared.py`) | https://claude.ai/artifact/EG9KHUXcsesMUDQ3tfCpd9 (version 1797275507-0e73, private) |
-| FD workbench scope so far | `fd-docs/scope/index.html`, built by `python3 fd-docs/scope/build.py` (PR data from GitHub, 15 Dec 2026); its "All FD code" section comes from `fd-docs/code-map/codemap.py` (file lists in `prs.json` and `repos.json`) | https://claude.ai/artifact/1GMvDhnz6yEPcV5bs7dRnC (version 1797304812-d041, private) |
-| FD on the workbench: build plan | `fd-docs/plan/index.html`, built by `python3 fd-docs/plan/build.py` (sections in `arch.py`, `anim.py`, `gen.py`, `storage.py`; explorer data `gen-presets.json` = the archived generator run on its 4 presets; `gen.py` reads the archived pack from `archived/fd-plan/pack`, an extract of tag `archive/fd-plan`) | https://claude.ai/artifact/FfqFaLdoZ5d9CLPwyoUZhx (version 1797310308-c4ac, private) |
-
 ## Every local change made (to undo or review)
-
-Fixes for FD gaps, with the real fix each needs: see `FD-LOCAL-FIXES.md` (kept up to date).
 
 | Where | Change | Committed? |
 |---|---|---|
