@@ -1,0 +1,48 @@
+{
+  "name": "@ondc/fd-contract",
+  "version": "0.0.0",
+  "description": "The ONDC:FIS14:FD protocol's rules, encoded once: route table, error catalogue, requirement map, transaction state and envelope checks for Protocol Workbench.",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.build.json && tsc -p tsconfig.cjs.json && node scripts/mark-dist.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "license": "ISC",
+  "private": true,
+  "dependencies": {
+    "libsodium-wrappers": "0.8.4",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.9",
+    "ajv": "8.20.0",
+    "canonicalize": "5.1.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
