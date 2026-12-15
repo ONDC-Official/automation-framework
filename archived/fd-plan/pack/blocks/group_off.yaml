@@ -1,0 +1,9 @@
+# blocks/group_off.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+GROUP_OFF:
+  title: "Undeclared group"
+  steps:
+    - action: {first}
+      expect: "FD-PARTICIPANT-0003, class PARTICIPANT: {group} is outside your declared actionGroups"
+      expectIsWhole: true

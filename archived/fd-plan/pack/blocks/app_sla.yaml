@@ -1,0 +1,11 @@
+# blocks/app_sla.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+APP_SLA:
+  title: "Application overruns its window"
+  steps:
+    - timer: "The PARTY_PENDING window (24 hours) passes with no party.submit (test value)"
+      expect: "state overruns its SLA"
+    - action: on_sla_escalation
+      expect: "escalation for the application, naming the obliged party and the breached window"
+      sender: issuer

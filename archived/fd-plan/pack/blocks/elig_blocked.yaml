@@ -1,0 +1,12 @@
+# blocks/elig_blocked.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+ELIG_BLOCKED:
+  title: "Eligibility blocked"
+  steps:
+    - action: eligibility.check
+      expect: "EligibilityOutcome BLOCKED{brx}"
+    - action: on_application_state_change
+      expect: "ApplicationState REJECTED{rrx}"
+    - check: "No further journey call is made to this issuer for this application"
+      expect: "the journey ends at step 5"

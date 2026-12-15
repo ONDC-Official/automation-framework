@@ -1,0 +1,9 @@
+# blocks/duplicate.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+DUPLICATE:
+  title: "Replay one message"
+  steps:
+    - action: application.create
+      expect: "one application; the original response replayed for every repeat (x-fd-idempotency)"
+      label: "×5, same messageId"

@@ -1,0 +1,220 @@
+# journey.yaml: L2 state machines. For each state: who must move it, in what window, which actions
+# are allowed in it, and where each allowed action leads. The Mock Engine checks every incoming action
+# against the current state (an action not allowed here gives finding l2.state); the Flow Runner arms
+# the timers.
+#
+# Sources, in order of authority:
+#   spec:  the state enums (ApplicationState, PaymentState, RefundState, DepositState,
+#          ServicingRequestState, GrievanceState, ConsentState) and the ApplicationState table
+#          (terminal, obliged party, SLA). Every state below exists in the spec; a test fails if not.
+#   guide: "The Deposit Journey" (the 13 steps, in order; "actions may be optional; sequence is not"),
+#          and the API pages, cited per transition.
+#   order: the guide gives no transition table (its state diagram is an image). A transition marked
+#          src: order is inferred from the order of the 13 steps, not stated by the guide.
+#          These are the ones to confirm with the spec owners.
+#
+# window: the real value (the spec's proposed SLA). test: the shortened value the workbench uses
+# (PROPOSED). Business days (BD) count working days.
+
+version: 0.1.2
+
+# Allowed whatever state the application is in: reads never change state.
+anyState:
+  application: [application.read, application.resume, quote.read, kyc.status.read, payment.read,
+                consent.withdraw, grievance.raise, grievance.read, grievance.update]
+
+# Before the application exists (journey steps 1 to 3).
+start:
+  allow: [discovery.schemes.query, discovery.scheme.read, discovery.ratecard.read, discovery.capability.read,
+          consent.grant, quote.request, application.create]
+  on:
+    application.create: { to: QUOTED, src: "guide: Create Application: on success the application is in QUOTED" }
+
+application:
+  DRAFT:
+    note: "Held by N-01 only: the applicationId minted at step 1, before application.create. The issuer never sees it."
+    obliged: N-01 INVESTOR_APP
+    window: expires with the quote
+  QUOTED:
+    obliged: A-01 investor
+    window: quote validity
+    test: PT5M
+    allow: [eligibility.check, party.submit, quote.request]
+    on:
+      eligibility.check: { to: ELIGIBILITY_PENDING, src: order }
+      party.submit:      { to: KYC_PENDING, when: "eligibility not declared (etbCheckSupported false)", src: "order: step 5 runs only if declared; then step 6" }
+      quote.request:     { to: QUOTED, when: "re-quote with previousQuoteId", src: "guide: error catalogue FD-PRODUCT-0007: re-quote with previousQuoteId; the application is retained" }
+  ELIGIBILITY_PENDING:
+    obliged: N-02 DEPOSIT_ISSUER
+    window: PT30S
+    test: PT30S
+    allow: []
+    on:
+      on_eligibility_check.ETB_CONFIRMED: { to: KYC_COMPLETE, src: "guide: Check Eligibility: ETB_CONFIRMED unlocks the abbreviated flow (KYC and nominee pre-filled); Deposit Journey: skips to step 8" }
+      on_eligibility_check.NTB_CONFIRMED: { to: PARTY_PENDING, src: order }
+      on_eligibility_check.UNDETERMINED:  { to: PARTY_PENDING, src: "guide: on UNDETERMINED the investor app must not infer new-to-bank; ASSUMPTION: the full journey continues" }
+      on_eligibility_check.BLOCKED:       { to: REJECTED, src: "guide: Check Eligibility: BLOCKED moves the application to REJECTED with the matching RejectionReason" }
+  PARTY_PENDING:
+    obliged: A-01 investor
+    window: PT24H
+    test: PT2M
+    onExpire: on_sla_escalation
+    allow: [party.submit]
+    on:
+      party.submit: { to: KYC_PENDING, src: "spec: party.submit x-fd-sla names PARTY_PENDING; tool block PARTY expects KYC_PENDING" }
+  CONSENT_PENDING:
+    note: "The guide gives its owner and window but no action that enters it. The workbench never drives an application here; ASSUMPTION: entered when a required consent is missing or withdrawn mid-journey."
+    obliged: A-01 investor
+    window: PT24H
+    test: PT2M
+    allow: [consent.grant]
+    on:
+      consent.grant: { to: previous, src: order }
+  KYC_PENDING:
+    obliged: A-01 investor, via the issuer-hosted flow
+    window: issuer-declared, at most PT48H
+    test: PT2M
+    onExpire: on_sla_escalation
+    allow: [kyc.initiate, kyc.assertion.submit, party.submit]
+    on:
+      kyc.initiate:          { to: KYC_PENDING, src: "spec: kyc.initiate x-fd-sla names KYC_PENDING" }
+      kyc.assertion.submit:  { to: KYC_PENDING, src: "guide: presenting an assertion is not having it accepted; the issuer decides" }
+      on_kyc_status.COMPLETED: { to: KYC_COMPLETE, src: order }
+      on_kyc_status.REJECTED:  { to: REJECTED, src: "guide: Errors and Action Required › REJECTED must carry a coded reason (KYC_REJECTED)" }
+      party.submit:          { to: KYC_PENDING, when: "isCorrection", src: "guide: Identity and KYC: a form may be re-submitted with corrections without restarting the application" }
+  KYC_COMPLETE:
+    obliged: N-01 INVESTOR_APP
+    window: immediate
+    test: PT30S
+    allow: [account.link, nominee.register, application.confirm, kyc.initiate]
+    on:
+      account.link:        { to: KYC_COMPLETE, src: "order: step 7" }
+      nominee.register:    { to: KYC_COMPLETE, src: "order: step 8; must not block confirmation" }
+      application.confirm: { to: FUNDING_PENDING, src: "guide: Confirm Application: on success the application moves to FUNDING_PENDING" }
+      kyc.initiate:        { to: VERIFICATION_PENDING, when: "vkycSequencing BEFORE_FUNDING", src: "order: VKYC before step 9 when BEFORE_FUNDING (Identity and KYC › VKYC sequencing)" }
+  ACTION_REQUIRED:
+    note: "A first-class state, not a failure. Entered from any non-terminal state when the issuer needs something; the action names who must act and by when."
+    obliged: as named in the action
+    window: stated per action
+    test: PT2M
+    allow: [party.submit, kyc.initiate, kyc.assertion.submit, account.link, nominee.register, quote.request]
+    on:
+      resolved: { to: previous, src: "ASSUMPTION: the application returns to the state it left once the named action is done" }
+  FUNDING_PENDING:
+    obliged: A-01 investor
+    window: quote validity
+    test: PT5M
+    allow: [payment.instruct, payment.report]
+    on:
+      payment.instruct:           { to: FUNDING_PENDING, src: "spec: payment.instruct obliged party A-01 investor (state FUNDING_PENDING)" }
+      payment.report:             { to: FUNDING_PENDING, src: "guide: the investor app tells the issuer what it saw; the issuer's status is authoritative" }
+      on_payment_status.REALISED: { to: FUNDED, src: "tool block PAY expects FUNDED" }
+      on_payment_status.FAILED:   { to: FUNDING_PENDING, src: "tool block PAY_FAILED expects PaymentState FAILED; ASSUMPTION: the application waits in FUNDING_PENDING until the quote lapses" }
+  FUNDED:
+    obliged: N-02 DEPOSIT_ISSUER
+    window: P1BD
+    test: PT2M
+    allow: [kyc.initiate, on_deposit_booked]
+    on:
+      kyc.initiate:                { to: VERIFICATION_PENDING, when: "vkycSequencing AFTER_FUNDING", src: "guide: Deposit Journey step 11" }
+      on_deposit_booked:           { to: BOOKED, src: "guide: Deposit Journey step 12; On Deposit Booked: within 1 business day of realisation" }
+      deposit_creation_failed:     { to: REFUND_PENDING, src: "spec: RefundTrigger DEPOSIT_CREATION_FAILED" }
+  VERIFICATION_PENDING:
+    obliged: A-01 investor, then N-02 DEPOSIT_ISSUER (the VKYC stage says which)
+    window: vkycWindow (issuer-declared, at most P2BD)
+    test: PT2M
+    allow: [kyc.initiate, kyc.status.read]
+    on:
+      vkyc.COMPLETED.before: { to: KYC_COMPLETE, when: "vkycSequencing BEFORE_FUNDING", src: order }
+      vkyc.COMPLETED.after:  { to: FUNDED, when: "vkycSequencing AFTER_FUNDING: booking follows", src: "guide: Deposit Journey steps 11 to 12" }
+      vkyc.FAILED:        { to: REFUND_PENDING, src: "guide: Identity and KYC: FAILED or EXPIRED → expect REFUND_PENDING" }
+      window_lapsed:      { to: REFUND_PENDING, src: "guide: Deposit Journey: if VKYC is not completed in the window the application moves to REFUND_PENDING (RefundTrigger VKYC_WINDOW_LAPSED)" }
+  QUOTE_EXPIRED:
+    obliged: N-01 INVESTOR_APP
+    window: re-quote or abandon
+    test: PT2M
+    allow: [quote.request, application.cancel]
+    on:
+      quote.request: { to: QUOTED, when: "previousQuoteId set", src: "guide: Getting Started (testing): QUOTE_EXPIRED → re-quote with previousQuoteId" }
+  REFUND_PENDING:
+    obliged: N-02 DEPOSIT_ISSUER
+    window: T+2BD (refund initiation where funds were realised)
+    test: PT2M
+    allow: []
+    on:
+      on_refund_status.COMPLETED: { to: REFUNDED, src: "guide: Money Movement; tool block REFUNDED" }
+  BOOKED:    { terminal: true }
+  REJECTED:  { terminal: true, note: "must carry a coded reason (RejectionReason)" }
+  CANCELLED: { terminal: true }
+  REFUNDED:  { terminal: true }
+  ABANDONED: { terminal: true, note: "after the resume window lapses" }
+
+# Cancellation and expiry apply across the pre-booking states.
+cancel:
+  from: [QUOTED, ELIGIBILITY_PENDING, PARTY_PENDING, CONSENT_PENDING, KYC_PENDING, KYC_COMPLETE, ACTION_REQUIRED, FUNDING_PENDING, QUOTE_EXPIRED]
+  to: CANCELLED
+  afterFunds: { from: [FUNDED, VERIFICATION_PENDING], to: REFUND_PENDING, src: "guide: Cancel Application: if funds are realised, cancellation moves the application to REFUND_PENDING" }
+  src: "guide: Cancel Application: an application may be cancelled before the deposit's valueDate"
+quoteExpiry:
+  from: [QUOTED, PARTY_PENDING, CONSENT_PENDING, KYC_PENDING, KYC_COMPLETE, ACTION_REQUIRED, FUNDING_PENDING]
+  to: QUOTE_EXPIRED
+  when: "now > quote.validTill"
+  src: "guide: Confirm Application (a QUOTE_EXPIRED transition the investor app has not yet seen)"
+abandon:
+  from: stalled states, after the resume window
+  to: ABANDONED
+  src: "guide: Resume Application: the application moves to a stalled state with a resume path"
+
+payment:
+  INITIATED: { allow: [payment.report], on: { provider_accepted: PENDING } }
+  PENDING:   { obliged: N-02 DEPOSIT_ISSUER, window: T+2BD, test: PT2M, exits: [REALISED, FAILED],
+               src: "guide: Money Movement: PENDING has a clock, an owner, and exactly two permitted exits" }
+  REALISED:  { terminal: true }
+  FAILED:    { terminal: true }
+  REVERSED:  { terminal: true }
+
+refund:
+  PENDING:     { obliged: N-02 DEPOSIT_ISSUER, window: T+2BD, test: PT2M }
+  INITIATED:   {}
+  IN_PROGRESS: {}
+  COMPLETED:   { terminal: true }
+  FAILED:      { note: "a refund to a closed account can fail and be reissued (Money Movement: refunds is an array)" }
+
+deposit:     # Active in this release: BOOKED, ACTIVE, MATURITY_DUE, MATURED, RENEWED, PRECLOSED, CLOSED
+  BOOKED:       { on: { valueDate_reached: ACTIVE }, src: "spec DepositState: BOOKED → ACTIVE on valueDate with all verification complete (normative)" }
+  ACTIVE:       { allow: [servicing.request.preview, servicing.request.create, deposit.read, deposit.accrual.read, deposit.events.read, document.list, document.read] }
+  MATURITY_DUE: { allow: [servicing.request.create], note: "emitted at a lead time so the maturity instruction can still change (Lifecycle and Servicing)" }
+  MATURED:      {}
+  RENEWED:      { terminal: true, note: "succeeded by a child deposit with parentDepositId" }
+  PRECLOSED:    { terminal: true }
+  CLOSED:       { terminal: true }
+  PARTIALLY_WITHDRAWN: { reserved: true }   # reserved in this release (supported-values.yaml)
+  LIEN_MARKED:         { reserved: true }
+  CLAIM_SETTLED:       { reserved: true, terminal: true }
+  UNCLAIMED:           { reserved: true }
+
+servicingRequest:
+  SUBMITTED:       { obliged: N-02 DEPOSIT_ISSUER, window: P1BD, test: PT2M, note: "acknowledgement within 1 business day" }
+  ACKNOWLEDGED:    {}
+  IN_PROGRESS:     {}
+  ACTION_REQUIRED: {}
+  COMPLETED:       { terminal: true }
+  REJECTED:        { terminal: true }
+  CANCELLED:       { terminal: true }
+
+grievance:   # RAISED → ACKNOWLEDGED → IN_PROGRESS → RESOLVED → CLOSED, with ACTION_REQUIRED and ESCALATED_IGM as branches (Grievance)
+  RAISED:          { obliged: callee, window: P1BD, test: PT2M, note: "acknowledgement within 1 business day" }
+  ACKNOWLEDGED:    {}
+  IN_PROGRESS:     {}
+  ACTION_REQUIRED: {}
+  RESOLVED:        {}
+  CLOSED:          { terminal: true }
+  ESCALATED_IGM:   {}
+  ESCALATED_ODR:   { note: "reserved in this release" }
+
+consent:
+  REQUESTED: {}
+  GRANTED:   { allow: [consent.withdraw] }
+  DECLINED:  { terminal: true }
+  EXPIRED:   { terminal: true }
+  WITHDRAWN: { terminal: true, note: "withdrawal is ASYNC_ACK_CALLBACK with a 1 business day SLA" }

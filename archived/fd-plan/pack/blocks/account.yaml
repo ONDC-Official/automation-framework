@@ -1,0 +1,8 @@
+# blocks/account.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+ACCOUNT:
+  title: "Funding account"
+  steps:
+    - action: account.link
+      expect: "fundingAccount linked; new application version"

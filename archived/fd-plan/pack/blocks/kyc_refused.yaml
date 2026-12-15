@@ -1,0 +1,8 @@
+# blocks/kyc_refused.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+KYC_REFUSED:
+  title: "KYC method refused"
+  steps:
+    - action: kyc.initiate
+      expect: "typed error: method {bad} is not accepted on {scheme}"

@@ -1,0 +1,10 @@
+# blocks/ttl_iss.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+TTL_ISS:
+  title: "Expired ttl"
+  steps:
+    - action: quote.request
+      expect: "ErrorResponse, class PROTOCOL: received after its ttl, rejected even though it would otherwise succeed"
+      label: "ttl already lapsed"
+      expectIsWhole: true

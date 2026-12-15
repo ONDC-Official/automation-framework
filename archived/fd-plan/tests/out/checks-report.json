@@ -1,0 +1,326 @@
+{
+ "seed": 7,
+ "declarations": 304,
+ "valid": 301,
+ "invalid": 3,
+ "flows": 15897,
+ "checks": [
+  {
+   "id": "C01",
+   "name": "Every message step is an operation in the spec",
+   "spec": "read from paths › every operation › x-fd-action",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C02",
+   "name": "The sender of each step is the caller the spec names",
+   "spec": "read from every operation › x-fd-caller",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C03",
+   "name": "Each step uses the spec mode: an async call gets an ACK, then its callback",
+   "spec": "read from every operation › x-fd-mode and callbacks",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C04",
+   "name": "Version-guarded actions carry the application version",
+   "spec": "read from every operation › x-fd-version-guard",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C05",
+   "name": "Every enum value a step names belongs to that exact enum",
+   "spec": "label → enum: ApplicationState, ConsentState, KycStatus, PaymentState, RefundState, DepositState, GrievanceState, ServicingRequestState, EligibilityOutcome → EligibilityOutcome.status, purpose → ConsentPurpose, actionType → ActionRequired.actionType, role → PartyRole, method → KycMethod, mode → PaymentMode, trigger → RefundTrigger, reason → RejectionReason, class → ErrorClass, eventType → LifecycleEventType, requestType → ServicingRequestType, maturityInstruction → MaturityInstruction.instruction (MaturityOption), entityClass → EntityClass, blockReason → EligibilityOutcome.blockReason, kycRecord → KycStanding.kycRecord, fallback → LifecycleEvent.maturityNotice.fallback",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C06",
+   "name": "No reserved value appears in any flow, except the flow that tests its rejection",
+   "spec": "read from every schema › x-fd-reserved-values",
+   "src": "mixed",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C07",
+   "name": "Every error code cited is in the spec catalogue, with the same reason and class",
+   "spec": "read from Error › x-fd-error-codes",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C08",
+   "name": "A refusal flow ends in a typed error, a NACK or an explicit check",
+   "spec": "Error schema",
+   "src": "mixed",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C09",
+   "name": "Booking steps follow the spec journey order",
+   "spec": "read from every operation description › \"Journey step N\"",
+   "src": "mixed",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C10",
+   "name": "A step with a consent precondition has a granted consent before it",
+   "spec": "read from every operation › x-fd-precondition",
+   "src": "mixed",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C11",
+   "name": "Confirm only after a nominee or a no-nominee declaration is accepted",
+   "spec": "nominee.register description",
+   "src": "mixed",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C12",
+   "name": "No application state change after a terminal state, except cancel after BOOKED",
+   "spec": "ApplicationState table (Terminal column): BOOKED, REJECTED, CANCELLED, REFUNDED, ABANDONED",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C13",
+   "name": "Money taken always ends BOOKED or REFUNDED; refunds name a spec trigger",
+   "spec": "RefundTrigger enum; payment and refund text",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C14",
+   "name": "A failed payment ends the flow with no refund",
+   "spec": "plan decision",
+   "src": "ours",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C15",
+   "name": "Flows use only the participant's declared action groups",
+   "spec": "x-fd-action-groups; every operation › x-fd-action-group",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C16",
+   "name": "Success flows use only the scheme's declared KYC method and payment mode",
+   "spec": "SchemeCapabilities",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C17",
+   "name": "After ETB_CONFIRMED the journey skips to step 8",
+   "spec": "eligibility.check description; EligibilityOutcome.prefillAvailable",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "C18",
+   "name": "Issuer-hosted KYC returns its outcome by both legs",
+   "spec": "kyc.initiate and on_kyc_status descriptions (dual-callback contract)",
+   "src": "spec",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "S01",
+   "name": "Flow ids are unique; every flow has steps, a rule and a skeleton",
+   "spec": "generator structure",
+   "src": "ours",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "S02",
+   "name": "Every declared KYC method and payment mode is used by a flow",
+   "spec": "SchemeCapabilities, ParticipantCapabilities",
+   "src": "ours",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "S03",
+   "name": "Every declared servicing type gets a flow",
+   "spec": "SchemeCapabilities.servicingActionsSupported",
+   "src": "ours",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "S04",
+   "name": "The Booking webhooks a participant must handle all appear in some flow",
+   "spec": "webhooks with x-fd-action-group BOOKING: on_kyc_status, on_action_required, on_application_state_change, on_payment_status, on_refund_status, on_deposit_booked",
+   "src": "mixed",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "S05",
+   "name": "The no-nominee declaration is tested at least once",
+   "spec": "nominee.register",
+   "src": "mixed",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  },
+  {
+   "id": "S06",
+   "name": "Every refund trigger that can apply is tested",
+   "spec": "RefundTrigger enum: VKYC_WINDOW_LAPSED, DEPOSIT_CREATION_FAILED, KYC_REJECTED_AFTER_FUNDING, AMOUNT_MISMATCH, ELIGIBILITY_REJECTED_AFTER_FUNDING, INVESTOR_CANCELLATION",
+   "src": "mixed",
+   "decls": 301,
+   "flows": 15897,
+   "fails": 0,
+   "examples": []
+  }
+ ],
+ "engine": [
+  {
+   "name": "fill replaces placeholders",
+   "pass": true,
+   "info": ""
+  },
+  {
+   "name": "fill leaves no text for a missing value",
+   "pass": true,
+   "info": ""
+  },
+  {
+   "name": "nomination on: NOMINEE, not NO_NOMINEE",
+   "pass": true,
+   "info": "CONSENT QUOTE APP_CREATE ELIG_NTB PARTY KYC_CKYC_LOOKUP ACCOUNT NOMINEE CONFIRM"
+  },
+  {
+   "name": "nomination off: NO_NOMINEE, not NOMINEE",
+   "pass": true,
+   "info": "CONSENT QUOTE APP_CREATE ELIG_NTB PARTY KYC_CKYC_LOOKUP ACCOUNT NO_NOMINEE CONFIRM"
+  },
+  {
+   "name": "video KYC before funding: VKYC before PAY",
+   "pass": true,
+   "info": "CONSENT QUOTE APP_CREATE ELIG_NTB PARTY KYC_CKYC_LOOKUP VKYC ACCOUNT NOMINEE CONFIRM PAY BOOKED"
+  },
+  {
+   "name": "video KYC after funding: VKYC after PAY",
+   "pass": true,
+   "info": "CONSENT QUOTE APP_CREATE ELIG_NTB PARTY KYC_CKYC_LOOKUP ACCOUNT NOMINEE CONFIRM PAY VKYC BOOKED"
+  },
+  {
+   "name": "no video KYC: no VKYC block",
+   "pass": true,
+   "info": "CONSENT QUOTE APP_CREATE ELIG_NTB PARTY KYC_CKYC_LOOKUP ACCOUNT NOMINEE CONFIRM PAY BOOKED"
+  },
+  {
+   "name": "KYC_{kyc} resolves to the method's block",
+   "pass": true,
+   "info": "CONSENT QUOTE APP_CREATE ELIG_NTB PARTY KYC_ISSUER_HOSTED ACCOUNT NOMINEE CONFIRM PAY BOOKED"
+  },
+  {
+   "name": "an inlined skeleton keeps its order (head, then account, then confirm)",
+   "pass": true,
+   "info": "CONSENT QUOTE APP_CREATE ELIG_NTB PARTY KYC_CKYC_LOOKUP ACCOUNT NOMINEE CONFIRM PAY BOOKED"
+  },
+  {
+   "name": "each: one SLA_ITEM per commitment",
+   "pass": true,
+   "info": "3"
+  },
+  {
+   "name": "a missing block is reported, not skipped",
+   "pass": true,
+   "info": "block KYC_NO_SUCH_METHOD"
+  },
+  {
+   "name": "async step text is \"ACK, then <callback>\"",
+   "pass": true,
+   "info": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING"
+  },
+  {
+   "name": "sender comes from the spec caller",
+   "pass": true,
+   "info": ""
+  },
+  {
+   "name": "same declaration gives identical flows (deterministic)",
+   "pass": true,
+   "info": ""
+  },
+  {
+   "name": "every spec quote a check rests on is found in the spec",
+   "pass": true,
+   "info": ""
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+# blocks/payout_failed.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+PAYOUT_FAILED:
+  title: "Interest payout fails"
+  steps:
+    - setup: "The payout account for {scheme}'s deposit is closed (test)"
+      expect: "{forcer}"
+    - action: on_lifecycle_event
+      expect: "eventType INTEREST_PAYOUT_FAILED, with an owner and a resolution path; the payout is not swallowed"
+    - action: deposit.events.read
+      expect: "the failed payout is in the history"

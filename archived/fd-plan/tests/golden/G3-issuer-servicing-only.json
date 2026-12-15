@@ -1,0 +1,386 @@
+{
+ "id": "G3-issuer-servicing-only",
+ "title": "Issuer, servicing and documents only",
+ "why": "An issuer that services deposits it did not book here: servicing, documents and payout flows start from a sandbox deposit, and BOOKING is refused (R16). Covers the \"Booking not declared\" branches.",
+ "declaration": {
+  "participant": {
+   "role": "DEPOSIT_ISSUER",
+   "actionGroups": [
+    "SERVICING",
+    "DOCUMENTS"
+   ],
+   "capabilities": {
+    "etbCheckSupported": false
+   }
+  },
+  "schemes": [
+   {
+    "schemeId": "V-1",
+    "effectiveFrom": "2026-12-01T00:00:00+05:30",
+    "payoutFrequencies": [
+     "QUARTERLY"
+    ],
+    "maturityOptionsSupported": [
+     "CREDIT_TO_LINKED_ACCOUNT"
+    ],
+    "prematureWithdrawal": {
+     "minimumHoldingPeriod": {
+      "duration": 30,
+      "unit": "DAY"
+     }
+    },
+    "capabilities": {
+     "kycMethodsAccepted": [
+      "ISSUER_HOSTED"
+     ],
+     "paymentModesAccepted": [
+      "UPI"
+     ],
+     "servicingActionsSupported": [
+      "PREMATURE_FULL_WITHDRAWAL",
+      "PAYOUT_ACCOUNT_CHANGE",
+      "DOCUMENT_REQUEST",
+      "TAX_DECLARATION_SUBMIT"
+     ],
+     "vkycSequencing": "NOT_REQUIRED",
+     "etbCheckSupported": false,
+     "nominationSupported": false,
+     "autoRenewalSupported": false,
+     "sameDayCancellationAfterBooking": {
+      "allowed": false
+     }
+    }
+   }
+  ]
+ },
+ "flows": [
+  {
+   "id": "documents",
+   "type": "m",
+   "rule": "R13",
+   "tpl": "documents",
+   "group": "Shared · run once",
+   "name": "Documents: receipt, interest and TDS certificates",
+   "why": "DOCUMENTS declared",
+   "blocks": [
+    "SETUP_DEPOSIT",
+    "DOCS"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "Uses a deposit already in the sandbox (Booking not declared)",
+     "mode": "SETUP",
+     "exp": "DepositState ACTIVE",
+     "block": "SETUP_DEPOSIT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "document.list",
+     "mode": "SYNC",
+     "exp": "200; documents for the deposit",
+     "block": "DOCS"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "document.read",
+     "mode": "SYNC",
+     "exp": "200; the document",
+     "block": "DOCS"
+    }
+   ]
+  },
+  {
+   "id": "refuse/group",
+   "type": "r",
+   "rule": "R16",
+   "tpl": "group_off",
+   "group": "Shared · run once",
+   "name": "An action from an undeclared group is refused",
+   "why": "Discovery, Booking, Grievance not declared",
+   "blocks": [
+    "GROUP_OFF"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "discovery.schemes.query",
+     "mode": "SYNC",
+     "exp": "FD-PARTICIPANT-0003, class PARTICIPANT: DISCOVERY is outside your declared actionGroups",
+     "block": "GROUP_OFF"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "FD-PARTICIPANT-0003, class PARTICIPANT: BOOKING is outside your declared actionGroups",
+     "block": "GROUP_OFF"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "grievance.raise",
+     "mode": "ASYNC",
+     "exp": "FD-PARTICIPANT-0003, class PARTICIPANT: GRIEVANCE is outside your declared actionGroups",
+     "block": "GROUP_OFF"
+    }
+   ]
+  },
+  {
+   "id": "V-1/svc-PREMATURE_FULL_WITHDRAWAL",
+   "type": "m",
+   "rule": "R35",
+   "tpl": "svc",
+   "group": "Scheme V-1",
+   "name": "Premature withdrawal",
+   "why": "servicingActionsSupported",
+   "blocks": [
+    "SETUP_DEPOSIT",
+    "SVC_PREVIEW",
+    "SVC_CREATE",
+    "SVC_PRECLOSED",
+    "SVC_READ"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "Uses a deposit on V-1 already in the sandbox (Booking not declared); test clock past the 30 days minimum holding period",
+     "mode": "SETUP",
+     "exp": "DepositState ACTIVE",
+     "block": "SETUP_DEPOSIT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.preview",
+     "mode": "SYNC",
+     "exp": "200; penalty per the declared penaltyBasis and penaltyValue; net amount follows the scheme terms",
+     "block": "SVC_PREVIEW"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_servicing_request: requestType PREMATURE_FULL_WITHDRAWAL",
+     "block": "SVC_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "on_lifecycle_event",
+     "mode": "WEBHOOK",
+     "exp": "eventType PRECLOSED; payout equals the preview",
+     "block": "SVC_PRECLOSED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.read",
+     "mode": "SYNC",
+     "exp": "200; ServicingRequestState COMPLETED",
+     "block": "SVC_READ"
+    }
+   ]
+  },
+  {
+   "id": "V-1/svc-PAYOUT_ACCOUNT_CHANGE",
+   "type": "m",
+   "rule": "R35",
+   "tpl": "svc",
+   "group": "Scheme V-1",
+   "name": "Payout account change",
+   "why": "servicingActionsSupported",
+   "blocks": [
+    "SETUP_DEPOSIT",
+    "SVC_CREATE",
+    "SVC_READ"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "Uses a deposit on V-1 already in the sandbox (Booking not declared)",
+     "mode": "SETUP",
+     "exp": "DepositState ACTIVE",
+     "block": "SETUP_DEPOSIT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_servicing_request: requestType PAYOUT_ACCOUNT_CHANGE",
+     "block": "SVC_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.read",
+     "mode": "SYNC",
+     "exp": "200; ServicingRequestState COMPLETED",
+     "block": "SVC_READ"
+    }
+   ]
+  },
+  {
+   "id": "V-1/svc-DOCUMENT_REQUEST",
+   "type": "m",
+   "rule": "R35",
+   "tpl": "svc",
+   "group": "Scheme V-1",
+   "name": "Document request",
+   "why": "servicingActionsSupported",
+   "blocks": [
+    "SETUP_DEPOSIT",
+    "SVC_CREATE",
+    "SVC_READ"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "Uses a deposit on V-1 already in the sandbox (Booking not declared)",
+     "mode": "SETUP",
+     "exp": "DepositState ACTIVE",
+     "block": "SETUP_DEPOSIT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_servicing_request: requestType DOCUMENT_REQUEST",
+     "block": "SVC_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.read",
+     "mode": "SYNC",
+     "exp": "200; ServicingRequestState COMPLETED",
+     "block": "SVC_READ"
+    }
+   ]
+  },
+  {
+   "id": "V-1/svc-TAX_DECLARATION_SUBMIT",
+   "type": "m",
+   "rule": "R35",
+   "tpl": "svc",
+   "group": "Scheme V-1",
+   "name": "Tax declaration",
+   "why": "servicingActionsSupported",
+   "blocks": [
+    "SETUP_DEPOSIT",
+    "SVC_CREATE",
+    "SVC_READ"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "Uses a deposit on V-1 already in the sandbox (Booking not declared)",
+     "mode": "SETUP",
+     "exp": "DepositState ACTIVE",
+     "block": "SETUP_DEPOSIT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_servicing_request: requestType TAX_DECLARATION_SUBMIT",
+     "block": "SVC_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.read",
+     "mode": "SYNC",
+     "exp": "200; ServicingRequestState COMPLETED",
+     "block": "SVC_READ"
+    }
+   ]
+  },
+  {
+   "id": "V-1/pw-holding",
+   "type": "b",
+   "rule": "R36",
+   "tpl": "pw_holding",
+   "group": "Scheme V-1",
+   "name": "Withdrawal inside the minimum holding period is refused",
+   "why": "minimumHoldingPeriod 30 days",
+   "blocks": [
+    "SETUP_FRESH",
+    "PW_HOLDING"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "A deposit on V-1 booked today, inside the 30 days minimum holding period",
+     "mode": "SETUP",
+     "exp": "your sandbox forces it",
+     "block": "SETUP_FRESH"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.create (requestType PREMATURE_FULL_WITHDRAWAL)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_servicing_request: typed error: inside the 30 days minimum holding period",
+     "block": "PW_HOLDING"
+    }
+   ]
+  },
+  {
+   "id": "V-1/svc-refused",
+   "type": "r",
+   "rule": "R37",
+   "tpl": "svc_refused",
+   "group": "Scheme V-1",
+   "name": "Maturity instruction update must be refused on V-1",
+   "why": "not in servicingActionsSupported",
+   "blocks": [
+    "SVC_REFUSED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.create (requestType MATURITY_INSTRUCTION_UPDATE)",
+     "mode": "ASYNC",
+     "exp": "FD-PARTICIPANT-0003 SERVICING_ACTION_NOT_DECLARED, class PARTICIPANT",
+     "block": "SVC_REFUSED"
+    }
+   ]
+  },
+  {
+   "id": "V-1/payout-failed",
+   "type": "e",
+   "rule": "R49",
+   "tpl": "payout_failed",
+   "group": "Scheme V-1",
+   "name": "Interest payout fails on a closed account",
+   "why": "INTEREST_PAYOUT_FAILED: a closed or frozen payout account must not silently swallow a payout",
+   "blocks": [
+    "SETUP_DEPOSIT",
+    "PAYOUT_FAILED"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "Uses a deposit on V-1 already in the sandbox (Booking not declared), paying quarterly interest",
+     "mode": "SETUP",
+     "exp": "DepositState ACTIVE",
+     "block": "SETUP_DEPOSIT"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "The payout account for V-1's deposit is closed (test)",
+     "mode": "SETUP",
+     "exp": "your sandbox forces it",
+     "block": "PAYOUT_FAILED"
+    },
+    {
+     "who": "You",
+     "msg": "on_lifecycle_event",
+     "mode": "WEBHOOK",
+     "exp": "eventType INTEREST_PAYOUT_FAILED, with an owner and a resolution path; the payout is not swallowed",
+     "block": "PAYOUT_FAILED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "deposit.events.read",
+     "mode": "SYNC",
+     "exp": "200; the failed payout is in the history",
+     "block": "PAYOUT_FAILED"
+    }
+   ]
+  }
+ ]
+}

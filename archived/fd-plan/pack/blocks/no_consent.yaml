@@ -1,0 +1,12 @@
+# blocks/no_consent.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+NO_CONSENT:
+  title: "No consent"
+  steps:
+    - action: kyc.status.read
+      expect: "CONSENT error, reason CONSENT_ABSENT_OR_EXPIRED: no GRANTED consent naming this issuer"
+      expectIsWhole: true
+    - action: eligibility.check
+      expect: "CONSENT error, reason CONSENT_ABSENT_OR_EXPIRED: the PAN lookup does not run (x-fd-precondition)"
+      expectIsWhole: true

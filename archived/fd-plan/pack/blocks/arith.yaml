@@ -1,0 +1,8 @@
+# blocks/arith.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+ARITH:
+  title: "Quote arithmetic"
+  steps:
+    - action: quote.request
+      expect: "payout {pf}: interestRate and projectedMaturityAmount equal the workbench's recomputation from the rate card with the declared compounding, day count and rounding"

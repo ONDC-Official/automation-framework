@@ -1,0 +1,8 @@
+# blocks/pay_refused.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+PAY_REFUSED:
+  title: "Payment mode refused"
+  steps:
+    - action: payment.instruct
+      expect: "PAYMENT error: mode {bad} is not accepted on {scheme}"

@@ -1,0 +1,10 @@
+# blocks/svc_refused.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+SVC_REFUSED:
+  title: "Servicing type refused"
+  steps:
+    - action: servicing.request.create
+      expect: "FD-PARTICIPANT-0003 SERVICING_ACTION_NOT_DECLARED, class PARTICIPANT"
+      label: "requestType {type}"
+      expectIsWhole: true

@@ -1,0 +1,17 @@
+# blocks/pay_over.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+PAY_OVER:
+  title: "Paid amount differs, refund"
+  steps:
+    - action: payment.instruct
+      expect: "mode {pay}; amount equals the quoted principal"
+    - tester: "The investor pays a different amount from the instructed one (test)"
+    - action: on_payment_status
+      expect: "PaymentState REALISED; the realised amount differs from the instruction"
+    - action: on_application_state_change
+      expect: "ApplicationState REFUND_PENDING"
+    - action: on_refund_status
+      expect: "trigger AMOUNT_MISMATCH; RefundState COMPLETED, to the source account"
+    - action: on_application_state_change
+      expect: "ApplicationState REFUNDED"

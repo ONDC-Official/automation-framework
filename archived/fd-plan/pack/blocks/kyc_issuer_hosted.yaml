@@ -1,0 +1,13 @@
+# blocks/kyc_issuer_hosted.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+KYC_ISSUER_HOSTED:
+  title: "KYC, issuer hosted"
+  steps:
+    - action: kyc.initiate
+      expect: "hostedUrl for the issuer-hosted KYC page; redirectUrl sent"
+    - tester: "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)"
+    - action: on_kyc_status
+      expect: "KycStatus COMPLETED, the same outcome (leg b)"
+    - check: "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId"
+      expect: "dual-callback contract"

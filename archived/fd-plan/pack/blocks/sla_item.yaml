@@ -1,0 +1,8 @@
+# blocks/sla_item.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+SLA_ITEM:
+  title: "One SLA commitment"
+  steps:
+    - timer: "{obligation}"
+      expect: "done within {window} (test value shown on screen)"

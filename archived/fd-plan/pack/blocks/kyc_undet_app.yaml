@@ -1,0 +1,8 @@
+# blocks/kyc_undet_app.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+KYC_UNDET_APP:
+  title: "Undetermined is not new to bank"
+  steps:
+    - app: "Your app does not treat UNDETERMINED as new to bank"
+      expect: "its next step is eligibility.check"

@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FD in the workbench</title>
+<meta name="claude:search" content="An architecture explainer for running the non-Beckn Fixed Deposit protocol (ONDC:FIS14:FD 0.1.4) inside the existing ONDC Protocol Workbench. Drawn diagrams show which existing services change, how a signed REST request travels through nginx, the generated Go API service, the mock playground and the contract engine, how the build makes the FD service, and how a run becomes a signed go-live certificate. Reads like an engineering design doc with component tables and open questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0f1a33,#e7ebf5);--mute:light-dark(#4b5774,#a5aec6);--band:#0b1f4b;--mag:light-dark(#0a8277,#2fd3c1);--panel:light-dark(#f2f4f9,#0d1834);--line:light-dark(#cdd3e0,#27325a);--card:light-dark(#ffffff,#0a1530)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);font-weight:700}
+h2{font-size:clamp(25px,3vw,34px);font-weight:700;margin-bottom:10px}
+h3{font-size:19px;font-weight:600;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.88em;overflow-wrap:anywhere}
+a{color:var(--mag)}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+header p{color:#d5dcf0;font-size:17.5px}
+header .meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:14.5px;color:#b9c3e2}
+header .meta b{color:#fff;font-weight:600}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:8px max(5vw,16px)}
+nav a{flex:none;padding:8px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14.5px;font-weight:500}
+nav a:hover,nav a:focus-visible{background:var(--panel);outline:none}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px}
+@media(max-width:820px){.lead{grid-template-columns:minmax(0,1fr)}}
+.lead div{background:var(--panel);border-radius:12px;padding:14px 16px}
+.lead b{display:block;font-family:"Red Hat Display";font-size:18px;margin-bottom:4px}
+figure{margin:18px 0 8px}
+.fig{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.fig svg{display:block;width:100%;height:auto;min-width:880px;color:var(--ink)}
+figcaption{font-size:14.5px;color:var(--mute);margin-top:8px;max-width:90ch}
+.k{color:var(--mag);font-weight:600}
+ol.steps{padding-left:0;list-style:none;counter-reset:s;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:8px 22px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;font-size:15.5px}
+ol.steps li::before{content:counter(s);width:24px;height:24px;border-radius:50%;background:var(--band);color:#fff;font:600 13px "Red Hat Display";display:grid;place-items:center;margin-top:2px}
+:root[data-theme=dark] ol.steps li::before{background:#2b3f7a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) ol.steps li::before{background:#2b3f7a}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:2px solid var(--line);padding:8px 10px;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+td:first-child{font-weight:600}
+.scroll{overflow-x:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.note{border-left:3px solid var(--mag);padding:6px 14px;background:var(--panel);border-radius:0 10px 10px 0;margin:14px 0;font-size:15.5px}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid var(--mag);color:var(--mag);margin-left:4px;white-space:nowrap}
+.alt{background:var(--panel)}
+ul{padding-left:20px;margin:6px 0 12px}li{margin:3px 0}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:500}.stack td:empty{display:none}}
+svg text{font-family:"Red Hat Text",system-ui,sans-serif;fill:currentColor}
+svg .t{font:600 14px "Red Hat Display",system-ui,sans-serif}
+svg .s{font-size:12px;fill:var(--mute)}
+svg .m{font-size:12px;fill:var(--mag);font-weight:600}
+svg .b{fill:var(--panel);stroke:currentColor;stroke-width:1.3}
+svg .f{fill:var(--panel);stroke:var(--mag);stroke-width:2}
+svg .c{fill:none;stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 4;opacity:.55}
+svg .w{fill:none;stroke:currentColor;stroke-width:1.6}
+svg .wm{fill:none;stroke:var(--mag);stroke-width:1.8}
+svg .d{fill:none;stroke:currentColor;stroke-width:1.4;stroke-dasharray:6 4}
+svg .life{stroke:currentColor;stroke-width:1;stroke-dasharray:3 5;opacity:.5}
+svg .bd{fill:var(--band)}
+svg .bt{fill:#fff;font:600 12px "Red Hat Display",sans-serif}
+svg .lab{font-size:12.5px}
+svg .t2{font:600 13px "Red Hat Display",system-ui,sans-serif}
+svg .cd{font:600 11.5px "Red Hat Mono",ui-monospace,monospace;fill:var(--mag)}
+svg .x2{font:600 12px "Red Hat Mono",ui-monospace,monospace}
+svg .h{font:700 12.5px "Red Hat Display",sans-serif;letter-spacing:.08em;fill:var(--mute)}
+svg .st{fill:var(--card);stroke:currentColor;stroke-width:1.2;stroke-dasharray:2 3}
+svg .ct{fill:none;stroke:currentColor;stroke-width:1.6}
+svg .c2{fill:none;stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 4}
+.fig.tall svg{min-width:1120px}
+svg .sh{font:700 11px "Red Hat Display",sans-serif;letter-spacing:.06em;text-transform:uppercase;fill:var(--mag)}
+.x3{font:11px "Red Hat Mono",ui-monospace,monospace;fill:var(--mute)}
+svg .pill{fill:var(--bg);stroke:var(--line)}
+svg .pillm{fill:var(--bg);stroke:var(--mag)}
+svg .pt{font:600 9.5px "Red Hat Text",sans-serif;letter-spacing:.05em;fill:var(--mute)}
+svg .hold{fill:var(--mag);opacity:.35}
+ol.walk{counter-reset:w;list-style:none;padding:0;margin:16px 0 8px;display:grid;gap:10px}
+ol.walk>li{counter-increment:w;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;max-width:96ch}
+ol.walk>li::before{content:counter(w);width:24px;height:24px;border-radius:50%;background:var(--band);color:#fff;font:600 12.5px "Red Hat Display";display:grid;place-items:center;margin-top:2px}
+.pillx{font:600 10px "Red Hat Text";letter-spacing:.05em;border:1px solid var(--line);border-radius:9px;padding:1px 7px;margin-right:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--mute);margin:10px 0 0}
+.legend i{display:inline-block;width:22px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+details{margin:16px 0}details summary{cursor:pointer;font-weight:600;color:var(--mag)}details[open] summary{margin-bottom:10px}
+ol.walk ul{margin:8px 0 4px;padding-left:20px}ol.walk ul li{margin:6px 0}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="in">
+<h1>FD in the workbench</h1>
+<p style="margin-top:12px">Fixed Deposits (<code>ONDC:FIS14:FD</code> 0.1.4) run inside the existing Protocol Workbench, not beside it. The same services carry FD: the generated Go API service, the mock playground, the recorder, the report service and automation-db. Each gets an FD branch that switches on for the FD domain only. A passing run becomes a signed go-live certificate.</p>
+<p style="margin-top:10px">Read top to bottom: why FD needs changes, the overall picture, what each piece is, then one request followed end to end.</p>
+<div class="meta"><span><b>Plan:</b> PR #1534, branch <code>feat/fd-workbench</code> in every repo</span><span><b>Status:</b> every PR is a draft, nothing merged</span><span><b>Local stack:</b> built and run here, booking journey and edge checks pass</span></div>
+</div></header>
+
+<nav><div class="scroll"><a href="#beckn">Why FD needs changes</a><a href="#picture">The picture</a><a href="#parts">What is what</a><a href="#modules">The 3 modules</a><a href="#flow">One request</a><a href="#proxy">The proxy</a><a href="#mock">The mock</a><a href="#edge">Refusal codes</a><a href="#build">Build</a><a href="#engine">Contract engine</a><a href="#repos">Every repo</a><a href="#cert">Certificate</a><a href="#open">Open</a></div></nav>
+
+<section class="band" id="beckn"><div class="in">
+<h2>Why FD needs changes</h2>
+<p>Beckn is one URL shape, <code>POST /&lt;action&gt;</code>, with the action and context in the body. FD is a REST API: the path names the resource, GETs have no body, and the protocol keeps state and checks itself. That difference is why the API service needs a route table and its own gate.</p>
+<div class="scroll"><table class="stack" id="tBeckn"><thead><tr><th>Concern</th><th>Beckn domains today</th><th>FD in the same workbench</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="picture"><div class="in">
+<h2>One workbench, FD added inside each service</h2>
+<p>The diagram is today's workbench. Everything in <span class="k">teal</span> is new for FD. Two plugins are added to the API service, the mock gets an FD adapter around a contract engine, and four existing services get small FD fields or endpoints. Nothing is a separate FD service.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1280 760" role="img" aria-label="Architecture with exact names: the participant's signed REST call passes api-gateway (nginx) into the api-ondcfis14fd-0-1-4 container, where fdgate verifies and translates it and the workbench, router, schemavalidator and ondcvalidator plugins check it and pass it to playground-mock-service, whose src/fd adapter and @ondc/fd-contract engine draft the reply; the reply comes back through the mockTxnCaller module (fdgate in mock mode, workbench, router, fdtransport); networkobservability sends every exchange to recorder-service, report-service judges it and db-service stores a certificate that ondc-onboarding-api checks.">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker>
+</defs>
+<rect class="b" x="20" y="40" width="140" height="84" rx="10"/>
+<text class="t" x="90" y="77" text-anchor="middle">Tester</text>
+<text class="s" x="90" y="95" text-anchor="middle">browser</text>
+<rect class="b" x="190" y="40" width="200" height="84" rx="10"/>
+<text class="t" x="290" y="68" text-anchor="middle">ui-frontend</text>
+<text class="s" x="290" y="86" text-anchor="middle">automation-frontend/frontend</text>
+<text class="s" x="290" y="104" text-anchor="middle">React app</text>
+<rect class="b" x="420" y="40" width="200" height="84" rx="10"/>
+<text class="t" x="520" y="68" text-anchor="middle">ui-backend</text>
+<text class="s" x="520" y="86" text-anchor="middle">automation-frontend/backend</text>
+<text class="s" x="520" y="104" text-anchor="middle">sessions · flow status</text>
+<rect class="b" x="650" y="40" width="250" height="84" rx="10"/>
+<text class="t" x="775" y="68" text-anchor="middle">config-service</text>
+<text class="s" x="775" y="86" text-anchor="middle">automation-config-service</text>
+<text class="m" x="775" y="104" text-anchor="middle">+ GET /api-service/fdRoutes</text>
+<rect class="b" x="930" y="40" width="330" height="84" rx="10"/>
+<text class="t" x="1095" y="68" text-anchor="middle">db-service</text>
+<text class="s" x="1095" y="86" text-anchor="middle">automation-db</text>
+<text class="s" x="1095" y="104" text-anchor="middle">spec · sessions · payloads</text>
+<path class="w" d="M160 82H188" marker-end="url(#a)"/>
+<path class="w" d="M390 82H418" marker-end="url(#a)"/>
+<path class="w" d="M620 82H648" marker-end="url(#a)"/>
+<path class="w" d="M900 82H928" marker-end="url(#a)"/>
+<path class="w" d="M520 124V162H1145V198" marker-end="url(#a)"/>
+<text class="lab" x="830" y="155" text-anchor="middle">start a flow · read its status</text>
+<rect class="b" x="20" y="200" width="140" height="80" rx="10"/>
+<text class="t" x="90" y="226" text-anchor="middle">Registry</text>
+<text class="s" x="90" y="244" text-anchor="middle">NP public keys</text>
+<text class="s" x="90" y="262" text-anchor="middle">local: fd-harness stub</text>
+<rect class="b" x="20" y="340" width="140" height="90" rx="10"/>
+<text class="t" x="90" y="371" text-anchor="middle">Participant</text>
+<text class="s" x="90" y="389" text-anchor="middle">under test (NP)</text>
+<text class="s" x="90" y="407" text-anchor="middle">investor app or issuer</text>
+<rect class="b" x="190" y="340" width="180" height="96" rx="10"/>
+<text class="t" x="280" y="365" text-anchor="middle">api-gateway</text>
+<text class="s" x="280" y="383" text-anchor="middle">nginx:alpine container</text>
+<text class="s" x="280" y="401" text-anchor="middle">host :3032 → :80</text>
+<text class="m" x="280" y="419" text-anchor="middle">FD: raw URI · 8 MiB</text>
+<rect x="400" y="200" width="590" height="395" rx="14" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text class="t" x="416" y="226">api-ondcfis14fd-0-1-4  ·  Beckn-ONIX (Go)</text>
+<text class="s" x="416" y="244">generated by automation-api-service-generator for ONDC:FIS14:FD 0.1.4</text>
+<text class="s" x="416" y="268">modules InvestorAppTxnReceiver (issuer/) · IssuerTxnReceiver (investor-app/): from the NP</text>
+<rect class="f" x="416" y="280" width="130" height="70" rx="9"/>
+<text class="t" x="481" y="310" text-anchor="middle">fdgate</text>
+<text class="m" x="481" y="328" text-anchor="middle">verify · translate</text>
+<rect class="b" x="566" y="280" width="170" height="70" rx="9"/>
+<text class="t" x="651" y="301" text-anchor="middle">workbench + router</text>
+<text class="s" x="651" y="319" text-anchor="middle">receiver · addRoute</text>
+<text class="s" x="651" y="337" text-anchor="middle">validate context</text>
+<rect class="b" x="756" y="280" width="220" height="70" rx="9"/>
+<text class="t" x="866" y="301" text-anchor="middle">schemavalidator</text>
+<text class="t" x="866" y="319" text-anchor="middle">ondcvalidator</text>
+<text class="s" x="866" y="337" text-anchor="middle">schema · L1 rules · save</text>
+<path class="w" d="M546 315H564" marker-end="url(#a)"/>
+<path class="w" d="M736 315H754" marker-end="url(#a)"/>
+<text class="s" x="416" y="410">module mockTxnCaller (mock/): to the NP, called only by the mock</text>
+<rect class="f" x="416" y="420" width="130" height="70" rx="9"/>
+<text class="t" x="481" y="450" text-anchor="middle">fdtransport</text>
+<text class="m" x="481" y="468" text-anchor="middle">render · sign</text>
+<rect class="b" x="566" y="420" width="170" height="70" rx="9"/>
+<text class="t" x="651" y="441" text-anchor="middle">workbench + router</text>
+<text class="s" x="651" y="459" text-anchor="middle">addRoute · schema</text>
+<text class="s" x="651" y="477" text-anchor="middle">context · save</text>
+<rect class="f" x="756" y="420" width="220" height="70" rx="9"/>
+<text class="t" x="866" y="450" text-anchor="middle">fdgate (mode mock)</text>
+<text class="m" x="866" y="468" text-anchor="middle">internal-key check</text>
+<path class="w" d="M756 455H738" marker-end="url(#a)"/>
+<path class="w" d="M566 455H548" marker-end="url(#a)"/>
+<rect class="b" x="416" y="515" width="200" height="56" rx="9"/>
+<text class="t" x="516" y="538" text-anchor="middle">networkobservability</text>
+<text class="s" x="516" y="556" text-anchor="middle">middleware · audit events</text>
+<text class="s" x="636" y="538">in every module: each exchange is</text>
+<text class="s" x="636" y="556">sent to recorder-service over gRPC</text>
+<rect class="b" x="1030" y="200" width="230" height="180" rx="12"/>
+<text class="t" x="1046" y="226">playground-mock-service</text>
+<text class="s" x="1046" y="244">automation-mock-playground-service</text>
+<rect class="f" x="1046" y="256" width="198" height="110" rx="9"/>
+<text class="m" x="1145" y="288" text-anchor="middle">src/fd/  (FD adapter)</text>
+<text class="t" x="1145" y="306" text-anchor="middle">@ondc/fd-contract</text>
+<text class="s" x="1145" y="324" text-anchor="middle">automation-fd-contract</text>
+<text class="s" x="1145" y="342" text-anchor="middle">observe · draft · sent</text>
+<rect class="b" x="1030" y="430" width="230" height="60" rx="10"/>
+<text class="t" x="1145" y="455" text-anchor="middle">redis</text>
+<text class="s" x="1145" y="473" text-anchor="middle">session · FD_ENGINE_STATE</text>
+<path class="w" d="M1145 382V428" marker-start="url(#a)" marker-end="url(#a)"/>
+<path class="w" d="M160 385H188" marker-end="url(#a)"/>
+<path class="wm" d="M370 385H393V330H414" marker-end="url(#am)"/>
+<path class="w" d="M416 300H90V282" marker-end="url(#a)"/>
+<path class="w" d="M976 315H1028" marker-end="url(#a)"/>
+<path class="w" d="M1030 360H1003V455H978" marker-end="url(#a)"/>
+<path class="wm" d="M416 455H90V432" marker-end="url(#am)"/>
+<path class="w" d="M516 571V648" marker-end="url(#a)"/>
+<rect class="b" x="400" y="650" width="190" height="90" rx="10"/>
+<text class="t" x="495" y="681" text-anchor="middle">recorder-service</text>
+<text class="s" x="495" y="699" text-anchor="middle">automation-recorder-service</text>
+<text class="m" x="495" y="717" text-anchor="middle">+ 3 FD fields</text>
+<rect class="b" x="620" y="650" width="210" height="90" rx="10"/>
+<text class="t" x="725" y="681" text-anchor="middle">report-service</text>
+<text class="s" x="725" y="699" text-anchor="middle">automation-report-service</text>
+<text class="m" x="725" y="717" text-anchor="middle">+ FD judge, fails closed</text>
+<rect class="b" x="860" y="650" width="200" height="90" rx="10"/>
+<text class="t" x="960" y="681" text-anchor="middle">db-service</text>
+<text class="s" x="960" y="699" text-anchor="middle">automation-db (same as above)</text>
+<text class="m" x="960" y="717" text-anchor="middle">+ certificate store</text>
+<rect class="b" x="1090" y="650" width="170" height="90" rx="10"/>
+<text class="t" x="1175" y="690" text-anchor="middle">ondc-onboarding-api</text>
+<text class="s" x="1175" y="708" text-anchor="middle">go-live check</text>
+<path class="w" d="M590 695H618" marker-end="url(#a)"/>
+<path class="w" d="M830 695H858" marker-end="url(#a)"/>
+<path class="w" d="M1090 695H1062" marker-end="url(#a)"/>
+<g><circle class="bd" cx="175" cy="385" r="11"/><text class="bt" x="175" y="389" text-anchor="middle">1</text></g>
+<g><circle class="bd" cx="393" cy="358" r="11"/><text class="bt" x="393" y="362" text-anchor="middle">2</text></g>
+<g><circle class="bd" cx="290" cy="300" r="11"/><text class="bt" x="290" y="304" text-anchor="middle">3</text></g>
+<g><circle class="bd" cx="1003" cy="315" r="11"/><text class="bt" x="1003" y="319" text-anchor="middle">4</text></g>
+<g><circle class="bd" cx="1170" cy="405" r="11"/><text class="bt" x="1170" y="409" text-anchor="middle">5</text></g>
+<g><circle class="bd" cx="1003" cy="410" r="11"/><text class="bt" x="1003" y="414" text-anchor="middle">6</text></g>
+<g><circle class="bd" cx="290" cy="455" r="11"/><text class="bt" x="290" y="459" text-anchor="middle">7</text></g>
+<g><circle class="bd" cx="516" cy="612" r="11"/><text class="bt" x="516" y="616" text-anchor="middle">8</text></g>
+<g><circle class="bd" cx="605" cy="695" r="11"/><text class="bt" x="605" y="699" text-anchor="middle">9</text></g>
+<g><circle class="bd" cx="845" cy="695" r="11"/><text class="bt" x="845" y="699" text-anchor="middle">10</text></g>
+<g><circle class="bd" cx="1076" cy="695" r="11"/><text class="bt" x="1076" y="699" text-anchor="middle">11</text></g>
+</svg>
+</div>
+<figcaption>Numbers follow one message end to end. Teal boxes and lines are added for FD; everything else already runs every Beckn domain. automation-db appears twice because it plays two parts: the spec and payload store at the top, and the new certificate store at the bottom.</figcaption>
+</figure>
+<p>The numbers follow one message. Steps 1–8 are explained in full, component by component, in <a href="#flow">One request, end to end</a>; steps 9–11 are in <a href="#cert">Certificate</a>.</p>
+<div class="note">In the local <code>fd-stack</code>, the UI path at the top (tester → ui-frontend → ui-backend) isn't used: <code>seed.mjs</code> writes the session straight into Redis and starts the flow. Everything from step 1 down is the same code the deployed workbench would run.</div>
+</div></section>
+
+<section class="band" id="parts"><div class="in">
+<h2>What is what</h2>
+<p>The words used on the rest of this page: a <b>container</b> is a running service; a <b>module</b> is a URL path inside the API service with its own pipeline; a <b>plugin</b> is a piece of that pipeline; the <b>mock</b> plays the other side; the <b>engine</b> is the library that knows the FD rules.</p>
+<div class="legend"><span><i style="border:2px solid var(--mag);background:var(--panel)"></i>added for FD</span><span><i style="border:1.3px solid currentColor;background:var(--panel)"></i>existing workbench code</span><span><i style="border:1.2px dashed currentColor"></i>store, service or participant</span><span><i style="height:2px;background:var(--mag)"></i>the message moving</span><span><i style="height:0;border-top:1.5px dashed currentColor"></i>reads, writes or replies</span><span><b class="pillx">KIND</b> what the box is: plugin, step, job, library …</span></div>
+<figure><div class="fig tall">
+<svg viewBox="0 0 1280 980" role="img" aria-label="Anatomy: the API service container runs Beckn-ONIX with an adapter.yaml that defines modules; each module chains middleware plugins, step plugins, a router and a transport plugin. The mock playground holds the FD adapter and the contract engine library. Redis, the recorder, the registry and config-service sit beside them.">
+<defs><marker id="ia" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="im" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>
+<rect class="ct" x="20" y="20" width="820" height="940" rx="14"/>
+<text class="t" x="36" y="44">API service container · pwb-fd-api · port 7039</text>
+<text class="s" x="36" y="62">one Go program (Beckn-ONIX) + adapter.yaml + plugins/*.so built from automation-beckn-plugins</text>
+<rect class="b" x="40" y="76" width="380" height="68" rx="8"/>
+<rect class="pill" x="328" y="83" width="84" height="17" rx="8.5"/>
+<text class="pt" x="370" y="95.5" text-anchor="middle">CONFIG FILE</text>
+<text class="t2" x="54" y="97">adapter.yaml (generated)</text>
+<text class="s" x="54" y="116">lists the modules (URL paths) and, for each one, which</text>
+<text class="s" x="54" y="132">plugins it loads and the order of its steps</text>
+<rect class="b" x="440" y="76" width="380" height="68" rx="8"/>
+<rect class="pill" x="721" y="83" width="91" height="17" rx="8.5"/>
+<text class="pt" x="767" y="95.5" text-anchor="middle">CONFIG FILES</text>
+<text class="t2" x="454" y="97">route table + router files</text>
+<text class="s" x="454" y="116">fd_routes.yaml (60 FD routes) · np_router.yaml ·</text>
+<text class="s" x="454" y="132">mock_router.yaml: where each module sends a message</text>
+<rect class="c2" x="40" y="172" width="380" height="770" rx="14"/>
+<text class="t" x="56" y="196">MODULE  issuer/  and  investor-app/</text>
+<text class="s" x="56" y="214">messages FROM the participant · same pipeline, roles swapped</text>
+<rect class="c2" x="440" y="172" width="380" height="770" rx="14"/>
+<text class="t" x="456" y="196">MODULE  mock/</text>
+<text class="s" x="456" y="214">messages TO the participant (sent by the mock)</text>
+<rect class="f" x="56" y="226" width="348" height="52" rx="8"/>
+<rect class="pillm" x="273" y="233" width="123" height="17" rx="8.5"/>
+<text class="pt" x="335" y="245.5" text-anchor="middle">MIDDLEWARE PLUGIN</text>
+<text class="t2" x="70" y="247">fdgate  (mode np)</text>
+<text class="s" x="70" y="266">REST ↔ internal call, signature, edge checks</text>
+<rect class="b" x="56" y="292" width="348" height="52" rx="8"/>
+<rect class="pill" x="273" y="299" width="123" height="17" rx="8.5"/>
+<text class="pt" x="335" y="311.5" text-anchor="middle">MIDDLEWARE PLUGIN</text>
+<text class="t2" x="70" y="313">networkobservability</text>
+<text class="s" x="70" y="332">records every exchange for the recorder</text>
+<path class="w" d="M230 278V290" marker-end="url(#ia)"/>
+<rect class="b" x="56" y="358" width="348" height="52" rx="8"/>
+<rect class="pill" x="280" y="365" width="116" height="17" rx="8.5"/>
+<text class="pt" x="338" y="377.5" text-anchor="middle">STEP · workbench</text>
+<text class="t2" x="70" y="379">ondcWorkbenchReceiver</text>
+<text class="s" x="70" y="398">session, flow, cookies</text>
+<path class="w" d="M230 344V356" marker-end="url(#ia)"/>
+<rect class="b" x="56" y="424" width="348" height="52" rx="8"/>
+<rect class="pill" x="299" y="431" width="97" height="17" rx="8.5"/>
+<text class="pt" x="347" y="443.5" text-anchor="middle">STEP · router</text>
+<text class="t2" x="70" y="445">addRoute</text>
+<text class="s" x="70" y="464">picks where to send it</text>
+<path class="w" d="M230 410V422" marker-end="url(#ia)"/>
+<rect class="b" x="56" y="490" width="348" height="52" rx="8"/>
+<rect class="pill" x="241" y="497" width="155" height="17" rx="8.5"/>
+<text class="pt" x="319" y="509.5" text-anchor="middle">STEP · schemavalidator</text>
+<text class="t2" x="70" y="511">validateSchema</text>
+<text class="s" x="70" y="530">JSON schema of the action</text>
+<path class="w" d="M230 476V488" marker-end="url(#ia)"/>
+<rect class="b" x="56" y="556" width="348" height="52" rx="8"/>
+<rect class="pill" x="254" y="563" width="142" height="17" rx="8.5"/>
+<text class="pt" x="325" y="575.5" text-anchor="middle">STEP · ondcvalidator</text>
+<text class="t2" x="70" y="577">validateOndcPayload</text>
+<text class="s" x="70" y="596">generated business rules</text>
+<path class="w" d="M230 542V554" marker-end="url(#ia)"/>
+<rect class="b" x="56" y="622" width="348" height="52" rx="8"/>
+<rect class="pill" x="280" y="629" width="116" height="17" rx="8.5"/>
+<text class="pt" x="338" y="641.5" text-anchor="middle">STEP · workbench</text>
+<text class="t2" x="70" y="643">ondcWorkbenchValidateContext</text>
+<text class="s" x="70" y="662">FD context rules, prepares the ACK</text>
+<path class="w" d="M230 608V620" marker-end="url(#ia)"/>
+<rect class="b" x="56" y="688" width="348" height="52" rx="8"/>
+<rect class="pill" x="254" y="695" width="142" height="17" rx="8.5"/>
+<text class="pt" x="325" y="707.5" text-anchor="middle">STEP · ondcvalidator</text>
+<text class="t2" x="70" y="709">validateOndcCallSave</text>
+<text class="s" x="70" y="728">keeps values for later rules</text>
+<path class="w" d="M230 674V686" marker-end="url(#ia)"/>
+<rect class="b" x="56" y="754" width="348" height="52" rx="8"/>
+<rect class="pill" x="305" y="761" width="91" height="17" rx="8.5"/>
+<text class="pt" x="351" y="773.5" text-anchor="middle">ONIX HANDLER</text>
+<text class="t2" x="70" y="775">send to the router&#x27;s target</text>
+<text class="s" x="70" y="794">np_router: async → no proxy · SYNC → proxy</text>
+<path class="w" d="M230 740V752" marker-end="url(#ia)"/>
+<rect class="f" x="56" y="820" width="348" height="52" rx="8"/>
+<rect class="pillm" x="280" y="827" width="116" height="17" rx="8.5"/>
+<text class="pt" x="338" y="839.5" text-anchor="middle">TRANSPORT PLUGIN</text>
+<text class="t2" x="70" y="841">fdtransport</text>
+<text class="s" x="70" y="860">wraps the HTTP client that sends it</text>
+<path class="w" d="M230 806V818" marker-end="url(#ia)"/>
+<rect class="f" x="456" y="226" width="348" height="52" rx="8"/>
+<rect class="pillm" x="673" y="233" width="123" height="17" rx="8.5"/>
+<text class="pt" x="735" y="245.5" text-anchor="middle">MIDDLEWARE PLUGIN</text>
+<text class="t2" x="470" y="247">fdgate  (mode mock)</text>
+<text class="s" x="470" y="266">checks the mock&#x27;s own call, internal key</text>
+<rect class="b" x="456" y="292" width="348" height="52" rx="8"/>
+<rect class="pill" x="673" y="299" width="123" height="17" rx="8.5"/>
+<text class="pt" x="735" y="311.5" text-anchor="middle">MIDDLEWARE PLUGIN</text>
+<text class="t2" x="470" y="313">networkobservability</text>
+<text class="s" x="470" y="332">records every exchange for the recorder</text>
+<path class="w" d="M630 278V290" marker-end="url(#ia)"/>
+<rect class="b" x="456" y="358" width="348" height="52" rx="8"/>
+<rect class="pill" x="680" y="365" width="116" height="17" rx="8.5"/>
+<text class="pt" x="738" y="377.5" text-anchor="middle">STEP · workbench</text>
+<text class="t2" x="470" y="379">ondcWorkbenchReceiver</text>
+<text class="s" x="470" y="398">caller side: ReceiveFromMock</text>
+<path class="w" d="M630 344V356" marker-end="url(#ia)"/>
+<rect class="b" x="456" y="424" width="348" height="52" rx="8"/>
+<rect class="pill" x="699" y="431" width="97" height="17" rx="8.5"/>
+<text class="pt" x="747" y="443.5" text-anchor="middle">STEP · router</text>
+<text class="t2" x="470" y="445">addRoute</text>
+<text class="s" x="470" y="464">mock_router: always subscriber_url</text>
+<path class="w" d="M630 410V422" marker-end="url(#ia)"/>
+<rect class="b" x="456" y="490" width="348" height="52" rx="8"/>
+<rect class="pill" x="641" y="497" width="155" height="17" rx="8.5"/>
+<text class="pt" x="719" y="509.5" text-anchor="middle">STEP · schemavalidator</text>
+<text class="t2" x="470" y="511">validateSchema</text>
+<text class="s" x="470" y="530">JSON schema of the action</text>
+<path class="w" d="M630 476V488" marker-end="url(#ia)"/>
+<rect class="b" x="456" y="556" width="348" height="52" rx="8"/>
+<rect class="pill" x="680" y="563" width="116" height="17" rx="8.5"/>
+<text class="pt" x="738" y="575.5" text-anchor="middle">STEP · workbench</text>
+<text class="t2" x="470" y="577">ondcWorkbenchValidateContext</text>
+<text class="s" x="470" y="596">FD context rules (from the mock)</text>
+<path class="w" d="M630 542V554" marker-end="url(#ia)"/>
+<rect class="b" x="456" y="622" width="348" height="52" rx="8"/>
+<rect class="pill" x="654" y="629" width="142" height="17" rx="8.5"/>
+<text class="pt" x="725" y="641.5" text-anchor="middle">STEP · ondcvalidator</text>
+<text class="t2" x="470" y="643">validateOndcCallSave</text>
+<text class="s" x="470" y="662">keeps values for later rules</text>
+<path class="w" d="M630 608V620" marker-end="url(#ia)"/>
+<rect class="b" x="456" y="688" width="348" height="52" rx="8"/>
+<rect class="pill" x="705" y="695" width="91" height="17" rx="8.5"/>
+<text class="pt" x="751" y="707.5" text-anchor="middle">ONIX HANDLER</text>
+<text class="t2" x="470" y="709">send to the router&#x27;s target</text>
+<text class="s" x="470" y="728">always proxy: waits for the NP&#x27;s reply</text>
+<path class="w" d="M630 674V686" marker-end="url(#ia)"/>
+<rect class="f" x="456" y="754" width="348" height="52" rx="8"/>
+<rect class="pillm" x="680" y="761" width="116" height="17" rx="8.5"/>
+<text class="pt" x="738" y="773.5" text-anchor="middle">TRANSPORT PLUGIN</text>
+<text class="t2" x="470" y="775">fdtransport</text>
+<text class="s" x="470" y="794">renders REST path, checks host, signs</text>
+<path class="w" d="M630 740V752" marker-end="url(#ia)"/>
+<text class="s" x="630" y="890" text-anchor="middle">(no validateOndcPayload in the mock lane)</text>
+<rect class="st" x="900" y="20" width="360" height="68" rx="8"/>
+<rect class="pill" x="1136" y="27" width="116" height="17" rx="8.5"/>
+<text class="pt" x="1194" y="39.5" text-anchor="middle">EXTERNAL SERVICE</text>
+<text class="t2" x="914" y="41">config-service</text>
+<text class="s" x="914" y="60">GET /api-service/fdRoutes → route table</text>
+<text class="s" x="914" y="76">(local stack: FD_ROUTE_TABLE env instead)</text>
+<rect class="ct" x="900" y="132" width="360" height="470" rx="14"/>
+<text class="t" x="916" y="156">Mock playground container</text>
+<text class="s" x="916" y="174">pwb-fd-mock · Node / Express · port 3000</text>
+<rect class="b" x="916" y="192" width="328" height="68" rx="8"/>
+<rect class="pill" x="1132" y="199" width="104" height="17" rx="8.5"/>
+<text class="pt" x="1184" y="211.5" text-anchor="middle">EXPRESS ROUTES</text>
+<text class="t2" x="930" y="213">/mock/:domain/:version/…</text>
+<text class="s" x="930" y="232">manual/:action  ← messages from the NP</text>
+<text class="s" x="930" y="248">fd/replay  ← fd-gate&#x27;s replay notice</text>
+<rect class="b" x="916" y="288" width="328" height="52" rx="8"/>
+<rect class="pill" x="1107" y="295" width="129" height="17" rx="8.5"/>
+<text class="pt" x="1171" y="307.5" text-anchor="middle">EXPRESS MIDDLEWARE</text>
+<text class="t2" x="930" y="309">Middleware chain</text>
+<text class="s" x="930" y="328">receive → fdIncomingRequest → save → act</text>
+<rect class="b" x="916" y="368" width="328" height="52" rx="8"/>
+<rect class="pill" x="1196" y="375" width="40" height="17" rx="8.5"/>
+<text class="pt" x="1216" y="387.5" text-anchor="middle">JOBS</text>
+<text class="t2" x="930" y="389">GENERATE job · SEND job</text>
+<text class="s" x="930" y="408">write the reply, then send it to mock/</text>
+<rect class="f" x="916" y="448" width="328" height="52" rx="8"/>
+<rect class="pillm" x="1158" y="455" width="78" height="17" rx="8.5"/>
+<text class="pt" x="1197" y="467.5" text-anchor="middle">FD ADAPTER</text>
+<text class="t2" x="930" y="469">src/fd/*.ts</text>
+<text class="s" x="930" y="488">incoming · outgoing · receipts · advance · replay</text>
+<rect class="f" x="916" y="528" width="328" height="52" rx="8"/>
+<rect class="pillm" x="1139" y="535" width="97" height="17" rx="8.5"/>
+<text class="pt" x="1187" y="547.5" text-anchor="middle">LIBRARY (npm)</text>
+<text class="t2" x="930" y="549">@ondc/fd-contract  engine</text>
+<text class="s" x="930" y="568">observe · draft · sent · replayFor</text>
+<path class="w" d="M1080 88V130" marker-end="url(#ia)"/>
+<rect class="st" x="900" y="640" width="360" height="68" rx="8"/>
+<rect class="pill" x="1206" y="647" width="46" height="17" rx="8.5"/>
+<text class="pt" x="1229" y="659.5" text-anchor="middle">STORE</text>
+<text class="t2" x="914" y="661">Redis</text>
+<text class="s" x="914" y="680">sessions, transaction cache, FD_REPLAY, FD_OBJ,</text>
+<text class="s" x="914" y="696">FD_PATH_PARAMS, FD_ENGINE_STATE</text>
+<rect class="st" x="900" y="744" width="360" height="52" rx="8"/>
+<rect class="pill" x="1136" y="751" width="116" height="17" rx="8.5"/>
+<text class="pt" x="1194" y="763.5" text-anchor="middle">EXTERNAL SERVICE</text>
+<text class="t2" x="914" y="765">recorder  (gRPC :8089)</text>
+<text class="s" x="914" y="784">stores each exchange; updates the txn history</text>
+<rect class="st" x="900" y="832" width="360" height="52" rx="8"/>
+<rect class="pill" x="1136" y="839" width="116" height="17" rx="8.5"/>
+<text class="pt" x="1194" y="851.5" text-anchor="middle">EXTERNAL SERVICE</text>
+<text class="t2" x="914" y="853">Registry</text>
+<text class="s" x="914" y="872">participants&#x27; public keys (FD_REGISTRY_URL)</text>
+<path class="wm" d="M840 300H898" marker-end="url(#im)"/>
+<text class="lab" x="869" y="292" text-anchor="middle">forward</text>
+<path class="wm" d="M898 420H840" marker-end="url(#im)"/>
+<text class="lab" x="869" y="412" text-anchor="middle">send</text>
+<path class="d" d="M840 680H898" marker-start="url(#ia)" marker-end="url(#ia)"/>
+<path class="d" d="M840 776H898" marker-end="url(#ia)"/>
+<path class="d" d="M840 864H898" marker-end="url(#ia)"/>
+<path class="d" d="M1080 602V638" marker-start="url(#ia)" marker-end="url(#ia)"/>
+</svg>
+</div><figcaption>Left: the API service and its FD modules, each a pipeline of plugins. Right: the mock playground and the services around it. Teal is new for FD.</figcaption></figure>
+<ol class="walk"><li><span><b>Two containers do the work.</b> The <b>API service</b> is the workbench's network edge: every message to or from the participant passes through it. The <b>mock playground</b> plays the other side (the issuer when you test an investor app, and the other way round). Neither is new: FD adds code inside both.</span></li><li><span><b>The API service is one Go program, Beckn-ONIX, configured by <code>adapter.yaml</code>.</b> That file lists <b>modules</b>. A module is a URL path plus a pipeline. For FD there are three: <code>issuer/</code> and <code>investor-app/</code> take messages from the participant (which one depends on the participant's role), and <code>mock/</code> takes messages the mock wants to send to the participant.</span></li><li><span><b>A plugin is a separately compiled piece (<code>.so</code>) that a module loads by id.</b> They are built from <code>automation-beckn-plugins</code>. Plugins come in four kinds. <b>Middleware</b> wraps the whole request and sees it first and last: <code>fdgate</code>, <code>networkobservability</code>. A <b>step</b> runs once, in the listed order, and can refuse the message: <code>workbench</code>, <code>router</code>, <code>schemavalidator</code>, <code>ondcvalidator</code>. A <b>transport wrapper</b> wraps the HTTP client that sends the message onward: <code>fdtransport</code>. <b>Helpers</b> are used by the others: <code>cache</code> (Redis), <code>keymanager</code>.</span></li><li><span><b>Only two plugins are new for FD: <code>fdgate</code> and <code>fdtransport</code>.</b> Beckn messages are JSON POSTs to <code>/search</code>, <code>/on_search</code> and so on. FD messages are REST calls such as <code>GET /applications/{id}</code>. <code>fdgate</code> turns an FD REST call into the Beckn-style internal call the existing steps understand. <code>fdtransport</code> turns it back into REST on the way out. The existing plugins (<code>workbench</code>, <code>ondcvalidator</code>) only gained small branches that switch on for the FD domain.</span></li><li><span><b>Inside the mock, FD is a folder plus a library.</b> <code>src/fd/*.ts</code> is the adapter: it hooks into the mock's existing Express middleware and jobs. <code>@ondc/fd-contract</code> is the npm library that knows the FD rules. It judges what the participant sent (<code>observe</code>) and writes what the mock sends (<code>draft</code>).</span></li><li><span><b>Around them:</b> <b>Redis</b> holds all state. The <b>recorder</b> receives every exchange and also writes it into the transaction's history in Redis, which is how the mock learns that a step finished. The <b>registry</b> gives fd-gate the participant's public key. <b>config-service</b> gives the mock the route table.</span></li></ol>
+</div></section>
+
+<section class="band alt" id="modules"><div class="in">
+<h2>The 3 modules</h2>
+<p>Two modules take messages <b>from</b> the participant; which one depends on what is tested. The third, <code>mock/</code>, carries every message the workbench sends <b>to</b> the participant.</p>
+<figure><div class="fig tall">
+<svg viewBox="0 0 1280 560" role="img" aria-label="Which module carries which message. Left: an investor app under test; its requests enter issuer/, the mock plays the issuer and sends callbacks through mock/. Right: an issuer under test; the mock plays the investor app and sends requests through mock/, the issuer&#x27;s callbacks and webhooks enter investor-app/.">
+<defs><marker id="xa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="xm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>
+<rect class="ct" x="20" y="20" width="600" height="520" rx="14"/>
+<text class="t" x="36" y="44" text-anchor="start">A · an investor app is under test</text>
+<text class="s" x="36" y="62" text-anchor="start">session npType = BAP · the workbench plays the issuer</text>
+<rect class="st" x="40" y="110" width="150" height="52" rx="8"/>
+<text class="t2" x="52" y="131" text-anchor="start">Investor app (NP)</text>
+<text class="s" x="52" y="150" text-anchor="start">under test</text>
+<rect class="f" x="450" y="110" width="150" height="52" rx="8"/>
+<text class="t2" x="462" y="131" text-anchor="start">Issuer</text>
+<text class="s" x="462" y="150" text-anchor="start">the mock plays it</text>
+<rect class="b" x="235" y="80" width="170" height="440" rx="12"/>
+<text class="t2" x="320" y="104" text-anchor="middle">API service</text>
+<rect class="b" x="245" y="110" width="150" height="68" rx="8"/>
+<text class="t2" x="257" y="131" text-anchor="start">module issuer/</text>
+<text class="s" x="257" y="150" text-anchor="start">np_router</text>
+<text class="s" x="257" y="166" text-anchor="start">fdgate mode np</text>
+<rect class="b" x="245" y="330" width="150" height="68" rx="8"/>
+<text class="t2" x="257" y="351" text-anchor="start">module mock/</text>
+<text class="s" x="257" y="370" text-anchor="start">mock_router</text>
+<text class="s" x="257" y="386" text-anchor="start">fdgate mode mock</text>
+<path class="wm" d="M190 136H243" marker-end="url(#xm)"/>
+<path class="wm" d="M395 136H448" marker-end="url(#xm)"/>
+<text class="s" x="40" y="216" text-anchor="start">its requests: POST /applications …</text>
+<text class="s" x="40" y="232" text-anchor="start">its SYNC calls: POST /quotes, GET …</text>
+<text class="t2" x="40" y="200" text-anchor="start">NP → workbench:</text>
+<text class="lab" x="450" y="190" text-anchor="start">forwarded to</text>
+<text class="lab" x="450" y="206" text-anchor="start">the mock</text>
+<rect class="f" x="450" y="330" width="150" height="52" rx="8"/>
+<text class="t2" x="462" y="351" text-anchor="start">SEND job</text>
+<text class="s" x="462" y="370" text-anchor="start">mock&#x27;s outgoing</text>
+<path class="wm" d="M450 360H397" marker-end="url(#xm)"/>
+<rect class="st" x="40" y="330" width="150" height="52" rx="8"/>
+<text class="t2" x="52" y="351" text-anchor="start">Investor app (NP)</text>
+<text class="s" x="52" y="370" text-anchor="start">receives, answers</text>
+<path class="wm" d="M245 360H192" marker-end="url(#xm)"/>
+<text class="t2" x="40" y="420" text-anchor="start">workbench → NP:</text>
+<text class="s" x="40" y="436" text-anchor="start">callbacks: on_application_create …</text>
+<text class="s" x="40" y="452" text-anchor="start">webhooks: on_deposit_booked …</text>
+<text class="s" x="255" y="480" text-anchor="start">the NP&#x27;s answer</text>
+<text class="s" x="255" y="496" text-anchor="start">comes back to the</text>
+<text class="s" x="255" y="512" text-anchor="start">SEND job</text>
+<rect class="ct" x="660" y="20" width="600" height="520" rx="14"/>
+<text class="t" x="676" y="44" text-anchor="start">B · an issuer is under test</text>
+<text class="s" x="676" y="62" text-anchor="start">session npType = BPP · the workbench plays the investor app</text>
+<rect class="st" x="680" y="110" width="150" height="52" rx="8"/>
+<text class="t2" x="692" y="131" text-anchor="start">Issuer (NP)</text>
+<text class="s" x="692" y="150" text-anchor="start">under test</text>
+<rect class="f" x="1090" y="110" width="150" height="52" rx="8"/>
+<text class="t2" x="1102" y="131" text-anchor="start">Investor App</text>
+<text class="s" x="1102" y="150" text-anchor="start">the mock plays it</text>
+<rect class="b" x="875" y="80" width="170" height="440" rx="12"/>
+<text class="t2" x="960" y="104" text-anchor="middle">API service</text>
+<rect class="b" x="885" y="110" width="150" height="68" rx="8"/>
+<text class="t2" x="897" y="131" text-anchor="start">module investor-app/</text>
+<text class="s" x="897" y="150" text-anchor="start">np_router</text>
+<text class="s" x="897" y="166" text-anchor="start">fdgate mode np</text>
+<rect class="b" x="885" y="330" width="150" height="68" rx="8"/>
+<text class="t2" x="897" y="351" text-anchor="start">module mock/</text>
+<text class="s" x="897" y="370" text-anchor="start">mock_router</text>
+<text class="s" x="897" y="386" text-anchor="start">fdgate mode mock</text>
+<path class="wm" d="M830 136H883" marker-end="url(#xm)"/>
+<path class="wm" d="M1035 136H1088" marker-end="url(#xm)"/>
+<text class="s" x="680" y="216" text-anchor="start">its callbacks: on_application_create …</text>
+<text class="s" x="680" y="232" text-anchor="start">its webhooks: on_deposit_booked …</text>
+<text class="t2" x="680" y="200" text-anchor="start">NP → workbench:</text>
+<text class="lab" x="1090" y="190" text-anchor="start">forwarded to</text>
+<text class="lab" x="1090" y="206" text-anchor="start">the mock</text>
+<rect class="f" x="1090" y="330" width="150" height="52" rx="8"/>
+<text class="t2" x="1102" y="351" text-anchor="start">SEND job</text>
+<text class="s" x="1102" y="370" text-anchor="start">mock&#x27;s outgoing</text>
+<path class="wm" d="M1090 360H1037" marker-end="url(#xm)"/>
+<rect class="st" x="680" y="330" width="150" height="52" rx="8"/>
+<text class="t2" x="692" y="351" text-anchor="start">Issuer (NP)</text>
+<text class="s" x="692" y="370" text-anchor="start">receives, answers</text>
+<path class="wm" d="M885 360H832" marker-end="url(#xm)"/>
+<text class="t2" x="680" y="420" text-anchor="start">workbench → NP:</text>
+<text class="s" x="680" y="436" text-anchor="start">requests: POST /applications …</text>
+<text class="s" x="680" y="452" text-anchor="start">SYNC calls: POST /quotes (waits)</text>
+<text class="s" x="895" y="480" text-anchor="start">the NP&#x27;s answer</text>
+<text class="s" x="895" y="496" text-anchor="start">comes back to the</text>
+<text class="s" x="895" y="512" text-anchor="start">SEND job</text>
+</svg>
+</div><figcaption>The participant calls the address of the role the workbench plays. The mock always sends through <code>mock/</code>.</figcaption></figure>
+<div class="scroll"><table class="stack" id="tDir"><thead><tr><th>Under test</th><th>The workbench plays</th><th>The participant calls</th><th>The engine drafts</th><th>The engine judges</th></tr></thead><tbody></tbody></table></div>
+<h3>Side by side, from adapter.yaml and the router files</h3>
+<div class="scroll"><table class="stack"><thead><tr><th></th><th>issuer/</th><th>investor-app/</th><th>mock/</th></tr></thead><tbody><tr><td>Name in adapter.yaml</td><td><code>InvestorAppTxnReceiver</code></td><td><code>IssuerTxnReceiver</code></td><td><code>mockTxnCaller</code></td></tr><tr><td>Path</td><td><code>/api-service/ONDC:FIS14:FD/0.1.4/issuer/</code></td><td><code>…/0.1.4/investor-app/</code></td><td><code>…/0.1.4/mock/</code></td></tr><tr><td>Who calls it</td><td>the investor app under test, at the workbench's <b>issuer</b> address</td><td>the issuer under test, at the workbench's <b>investor-app</b> address</td><td>only the mock playground (internal key)</td></tr><tr><td>Used when</td><td>an investor app is tested (session npType BAP)</td><td>an issuer is tested (session npType BPP)</td><td>always: every message the workbench sends</td></tr><tr><td>workbench plugin config</td><td>moduleType <code>receiver</code>, moduleRole BAP</td><td>moduleType <code>receiver</code>, moduleRole BPP</td><td>moduleType <code>caller</code>, moduleRole BAP</td></tr><tr><td>Middleware 1: fdgate</td><td>mode <code>np</code>, signature <b>required</b>, https required</td><td>mode <code>np</code>, signature required, https required</td><td>mode <code>mock</code>, signature <b>off</b> (internal key instead)</td></tr><tr><td>Middleware 2: networkobservability</td><td><code>np_no_config.yaml</code></td><td><code>np_no_config.yaml</code></td><td><code>mock_no_config.yaml</code></td></tr><tr><td>Steps, in order</td><td>ondcWorkbenchReceiver → addRoute → validateSchema → validateOndcPayload → ondcWorkbenchValidateContext → validateOndcCallSave</td><td>the same six</td><td>the same, <b>without</b> validateOndcPayload</td></tr><tr><td>Router file</td><td><code>np_router.yaml</code></td><td><code>np_router.yaml</code></td><td><code>mock_router.yaml</code></td></tr><tr><td>Where it sends</td><td>40 actions → <code>$.cookies.mock_url</code>, proxy <b>false</b> (15 async requests, 15 callbacks, 10 webhooks); 20 SYNC requests → <code>mock_url</code>, proxy <b>true</b></td><td>the same rules</td><td>all 60 actions → <code>$.cookies.subscriber_url</code> (the participant), proxy <b>true</b></td></tr><tr><td>Transport wrapper</td><td>fdtransport: the mock is an internal host, sent unchanged</td><td>the same</td><td>fdtransport: rebuilds the REST call, checks the host, signs</td></tr><tr><td>Helper plugins</td><td>cache (Redis), keymanager, schemavalidator, ondcvalidator (stateful)</td><td>the same</td><td>the same</td></tr></tbody></table></div>
+<p style="margin-top:14px">60 FD routes: 20 SYNC requests, 15 async requests, 15 callbacks, 10 webhooks. <code>issuer/</code> and <code>investor-app/</code> send everything to the mock; only SYNC requests are proxied. <code>mock/</code> proxies everything to the participant.</p>
+</div></section>
+
+<section class="band" id="flow"><div class="in">
+<h2>One request, end to end</h2>
+<p>An investor app is under test, so the workbench plays the issuer. The investor app creates an application. Every arrow below was seen in the logs of a real run on the local stack (<code>./e2e.sh journey</code>, 14 Dec 2026; all 13 booking steps passed). Locally there is no nginx: the investor app calls the API service directly.</p>
+<figure><div class="fig tall">
+<svg viewBox="0 0 1280 2250" role="img" aria-label="Component map of one full application_create request: the investor app, the API service issuer module with fd-gate, observability, the workbench step plugins, the handler and fd-transport; the mock playground with its Express middlewares, jobs and the contract engine; and the API service mock module that sends the callback back to the investor app. Arrows 1 to 8 follow the traced run.">
+<defs><marker id="ca" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="cm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>
+<text class="h" x="330" y="30" text-anchor="start">API SERVICE CONTAINER  ·  Beckn-ONIX (Go) · port 7039 · one process, two FD modules</text>
+<rect class="f" x="346" y="120" width="518" height="276" rx="8"/>
+<rect class="pillm" x="695" y="127" width="161" height="17" rx="8.5"/>
+<text class="pt" x="775" y="140" text-anchor="middle">MIDDLEWARE PLUGIN · NEW</text>
+<text class="t2" x="358" y="141" text-anchor="start">fdgate  (mode np)</text>
+<text class="x3" x="358" y="157" text-anchor="start">automation-beckn-plugins/fd-gate · refusals FD-PWB-0001…0027</text>
+<text class="sh" x="358" y="176" text-anchor="start">On the way in</text>
+<text class="s" x="362" y="192" text-anchor="start">•</text>
+<text class="s" x="374" y="192" text-anchor="start">removes any X-Pwb-* headers and cookies sent from outside</text>
+<text class="s" x="362" y="208" text-anchor="start">•</text>
+<text class="s" x="374" y="208" text-anchor="start">finds POST /applications in fd_routes.yaml: action application_create</text>
+<text class="s" x="362" y="224" text-anchor="start">•</text>
+<text class="s" x="374" y="224" text-anchor="start">reads the body</text>
+<text class="s" x="362" y="240" text-anchor="start">•</text>
+<text class="s" x="374" y="240" text-anchor="start">checks the ed25519 signature (public key from the registry)</text>
+<text class="s" x="362" y="256" text-anchor="start">•</text>
+<text class="s" x="374" y="256" text-anchor="start">checks that the signer is the sender</text>
+<text class="s" x="362" y="272" text-anchor="start">•</text>
+<text class="s" x="374" y="272" text-anchor="start">checks transport rules: action, version, role, path ids, ttl</text>
+<text class="s" x="362" y="288" text-anchor="start">•</text>
+<text class="s" x="374" y="288" text-anchor="start">replay check: has this exact request come before? (Redis FD_REPLAY)</text>
+<text class="s" x="362" y="304" text-anchor="start">•</text>
+<text class="s" x="374" y="304" text-anchor="start">indexes the ids in the body</text>
+<text class="s" x="362" y="320" text-anchor="start">•</text>
+<text class="s" x="374" y="320" text-anchor="start">rewrites the call to the internal POST …/issuer/application_create</text>
+<text class="sh" x="358" y="336" text-anchor="start">On the way back</text>
+<text class="s" x="362" y="352" text-anchor="start">•</text>
+<text class="s" x="374" y="352" text-anchor="start">ACK becomes 202 Accepted; NACK becomes an FD Error body</text>
+<text class="s" x="362" y="368" text-anchor="start">•</text>
+<text class="s" x="374" y="368" text-anchor="start">removes internal headers; keeps the reply for replays</text>
+<text class="s" x="362" y="384" text-anchor="start">•</text>
+<text class="s" x="374" y="384" text-anchor="start">logs nothing when a call passes</text>
+<rect class="b" x="346" y="416" width="518" height="100" rx="8"/>
+<rect class="pill" x="733" y="423" width="123" height="17" rx="8.5"/>
+<text class="pt" x="795" y="436" text-anchor="middle">MIDDLEWARE PLUGIN</text>
+<text class="t2" x="358" y="437" text-anchor="start">networkobservability</text>
+<text class="x3" x="358" y="453" text-anchor="start">network-observability</text>
+<text class="s" x="362" y="472" text-anchor="start">•</text>
+<text class="s" x="374" y="472" text-anchor="start">copies the request and starts a timer</text>
+<text class="s" x="362" y="488" text-anchor="start">•</text>
+<text class="s" x="374" y="488" text-anchor="start">when the answer returns, sends request, response and</text>
+<text class="s" x="374" y="504" text-anchor="start">durationMs to the recorder (gRPC)</text>
+<path class="w" d="M605 396V414" marker-end="url(#ca)"/>
+<rect class="b" x="346" y="536" width="518" height="276" rx="8"/>
+<rect class="pill" x="695" y="543" width="161" height="17" rx="8.5"/>
+<text class="pt" x="775" y="556" text-anchor="middle">5 STEP PLUGINS + ROUTER</text>
+<text class="t2" x="358" y="557" text-anchor="start">the workbench steps, in order</text>
+<text class="x3" x="358" y="573" text-anchor="start">adapter.yaml steps; each can refuse with a NACK</text>
+<text class="cd" x="360" y="592" text-anchor="start">1</text>
+<text class="s" x="374" y="592" text-anchor="start">ondcWorkbenchReceiver  (workbench)</text>
+<text class="s" x="374" y="608" text-anchor="start">finds the session and the flow step waiting for this action</text>
+<text class="s" x="374" y="624" text-anchor="start">sets cookies: session_id, flow_id, subscriber_url, mock_url</text>
+<text class="cd" x="360" y="640" text-anchor="start">2</text>
+<text class="s" x="374" y="640" text-anchor="start">addRoute  (router)</text>
+<text class="s" x="374" y="656" text-anchor="start">np_router.yaml: target = mock_url, proxy: false</text>
+<text class="cd" x="360" y="672" text-anchor="start">3</text>
+<text class="s" x="374" y="672" text-anchor="start">validateSchema  (schemavalidator)</text>
+<text class="s" x="374" y="688" text-anchor="start">checks the JSON schema of application_create</text>
+<text class="cd" x="360" y="704" text-anchor="start">4</text>
+<text class="s" x="374" y="704" text-anchor="start">validateOndcPayload  (ondcvalidator)</text>
+<text class="s" x="374" y="720" text-anchor="start">runs the generated L1 rules</text>
+<text class="cd" x="360" y="736" text-anchor="start">5</text>
+<text class="s" x="374" y="736" text-anchor="start">ondcWorkbenchValidateContext  (workbench)</text>
+<text class="s" x="374" y="752" text-anchor="start">FD context rules (&quot;Transaction Id Checks&quot;)</text>
+<text class="s" x="374" y="768" text-anchor="start">puts the ACK in cookie custom-response-body</text>
+<text class="cd" x="360" y="784" text-anchor="start">6</text>
+<text class="s" x="374" y="784" text-anchor="start">validateOndcCallSave  (ondcvalidator)</text>
+<text class="s" x="374" y="800" text-anchor="start">saves the call (&quot;Stored data&quot;) for later rules</text>
+<path class="w" d="M605 516V534" marker-end="url(#ca)"/>
+<rect class="b" x="346" y="832" width="518" height="68" rx="8"/>
+<rect class="pill" x="765" y="839" width="91" height="17" rx="8.5"/>
+<text class="pt" x="811" y="852" text-anchor="middle">ONIX HANDLER</text>
+<text class="t2" x="358" y="853" text-anchor="start">send to the router&#x27;s target  ·  proxy: false</text>
+<text class="s" x="362" y="872" text-anchor="start">•</text>
+<text class="s" x="374" y="872" text-anchor="start">first sends the ACK from the cookie back to the participant  (arrow 2)</text>
+<text class="s" x="362" y="888" text-anchor="start">•</text>
+<text class="s" x="374" y="888" text-anchor="start">then calls mock_url: &quot;Making async request&quot;  (arrow 3)</text>
+<path class="w" d="M605 812V830" marker-end="url(#ca)"/>
+<rect class="f" x="346" y="920" width="518" height="68" rx="8"/>
+<rect class="pillm" x="701" y="927" width="155" height="17" rx="8.5"/>
+<text class="pt" x="779" y="940" text-anchor="middle">TRANSPORT PLUGIN · NEW</text>
+<text class="t2" x="358" y="941" text-anchor="start">fdtransport</text>
+<text class="x3" x="358" y="957" text-anchor="start">automation-beckn-plugins/fd-transport</text>
+<text class="s" x="362" y="976" text-anchor="start">•</text>
+<text class="s" x="374" y="976" text-anchor="start">the mock is an internal host, so the call goes out unchanged</text>
+<path class="w" d="M605 900V918" marker-end="url(#ca)"/>
+<rect class="c2" x="330" y="70" width="550" height="938" rx="14"/>
+<text class="t" x="346" y="94" text-anchor="start">MODULE  issuer/   messages FROM the participant</text>
+<text class="s" x="346" y="111" text-anchor="start">/api-service/ONDC:FIS14:FD/0.1.4/issuer/ · NP = investor app</text>
+<text class="h" x="960" y="30" text-anchor="start">MOCK PLAYGROUND · Node</text>
+<rect class="f" x="974" y="120" width="272" height="132" rx="8"/>
+<rect class="pillm" x="1141" y="127" width="97" height="17" rx="8.5"/>
+<text class="pt" x="1189" y="140" text-anchor="middle">LIBRARY · NEW</text>
+<text class="t2" x="986" y="141" text-anchor="start">@ondc/fd-contract</text>
+<text class="x3" x="986" y="157" text-anchor="start">src/fd/engine.ts loads it</text>
+<text class="s" x="986" y="176" text-anchor="start">the FD rules, called by the boxes below:</text>
+<text class="s" x="990" y="192" text-anchor="start">•</text>
+<text class="s" x="1002" y="192" text-anchor="start">observe: judges the NP&#x27;s message</text>
+<text class="s" x="990" y="208" text-anchor="start">•</text>
+<text class="s" x="1002" y="208" text-anchor="start">draft: writes the mock&#x27;s reply</text>
+<text class="s" x="990" y="224" text-anchor="start">•</text>
+<text class="s" x="1002" y="224" text-anchor="start">sent: moves the state on</text>
+<text class="s" x="990" y="240" text-anchor="start">•</text>
+<text class="s" x="1002" y="240" text-anchor="start">state kept in Redis FD_ENGINE_STATE</text>
+<rect class="b" x="974" y="928" width="272" height="52" rx="8"/>
+<rect class="pill" x="1141" y="935" width="97" height="17" rx="8.5"/>
+<text class="pt" x="1189" y="948" text-anchor="middle">EXPRESS ROUTE</text>
+<text class="t2" x="986" y="949" text-anchor="start">/mock/:domain/:version</text>
+<text class="s" x="986" y="968" text-anchor="start">/manual/application_create</text>
+<rect class="b" x="974" y="1000" width="272" height="52" rx="8"/>
+<text class="t2" x="986" y="1021" text-anchor="start">receivePayloadFromApiService</text>
+<text class="s" x="990" y="1040" text-anchor="start">•</text>
+<text class="s" x="1002" y="1040" text-anchor="start">loads the transaction and session</text>
+<path class="w" d="M1110 980V998" marker-end="url(#ca)"/>
+<rect class="f" x="974" y="1072" width="272" height="84" rx="8"/>
+<rect class="pillm" x="1128" y="1079" width="110" height="17" rx="8.5"/>
+<text class="pt" x="1183" y="1092" text-anchor="middle">MIDDLEWARE · FD</text>
+<text class="t2" x="986" y="1093" text-anchor="start">fdIncomingRequest</text>
+<text class="s" x="990" y="1112" text-anchor="start">•</text>
+<text class="s" x="1002" y="1112" text-anchor="start">SYNC request: answers it now, stops</text>
+<text class="s" x="990" y="1128" text-anchor="start">•</text>
+<text class="s" x="1002" y="1128" text-anchor="start">otherwise engine.observe judges it</text>
+<text class="s" x="990" y="1144" text-anchor="start">•</text>
+<text class="s" x="1002" y="1144" text-anchor="start">logs &quot;FD engine: no findings&quot;</text>
+<path class="w" d="M1110 1052V1070" marker-end="url(#ca)"/>
+<rect class="b" x="974" y="1176" width="272" height="68" rx="8"/>
+<text class="t2" x="986" y="1197" text-anchor="start">validateAndSaveIncomingRequest</text>
+<text class="s" x="990" y="1216" text-anchor="start">•</text>
+<text class="s" x="1002" y="1216" text-anchor="start">runs the step&#x27;s own check</text>
+<text class="s" x="990" y="1232" text-anchor="start">•</text>
+<text class="s" x="1002" y="1232" text-anchor="start">logs &quot;L2 validations passed&quot;</text>
+<path class="w" d="M1110 1156V1174" marker-end="url(#ca)"/>
+<rect class="b" x="974" y="1264" width="272" height="68" rx="8"/>
+<rect class="pill" x="1160" y="1271" width="78" height="17" rx="8.5"/>
+<text class="pt" x="1199" y="1284" text-anchor="middle">MIDDLEWARE</text>
+<text class="t2" x="986" y="1285" text-anchor="start">actUponFlow</text>
+<text class="s" x="990" y="1304" text-anchor="start">•</text>
+<text class="s" x="1002" y="1304" text-anchor="start">next step: on_application_create</text>
+<text class="s" x="990" y="1320" text-anchor="start">•</text>
+<text class="s" x="1002" y="1320" text-anchor="start">the mock sends it, so: GENERATE job</text>
+<path class="w" d="M1110 1244V1262" marker-end="url(#ca)"/>
+<rect class="f" x="974" y="1352" width="272" height="100" rx="8"/>
+<rect class="pillm" x="1134" y="1359" width="104" height="17" rx="8.5"/>
+<text class="pt" x="1186" y="1372" text-anchor="middle">JOB · FD hooks</text>
+<text class="t2" x="986" y="1373" text-anchor="start">GENERATE job</text>
+<text class="s" x="990" y="1392" text-anchor="start">•</text>
+<text class="s" x="1002" y="1392" text-anchor="start">engine.draft writes the reply</text>
+<text class="s" x="990" y="1408" text-anchor="start">•</text>
+<text class="s" x="1002" y="1408" text-anchor="start">the step&#x27;s script passes it on</text>
+<text class="s" x="990" y="1424" text-anchor="start">•</text>
+<text class="s" x="1002" y="1424" text-anchor="start">engine.sent records it</text>
+<text class="s" x="990" y="1440" text-anchor="start">•</text>
+<text class="s" x="1002" y="1440" text-anchor="start">queues the SEND job</text>
+<path class="w" d="M1110 1332V1350" marker-end="url(#ca)"/>
+<rect class="f" x="974" y="1472" width="272" height="84" rx="8"/>
+<rect class="pillm" x="1134" y="1479" width="104" height="17" rx="8.5"/>
+<text class="pt" x="1186" y="1492" text-anchor="middle">JOB · FD hooks</text>
+<text class="t2" x="986" y="1493" text-anchor="start">SEND job</text>
+<text class="s" x="990" y="1512" text-anchor="start">•</text>
+<text class="s" x="1002" y="1512" text-anchor="start">POSTs to the API&#x27;s mock/ module</text>
+<text class="s" x="990" y="1528" text-anchor="start">•</text>
+<text class="s" x="1002" y="1528" text-anchor="start">waits for the participant&#x27;s ACK</text>
+<text class="s" x="990" y="1544" text-anchor="start">•</text>
+<text class="s" x="1002" y="1544" text-anchor="start">engine.observe judges the ACK</text>
+<path class="w" d="M1110 1452V1470" marker-end="url(#ca)"/>
+<rect class="ct" x="960" y="70" width="300" height="1506.0" rx="14"/>
+<text class="t" x="974" y="94" text-anchor="start">Mock container (port 3000)</text>
+<text class="s" x="974" y="111" text-anchor="start">plays the issuer</text>
+<rect class="f" x="346" y="1424" width="518" height="180" rx="8"/>
+<rect class="pillm" x="695" y="1431" width="161" height="17" rx="8.5"/>
+<text class="pt" x="775" y="1444" text-anchor="middle">MIDDLEWARE PLUGIN · NEW</text>
+<text class="t2" x="358" y="1445" text-anchor="start">fdgate  (mode mock, signature off)</text>
+<text class="x3" x="358" y="1461" text-anchor="start">same plugin, other mode · refusals 0009 · 0021 · 0023 · 0008</text>
+<text class="sh" x="358" y="1480" text-anchor="start">On the way in</text>
+<text class="s" x="362" y="1496" text-anchor="start">•</text>
+<text class="s" x="374" y="1496" text-anchor="start">X-Pwb-Internal-Key must match: only the mock may call mock/</text>
+<text class="s" x="362" y="1512" text-anchor="start">•</text>
+<text class="s" x="374" y="1512" text-anchor="start">finds the route by action</text>
+<text class="s" x="362" y="1528" text-anchor="start">•</text>
+<text class="s" x="374" y="1528" text-anchor="start">action and sender&#x27;s role must fit the route</text>
+<text class="s" x="362" y="1544" text-anchor="start">•</text>
+<text class="s" x="374" y="1544" text-anchor="start">path params must be readable</text>
+<text class="s" x="362" y="1560" text-anchor="start">•</text>
+<text class="s" x="374" y="1560" text-anchor="start">a refusal carries the X-Pwb-Fd-Gate-Error header</text>
+<text class="sh" x="358" y="1576" text-anchor="start">On the way back</text>
+<text class="s" x="362" y="1592" text-anchor="start">•</text>
+<text class="s" x="374" y="1592" text-anchor="start">passes the participant&#x27;s answer back to the mock</text>
+<rect class="b" x="346" y="1624" width="518" height="52" rx="8"/>
+<rect class="pill" x="733" y="1631" width="123" height="17" rx="8.5"/>
+<text class="pt" x="795" y="1644" text-anchor="middle">MIDDLEWARE PLUGIN</text>
+<text class="t2" x="358" y="1645" text-anchor="start">networkobservability</text>
+<text class="s" x="362" y="1664" text-anchor="start">•</text>
+<text class="s" x="374" y="1664" text-anchor="start">records this exchange too (recorder)</text>
+<path class="w" d="M605 1604V1622" marker-end="url(#ca)"/>
+<rect class="b" x="346" y="1696" width="518" height="164" rx="8"/>
+<rect class="pill" x="708" y="1703" width="148" height="17" rx="8.5"/>
+<text class="pt" x="782" y="1716" text-anchor="middle">STEP PLUGINS + ROUTER</text>
+<text class="t2" x="358" y="1717" text-anchor="start">the workbench steps, in order</text>
+<text class="cd" x="360" y="1736" text-anchor="start">1</text>
+<text class="s" x="374" y="1736" text-anchor="start">ondcWorkbenchReceiver  (workbench), caller side</text>
+<text class="s" x="374" y="1752" text-anchor="start">subscriber_url, flow_id, session_id come as query parameters</text>
+<text class="cd" x="360" y="1768" text-anchor="start">2</text>
+<text class="s" x="374" y="1768" text-anchor="start">addRoute  (router)</text>
+<text class="s" x="374" y="1784" text-anchor="start">mock_router.yaml: target = subscriber_url, proxy: true</text>
+<text class="cd" x="360" y="1800" text-anchor="start">3</text>
+<text class="s" x="374" y="1800" text-anchor="start">validateSchema</text>
+<text class="cd" x="360" y="1816" text-anchor="start">4</text>
+<text class="s" x="374" y="1816" text-anchor="start">ondcWorkbenchValidateContext</text>
+<text class="cd" x="360" y="1832" text-anchor="start">5</text>
+<text class="s" x="374" y="1832" text-anchor="start">validateOndcCallSave</text>
+<text class="s" x="358" y="1848" text-anchor="start">no validateOndcPayload here: the mock&#x27;s own reply is not L1-checked</text>
+<path class="w" d="M605 1676V1694" marker-end="url(#ca)"/>
+<rect class="b" x="346" y="1880" width="518" height="68" rx="8"/>
+<rect class="pill" x="765" y="1887" width="91" height="17" rx="8.5"/>
+<text class="pt" x="811" y="1900" text-anchor="middle">ONIX HANDLER</text>
+<text class="t2" x="358" y="1901" text-anchor="start">send to the router&#x27;s target  ·  proxy: true</text>
+<text class="s" x="362" y="1920" text-anchor="start">•</text>
+<text class="s" x="374" y="1920" text-anchor="start">&quot;Forwarding request&quot; to subscriber_url</text>
+<text class="s" x="362" y="1936" text-anchor="start">•</text>
+<text class="s" x="374" y="1936" text-anchor="start">WAITS for the participant&#x27;s answer</text>
+<path class="w" d="M605 1860V1878" marker-end="url(#ca)"/>
+<rect class="f" x="346" y="1968" width="518" height="132" rx="8"/>
+<rect class="pillm" x="701" y="1975" width="155" height="17" rx="8.5"/>
+<text class="pt" x="779" y="1988" text-anchor="middle">TRANSPORT PLUGIN · NEW</text>
+<text class="t2" x="358" y="1989" text-anchor="start">fdtransport</text>
+<text class="s" x="362" y="2008" text-anchor="start">•</text>
+<text class="s" x="374" y="2008" text-anchor="start">rebuilds the REST call:</text>
+<text class="s" x="374" y="2024" text-anchor="start">POST https://host.docker.internal:4443/on_application_create</text>
+<text class="s" x="362" y="2040" text-anchor="start">•</text>
+<text class="s" x="374" y="2040" text-anchor="start">checks the host is https and allowed</text>
+<text class="s" x="362" y="2056" text-anchor="start">•</text>
+<text class="s" x="374" y="2056" text-anchor="start">removes cookies and X-Pwb-* headers</text>
+<text class="s" x="362" y="2072" text-anchor="start">•</text>
+<text class="s" x="374" y="2072" text-anchor="start">signs with ed25519, sends, times it</text>
+<text class="s" x="362" y="2088" text-anchor="start">•</text>
+<text class="s" x="374" y="2088" text-anchor="start">refuses without sending: 0032 host · 0033 path · 0034 signing</text>
+<path class="w" d="M605 1948V1966" marker-end="url(#ca)"/>
+<rect class="c2" x="330" y="1374.0" width="550" height="746.0" rx="14"/>
+<text class="t" x="346" y="1398" text-anchor="start">MODULE  mock/   messages TO the participant</text>
+<text class="s" x="346" y="1415" text-anchor="start">/api-service/ONDC:FIS14:FD/0.1.4/mock/ · called only by the mock</text>
+<rect class="st" x="20" y="70" width="166" height="2050.0" rx="12"/>
+<text class="t" x="34" y="96" text-anchor="start">Investor app</text>
+<text class="s" x="34" y="116" text-anchor="start">the participant under test</text>
+<text class="s" x="34" y="132" text-anchor="start">(fd-harness locally)</text>
+<text class="s" x="34" y="148" text-anchor="start"></text>
+<text class="s" x="34" y="164" text-anchor="start">calls the workbench at</text>
+<text class="s" x="34" y="180" text-anchor="start">…/issuer/&lt;REST path&gt;</text>
+<text class="s" x="34" y="196" text-anchor="start"></text>
+<text class="s" x="34" y="212" text-anchor="start">receives callbacks on</text>
+<text class="s" x="34" y="228" text-anchor="start">https://…:4443</text>
+<path class="wm" d="M186 190H344" marker-end="url(#cm)"/>
+<text class="lab" x="266" y="184" text-anchor="middle">1  POST /applications</text>
+<path class="d" d="M346 236H188" marker-end="url(#ca)"/>
+<text class="lab" x="266" y="230" text-anchor="middle">2  202 ACK</text>
+<path class="wm" d="M864 945H972" marker-end="url(#cm)"/>
+<text class="lab" x="919" y="939" text-anchor="middle">3  forward</text>
+<path class="d" d="M974 965H866" marker-end="url(#ca)"/>
+<text class="lab" x="919" y="980" text-anchor="middle">4  200 jobIds</text>
+<path class="wm" d="M974 1504H866" marker-end="url(#cm)"/>
+<text class="lab" x="919" y="1498" text-anchor="middle">5  send</text>
+<path class="d" d="M864 1526H972" marker-end="url(#ca)"/>
+<text class="lab" x="919" y="1541" text-anchor="middle">8  answer</text>
+<path class="wm" d="M346 2024H188" marker-end="url(#cm)"/>
+<text class="lab" x="266" y="2018" text-anchor="middle">6  on_application_create</text>
+<path class="d" d="M186 2046H344" marker-end="url(#ca)"/>
+<text class="lab" x="266" y="2061" text-anchor="middle">7  ACK</text>
+<text class="h" x="20" y="2148" text-anchor="start">USED ALONG THE WAY (no arrows, to keep the path readable)</text>
+<rect class="st" x="20" y="2160.0" width="300" height="68" rx="8"/>
+<rect class="pill" x="266" y="2167.0" width="46" height="17" rx="8.5"/>
+<text class="pt" x="289" y="2180" text-anchor="middle">STORE</text>
+<text class="t2" x="32" y="2181" text-anchor="start">Redis</text>
+<text class="s" x="32" y="2200" text-anchor="start">sessions, transaction cache,</text>
+<text class="s" x="32" y="2216" text-anchor="start">FD_REPLAY · FD_OBJ · FD_ENGINE_STATE</text>
+<rect class="st" x="330" y="2160.0" width="300" height="68" rx="8"/>
+<rect class="pill" x="563" y="2167.0" width="59" height="17" rx="8.5"/>
+<text class="pt" x="593" y="2180" text-anchor="middle">SERVICE</text>
+<text class="t2" x="342" y="2181" text-anchor="start">recorder (gRPC)</text>
+<text class="s" x="342" y="2200" text-anchor="start">gets every exchange from</text>
+<text class="s" x="342" y="2216" text-anchor="start">networkobservability</text>
+<rect class="st" x="640" y="2160.0" width="300" height="68" rx="8"/>
+<rect class="pill" x="873" y="2167.0" width="59" height="17" rx="8.5"/>
+<text class="pt" x="903" y="2180" text-anchor="middle">SERVICE</text>
+<text class="t2" x="652" y="2181" text-anchor="start">Registry</text>
+<text class="s" x="652" y="2200" text-anchor="start">fd-gate fetches the NP&#x27;s</text>
+<text class="s" x="652" y="2216" text-anchor="start">public key here (cached 10 min)</text>
+<rect class="st" x="950" y="2160.0" width="300" height="68" rx="8"/>
+<rect class="pill" x="1183" y="2167.0" width="59" height="17" rx="8.5"/>
+<text class="pt" x="1213" y="2180" text-anchor="middle">SERVICE</text>
+<text class="t2" x="962" y="2181" text-anchor="start">config-service</text>
+<text class="s" x="962" y="2200" text-anchor="start">route table for the mock&#x27;s</text>
+<text class="s" x="962" y="2216" text-anchor="start">engine (/api-service/fdRoutes)</text>
+</svg>
+</div><figcaption>Read the issuer/ module top to bottom, then the mock, then the mock/ module. Teal: the message moving. Dashed: answers. Teal borders: new for FD.</figcaption></figure>
+<ol class="walk"><li><span><b>The investor app sends a signed REST call</b>, <code>POST /applications</code>, to the workbench's issuer address. It enters the API service's <code>issuer/</code> module and passes through it top to bottom:<ul><li><b>fd-gate</b> (new plugin) checks the call at the edge, in this order: drops any internal <code>X-Pwb-*</code> headers and cookies the participant sent; finds the route (<code>POST /applications</code> = <code>application_create</code>); verifies the ed25519 signature with the participant's key from the registry; parses the body and checks it against the path, version, sender's role and ttl; checks for a repeated message_id (<code>FD_REPLAY</code>); then <b>rewrites</b> the call to the internal form <code>POST …/issuer/application_create</code>. Any failure is answered here with a named <code>FD-PWB-…</code> code and nothing else runs.</li><li><b>networkobservability</b> starts timing and keeps a copy for the recorder.</li><li><b>The six workbench steps</b> (existing plugins): <code>ondcWorkbenchReceiver</code> matches the call to the session using the expectation the mock left, and sets cookies (session, flow, <code>mock_url</code>); <code>addRoute</code> picks the target; <code>validateSchema</code>; <code>validateOndcPayload</code> (the generated rules); <code>ondcWorkbenchValidateContext</code> (FD context rules: message_id once, order, a callback pairs with its request) prepares the ACK; <code>validateOndcCallSave</code> keeps values for later checks.</li><li><b>The handler</b> sees the route is not a proxy (an async action).</li></ul></span></li><li><span><b>202 ACK goes back to the investor app first.</b> The handler writes the ACK; on the way out fd-gate turns it into a <code>202</code> and stores it for retries. The investor app's request is now finished.</span></li><li><span><b>Then the call goes to the mock</b>, <code>POST …/manual/application_create</code>, through <b>fdtransport</b>, which leaves internal calls unchanged. In the mock: the contract engine judges the message, the flow step's own check runs, and since the next step is the mock's (<code>on_application_create</code>), a GENERATE job is queued. Details in <a href="#mock">The mock</a>.</span></li><li><span><b>The mock answers "job queued"</b> (<code>200 {jobIds}</code>). The API service only logs this: the investor app already has its ACK, so there is nothing to pass back. This is why the reply cannot travel back through <code>issuer/</code>: that exchange is over.</span></li><li><span><b>The mock sends its reply as a new request.</b> The GENERATE job drafts <code>on_application_create</code> through the engine; the SEND job posts it to the API service's <code>mock/</code> module (who to send it to rides as query parameters). That module runs the same kind of pipeline: <b>fd-gate</b> in mock mode (checks the internal key, so only the mock can use it), <b>networkobservability</b>, the workbench steps, and a handler that <b>is</b> a proxy: it waits for the participant's answer.</span></li><li><span><b>fdtransport builds the real callback</b>: <code>POST https://&lt;investor app&gt;/on_application_create</code>, checks the host is https and allowed, removes internal headers, signs it with the workbench's key and sends it.</span></li><li><span><b>The investor app answers ACK.</b></span></li><li><span><b>The ACK comes back on the same connection to the mock's SEND job</b>, where the engine checks it. The recorder has meanwhile written both exchanges into the transaction's history, the mock sees the step is done, and the flow moves on by itself. The investor app's next call starts again at 1.</span></li></ol><p>A <b>SYNC</b> call such as <code>POST /quotes</code> is shorter: the <code>issuer/</code> module proxies it, the mock answers at once, and the answer goes back on the same connection (arrows 1, 3, 4, 2, with no 5–8). See <a href="#proxy">The proxy</a>.</p><details><summary>Evidence: the log lines from the run, in order</summary>
+<div class="scroll"><table class="stack"><thead><tr><th>Arrow</th><th>Log of</th><th>What the log said</th><th>What it means</th></tr></thead><tbody><tr><td>1</td><td>issuer/</td><td><code>Running network-observability middleware for POST …/issuer/application_create</code></td><td>The investor app called <code>POST /applications</code>, but observability already sees the internal name <code>application_create</code>. So fd-gate had verified and rewritten the call before observability ran. fd-gate itself logs nothing when a call passes.</td></tr><tr><td>1</td><td>issuer/</td><td><code>Executing ONDC workbench receive step · payload received successfully for transaction ID: 9eebcfc5…</code></td><td>The workbench step found the test session and the flow waiting for this action.</td></tr><tr><td>1</td><td>issuer/</td><td><code>Validating schema… · Starting L1 validation … L1 validation successful</code></td><td>Schema check, then the generated rules for <code>application_create</code>.</td></tr><tr><td>1</td><td>issuer/</td><td><code>Running Transaction Id Checks · Stored data for action application_create successfully</code></td><td>The context checks (message_id, order, pairing), then the values are kept for checks on later messages.</td></tr><tr><td>1</td><td>issuer/</td><td><code>Routing … ActAsProxy:false</code></td><td>The router decides: send to the mock, and do <b>not</b> wait for its answer.</td></tr><tr><td>2</td><td>issuer/</td><td><code>Using custom response body from cookie</code></td><td>The API service answers the investor app with the ACK the context step prepared. That is the 202.</td></tr><tr><td>2</td><td>issuer/</td><td><code>network-observability: audit event dispatched successfully</code></td><td>The exchange (request and the 202) goes to the recorder.</td></tr><tr><td>3</td><td>issuer/</td><td><code>Making async request to URL: http://mock:3000/mock/ONDC:FIS14:FD/0.1.4/manual/application_create</code></td><td><b>Only now</b>, after the ACK, the call goes to the mock.</td></tr><tr><td>3</td><td>mock</td><td><code>FD engine: no findings</code></td><td>The mock's FD hook (<code>fdIncomingRequest</code>) let the contract engine judge the request; nothing was wrong.</td></tr><tr><td>3</td><td>mock</td><td><code>L2 validations passed, saving the incoming request data · Acting upon flow</code></td><td>The mock's existing steps: the flow's own checks, save, then the flow's next step.</td></tr><tr><td>3</td><td>mock</td><td><code>Enqueued job GENERATE_PAYLOAD_JOB_…</code></td><td>The reply will be written in a background job.</td></tr><tr><td>4</td><td>issuer/</td><td><code>Async request completed with status 200: {&quot;success&quot;:true,…,&quot;jobIds&quot;:[…]}</code></td><td>The mock's answer to the async call. It only says "job queued"; the investor app never sees it.</td></tr><tr><td>5</td><td>mock</td><td><code>Successfully saved generated payload for action on_application_create_1 · Enqueued job SEND_TO_API_SERVICE_JOB_…</code></td><td>The GENERATE job drafted <code>on_application_create</code> (through the engine) and queued the SEND job.</td></tr><tr><td>5</td><td>mock/</td><td><code>POST …/mock/on_application_create?subscriber_url=https://host.docker.internal:4443&amp;flow_id=fd_booking&amp;session_id=…</code></td><td>The SEND job calls the API service's <code>mock/</code> module. Who to send it to travels as query parameters.</td></tr><tr><td>5</td><td>mock/</td><td><code>Executing ONDC workbench receive step · Validating schema… · Stored data for action on_application_create</code></td><td>The workbench checks its own reply too.</td></tr><tr><td>6</td><td>mock/</td><td><code>Routing … ActAsProxy:true · Forwarding request to URL: https://host.docker.internal:4443/on_application_create</code></td><td>This time the router <b>waits</b>. fdtransport turns the call into the real REST call <code>POST /on_application_create</code> on the investor app, signs it and sends it.</td></tr><tr><td>8</td><td>mock</td><td><code>FD engine: no findings  {httpStatus: 200, deliveries: 1} · API service request job completed</code></td><td>The investor app's ACK came back on the same connection. The engine checked it, and the SEND job finished.</td></tr></tbody></table></div></details>
+</div></section>
+
+<section class="band alt" id="proxy"><div class="in">
+<h2>The proxy</h2>
+<p>After its steps, a module sends the message on. <code>actAsProxy</code> decides one thing: does the API service <b>wait</b> for that answer and pass it back? Async calls: no, the participant gets an ACK at once and the reply comes later as its own call. SYNC calls: yes, the answer is the response. Everything the mock sends: yes, so the mock sees the participant's own answer.</p>
+<figure><div class="fig tall">
+<svg viewBox="0 0 1280 640" role="img" aria-label="Proxy explained: three sequence panels. Async request: the API service answers ACK itself, then calls the mock without waiting; the callback is a new request later. SYNC request: the API service holds the connection, the mock&#x27;s answer travels back as the response. Mock lane: always proxied, the participant&#x27;s response returns to the mock&#x27;s send job.">
+<defs><marker id="ia" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="im" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>
+<rect class="ct" x="20" y="20" width="400" height="600" rx="14"/>
+<text class="t" x="36" y="44">A · async request, actAsProxy: false</text>
+<text class="s" x="36" y="62">e.g. POST /applications (application_create)</text>
+<rect class="b" x="25" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="80" y="92" text-anchor="middle">Participant</text>
+<path class="life" d="M80 104V600"/>
+<rect class="b" x="165" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="220" y="92" text-anchor="middle">API service</text>
+<path class="life" d="M220 104V600"/>
+<rect class="b" x="305" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="360" y="92" text-anchor="middle">Mock</text>
+<path class="life" d="M360 104V600"/>
+<rect class="ct" x="440" y="20" width="400" height="600" rx="14"/>
+<text class="t" x="456" y="44">B · SYNC request, actAsProxy: true</text>
+<text class="s" x="456" y="62">e.g. POST /quotes (quote_request)</text>
+<rect class="b" x="445" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="500" y="92" text-anchor="middle">Participant</text>
+<path class="life" d="M500 104V600"/>
+<rect class="b" x="585" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="640" y="92" text-anchor="middle">API service</text>
+<path class="life" d="M640 104V600"/>
+<rect class="b" x="725" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="780" y="92" text-anchor="middle">Mock</text>
+<path class="life" d="M780 104V600"/>
+<rect class="ct" x="860" y="20" width="400" height="600" rx="14"/>
+<text class="t" x="876" y="44">C · the mock sends, actAsProxy: true</text>
+<text class="s" x="876" y="62">every call in the mock/ module (mock_router)</text>
+<rect class="b" x="865" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="920" y="92" text-anchor="middle">Participant</text>
+<path class="life" d="M920 104V600"/>
+<rect class="b" x="1005" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="1060" y="92" text-anchor="middle">API service</text>
+<path class="life" d="M1060 104V600"/>
+<rect class="b" x="1145" y="70" width="110" height="34" rx="8"/>
+<text class="t2" x="1200" y="92" text-anchor="middle">Mock</text>
+<path class="life" d="M1200 104V600"/>
+<path class="wm" d="M80 140H218" marker-end="url(#im)"/>
+<text class="lab" x="150.0" y="133" text-anchor="middle">POST /applications</text>
+<path class="d" d="M220 190H82" marker-end="url(#ia)"/>
+<text class="lab" x="150.0" y="183" text-anchor="middle">202 ACK (first)</text>
+<text class="s" x="150.0" y="205" text-anchor="middle">connection closes</text>
+<path class="wm" d="M220 250H358" marker-end="url(#im)"/>
+<text class="lab" x="290.0" y="243" text-anchor="middle">then: async call</text>
+<path class="d" d="M360 290H222" marker-end="url(#ia)"/>
+<text class="lab" x="290.0" y="283" text-anchor="middle">200 jobIds: logged</text>
+<text class="s" x="36" y="335">… the mock drafts the callback …</text>
+<path class="wm" d="M360 380H222" marker-end="url(#im)"/>
+<text class="lab" x="290.0" y="373" text-anchor="middle">callback = NEW request</text>
+<text class="s" x="290.0" y="395" text-anchor="middle">into the mock/ module</text>
+<path class="wm" d="M220 430H82" marker-end="url(#im)"/>
+<text class="lab" x="150.0" y="423" text-anchor="middle">signed callback</text>
+<path class="d" d="M80 480H218" marker-end="url(#ia)"/>
+<text class="lab" x="150.0" y="473" text-anchor="middle">NP&#x27;s ACK</text>
+<path class="d" d="M220 520H358" marker-end="url(#ia)"/>
+<text class="lab" x="290.0" y="513" text-anchor="middle">back to the SEND job</text>
+<text class="s" x="36" y="560">Two separate exchanges. The NP&#x27;s call</text>
+<text class="s" x="36" y="576">ends at the ACK; the reply comes later.</text>
+<path class="wm" d="M500 140H638" marker-end="url(#im)"/>
+<text class="lab" x="570.0" y="133" text-anchor="middle">POST /quotes</text>
+<rect class="hold" x="635" y="140" width="10" height="200"/>
+<path class="wm" d="M640 190H778" marker-end="url(#im)"/>
+<text class="lab" x="710.0" y="183" text-anchor="middle">the same call, proxied</text>
+<text class="s" x="710" y="236" text-anchor="middle">mock answers inline</text>
+<text class="s" x="710" y="252" text-anchor="middle">(fdIncomingRequest)</text>
+<path class="wm" d="M780 300H642" marker-end="url(#im)"/>
+<text class="lab" x="710.0" y="293" text-anchor="middle">200 + quote body</text>
+<path class="wm" d="M640 340H502" marker-end="url(#im)"/>
+<text class="lab" x="570.0" y="333" text-anchor="middle">the same 200 body</text>
+<text class="s" x="570.0" y="355" text-anchor="middle">fd-gate passes it through</text>
+<text class="s" x="456" y="420">One HTTP connection end to end: the</text>
+<text class="s" x="456" y="436">NP&#x27;s request stays open (the bar)</text>
+<text class="s" x="456" y="452">until the mock&#x27;s answer comes back.</text>
+<text class="s" x="456" y="468"></text>
+<text class="s" x="456" y="484">SYNC = the answer IS the response,</text>
+<text class="s" x="456" y="500">so the API service must wait for it.</text>
+<text class="s" x="456" y="516">np_router lists 20 such actions.</text>
+<path class="wm" d="M1200 140H1062" marker-end="url(#im)"/>
+<text class="lab" x="1130.0" y="133" text-anchor="middle">SEND: POST …/mock/…</text>
+<rect class="hold" x="1055" y="140" width="10" height="160"/>
+<path class="wm" d="M1060 190H922" marker-end="url(#im)"/>
+<text class="lab" x="990.0" y="183" text-anchor="middle">signed REST call</text>
+<path class="d" d="M920 250H1058" marker-end="url(#ia)"/>
+<text class="lab" x="990.0" y="243" text-anchor="middle">ACK / NACK / answer</text>
+<path class="d" d="M1060 300H1198" marker-end="url(#ia)"/>
+<text class="lab" x="1130.0" y="293" text-anchor="middle">the same response</text>
+<text class="s" x="1130.0" y="315" text-anchor="middle">to afterFdSend</text>
+<text class="s" x="876" y="380">Always proxied: the mock needs the</text>
+<text class="s" x="876" y="396">NP&#x27;s own response to judge it (was</text>
+<text class="s" x="876" y="412">the callback accepted? is the NP&#x27;s</text>
+<text class="s" x="876" y="428">SYNC answer right?).</text>
+<text class="s" x="876" y="444"></text>
+<text class="s" x="876" y="460">subscriber_url (the NP&#x27;s address)</text>
+<text class="s" x="876" y="476">is the target, from the session.</text>
+</svg>
+</div><figcaption>Time runs downwards. The bar on a lifeline is a connection held open.</figcaption></figure>
+</div></section>
+
+<section class="band" id="mock"><div class="in">
+<h2>The mock</h2>
+<p><b>What the FD adapter is.</b> The mock already knows how to run a flow: receive a message, check it, decide the next step, write a reply, send it. It knows nothing about FD. The engine (<code>@ondc/fd-contract</code>) knows every FD rule, but nothing about HTTP, Redis, flows or jobs: it only takes a message and a state and returns findings or a reply. The <b>FD adapter</b> is the glue between them: the folder <code>src/fd/</code> (11 files, about 3,100 lines), called from five points in the existing mock code. At each point it loads what the engine needs (the route table from config-service, the FD spec, the workbench's identity and key), reads the transaction's engine state from Redis (locked, so two jobs never write it at once), calls the engine, and saves the state again. Every call is behind <code>isFdDomain()</code>, so a Beckn flow never touches it.</p>
+<figure><div class="fig tall">
+<svg viewBox="0 0 1280 520" role="img" aria-label="How the mock handles one message, in three lanes: the existing mock code on top, the FD adapter in the middle, the contract engine at the bottom; five steps left to right: a message arrives, decide the next step, write the reply, send it, check the answer and move on.">
+<defs><marker id="xa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="xm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>
+<circle class="bd" cx="224" cy="40" r="11"/>
+<text class="bt" x="224" y="44" text-anchor="middle">1</text>
+<text class="t2" x="242" y="45" text-anchor="start">A message arrives</text>
+<circle class="bd" cx="436" cy="40" r="11"/>
+<text class="bt" x="436" y="44" text-anchor="middle">2</text>
+<text class="t2" x="454" y="45" text-anchor="start">Decide the next step</text>
+<circle class="bd" cx="648" cy="40" r="11"/>
+<text class="bt" x="648" y="44" text-anchor="middle">3</text>
+<text class="t2" x="666" y="45" text-anchor="start">Write the reply</text>
+<circle class="bd" cx="860" cy="40" r="11"/>
+<text class="bt" x="860" y="44" text-anchor="middle">4</text>
+<text class="t2" x="878" y="45" text-anchor="start">Send it</text>
+<circle class="bd" cx="1072" cy="40" r="11"/>
+<text class="bt" x="1072" y="44" text-anchor="middle">5</text>
+<text class="t2" x="1090" y="45" text-anchor="start">Check the answer, move on</text>
+<rect class="c2" x="14" y="70" width="1252" height="140" rx="12"/>
+<rect class="b" x="24" y="80" width="166" height="120" rx="8"/>
+<text class="t2" x="36" y="101" text-anchor="start">Existing mock</text>
+<text class="s" x="36" y="120" text-anchor="start">same code for every</text>
+<text class="s" x="36" y="136" text-anchor="start">domain, Beckn too</text>
+<rect class="c2" x="14" y="230" width="1252" height="140" rx="12"/>
+<rect class="f" x="24" y="240" width="166" height="120" rx="8"/>
+<text class="t2" x="36" y="261" text-anchor="start">FD adapter</text>
+<text class="s" x="36" y="280" text-anchor="start">src/fd/*.ts · runs only</text>
+<text class="s" x="36" y="296" text-anchor="start">for the FD domain;</text>
+<text class="s" x="36" y="312" text-anchor="start">the glue between the</text>
+<text class="s" x="36" y="328" text-anchor="start">mock and the engine</text>
+<rect class="c2" x="14" y="390" width="1252" height="100" rx="12"/>
+<rect class="f" x="24" y="400" width="166" height="80" rx="8"/>
+<text class="t2" x="36" y="421" text-anchor="start">Engine</text>
+<text class="s" x="36" y="440" text-anchor="start">@ondc/fd-contract</text>
+<text class="s" x="36" y="456" text-anchor="start">knows the FD rules</text>
+<rect class="b" x="210" y="80" width="200" height="120" rx="8"/>
+<text class="t2" x="222" y="101" text-anchor="start">POST /manual/:action</text>
+<text class="s" x="222" y="120" text-anchor="start">receivePayloadFromApi-</text>
+<text class="s" x="222" y="136" text-anchor="start">Service loads the</text>
+<text class="s" x="222" y="152" text-anchor="start">transaction + session</text>
+<path class="wm" d="M410 140H420" marker-end="url(#xm)"/>
+<rect class="f" x="210" y="240" width="200" height="120" rx="8"/>
+<text class="t2" x="222" y="261" text-anchor="start">fdIncomingRequest</text>
+<text class="s" x="222" y="280" text-anchor="start">SYNC request: answer it</text>
+<text class="s" x="222" y="296" text-anchor="start">now (answerFdSync), stop</text>
+<text class="s" x="222" y="312" text-anchor="start">else observeIncomingFd,</text>
+<text class="s" x="222" y="328" text-anchor="start">then continue</text>
+<path class="d" d="M310 200V238" marker-end="url(#xa)"/>
+<rect class="f" x="210" y="400" width="200" height="80" rx="8"/>
+<text class="t2" x="222" y="421" text-anchor="start">observe()</text>
+<text class="s" x="222" y="440" text-anchor="start">judges the NP&#x27;s message</text>
+<path class="d" d="M310 360V398" marker-end="url(#xa)"/>
+<rect class="b" x="422" y="80" width="200" height="120" rx="8"/>
+<text class="t2" x="434" y="101" text-anchor="start">validate · actUponFlow</text>
+<text class="s" x="434" y="120" text-anchor="start">the step&#x27;s own check;</text>
+<text class="s" x="434" y="136" text-anchor="start">next step mock&#x27;s → GENERATE</text>
+<text class="s" x="434" y="152" text-anchor="start">next step NP&#x27;s → leave an</text>
+<text class="s" x="434" y="168" text-anchor="start">expectation and wait</text>
+<path class="wm" d="M622 140H632" marker-end="url(#xm)"/>
+<text class="s" x="522" y="305" text-anchor="middle">no FD code here</text>
+<rect class="b" x="634" y="80" width="200" height="120" rx="8"/>
+<text class="t2" x="646" y="101" text-anchor="start">GENERATE job</text>
+<text class="s" x="646" y="120" text-anchor="start">runs the step&#x27;s</text>
+<text class="s" x="646" y="136" text-anchor="start">generate script (it can</text>
+<text class="s" x="646" y="152" text-anchor="start">break the reply on</text>
+<text class="s" x="646" y="168" text-anchor="start">purpose for a negative test)</text>
+<path class="wm" d="M834 140H844" marker-end="url(#xm)"/>
+<rect class="f" x="634" y="240" width="200" height="120" rx="8"/>
+<text class="t2" x="646" y="261" text-anchor="start">outgoing.ts</text>
+<text class="s" x="646" y="280" text-anchor="start">before: prepareFdOutgoing</text>
+<text class="s" x="646" y="296" text-anchor="start">  draft → sessionData.fd_draft</text>
+<text class="s" x="646" y="312" text-anchor="start">after: finaliseFdOutgoing</text>
+<text class="s" x="646" y="328" text-anchor="start">  record it, save state</text>
+<path class="d" d="M734 200V238" marker-end="url(#xa)"/>
+<rect class="f" x="634" y="400" width="200" height="80" rx="8"/>
+<text class="t2" x="646" y="421" text-anchor="start">draft() · sent()</text>
+<text class="s" x="646" y="440" text-anchor="start">writes the reply,</text>
+<text class="s" x="646" y="456" text-anchor="start">then records it</text>
+<path class="d" d="M734 360V398" marker-end="url(#xa)"/>
+<rect class="b" x="846" y="80" width="200" height="120" rx="8"/>
+<text class="t2" x="858" y="101" text-anchor="start">SEND job</text>
+<text class="s" x="858" y="120" text-anchor="start">POST to the API</text>
+<text class="s" x="858" y="136" text-anchor="start">service&#x27;s mock/ module,</text>
+<text class="s" x="858" y="152" text-anchor="start">waits for the answer</text>
+<path class="wm" d="M1046 140H1056" marker-end="url(#xm)"/>
+<rect class="f" x="846" y="240" width="200" height="120" rx="8"/>
+<text class="t2" x="858" y="261" text-anchor="start">fdSendHeaders</text>
+<text class="s" x="858" y="280" text-anchor="start">adds the internal key,</text>
+<text class="s" x="858" y="296" text-anchor="start">path params and replay</text>
+<text class="s" x="858" y="312" text-anchor="start">headers to the POST</text>
+<path class="d" d="M946 200V238" marker-end="url(#xa)"/>
+<rect class="b" x="1058" y="80" width="200" height="120" rx="8"/>
+<text class="t2" x="1070" y="101" text-anchor="start">SEND job ends</text>
+<text class="s" x="1070" y="120" text-anchor="start">the participant&#x27;s</text>
+<text class="s" x="1070" y="136" text-anchor="start">answer came back on</text>
+<text class="s" x="1070" y="152" text-anchor="start">the same connection</text>
+<rect class="f" x="1058" y="240" width="200" height="120" rx="8"/>
+<text class="t2" x="1070" y="261" text-anchor="start">receipts · advance</text>
+<text class="s" x="1070" y="280" text-anchor="start">observeFdReceipts (or</text>
+<text class="s" x="1070" y="296" text-anchor="start">handleFdSyncAnswer); then</text>
+<text class="s" x="1070" y="312" text-anchor="start">scheduleFdAdvance: wait for</text>
+<text class="s" x="1070" y="328" text-anchor="start">the recorder, next step</text>
+<path class="d" d="M1158 200V238" marker-end="url(#xa)"/>
+<rect class="f" x="1058" y="400" width="200" height="80" rx="8"/>
+<text class="t2" x="1070" y="421" text-anchor="start">observe()</text>
+<text class="s" x="1070" y="440" text-anchor="start">judges the NP&#x27;s answer</text>
+<path class="d" d="M1158 360V398" marker-end="url(#xa)"/>
+</svg>
+</div><figcaption>Read left to right for the five steps, top to bottom for who does the work: the existing mock, the FD adapter it calls, and the engine the adapter calls. Teal: FD code.</figcaption></figure>
+<ol class="walk"><li><span><b>A message arrives.</b> The API service forwards the participant's message to <code>POST /manual/:action</code>. The existing middleware loads the transaction and session. The adapter's <code>fdIncomingRequest</code> asks the engine to <code>observe</code> (judge) it. If it is a SYNC request such as a quote, the adapter also asks the engine for the answer and sends it back right away: steps 2–4 are skipped.</span></li><li><span><b>Decide the next step.</b> Existing mock code only: the flow step's own check runs, then <code>actUponFlow</code> looks at the flow. If the mock speaks next (e.g. <code>on_application_create</code>), it queues a GENERATE job. If the participant speaks next, it leaves an <b>expectation</b> in Redis ("this participant should send X next, for this session") and waits; that is how the API service recognises the participant's next message.</span></li><li><span><b>Write the reply.</b> The GENERATE job runs the step's generate script. Around it, the adapter asks the engine to <code>draft</code> the reply first and hands it to the script as <code>fd_draft</code>; the script passes it on, or changes it on purpose for a negative test. Afterwards the adapter tells the engine the reply was <code>sent</code> and saves the state.</span></li><li><span><b>Send it.</b> The SEND job posts the reply to the API service's <code>mock/</code> module. The adapter adds the FD headers: the internal key (proving it comes from the mock) and the path parameters needed to build the REST path.</span></li><li><span><b>Check the answer, move on.</b> The <code>mock/</code> module is a proxy, so the participant's answer comes back to the SEND job. The adapter asks the engine to <code>observe</code> it (was the ACK, NACK or SYNC answer right?). Then <code>scheduleFdAdvance</code> waits until the recorder has written the exchange into the transaction's history, and runs the flow's next step, back at step 2.</span></li></ol><h3>Good to know</h3><ul><li><b>No step pointer.</b> The mock never stores "we are at step 4". It works out where the flow is from the transaction's history, which the <b>recorder</b> writes as each exchange passes the API service.</li><li><b>Repeats.</b> If the participant sends the same request twice, fd-gate calls the mock's <code>POST /fd/replay</code>, and the adapter re-sends the original reply (<code>replay.ts</code>).</li><li><b>Queue.</b> Jobs run on an in-memory queue locally and on RabbitMQ in production.</li><li><b>Where the state lives (Redis):</b> the transaction history <code>&lt;txId&gt;::&lt;subscriberUrl&gt;</code>, the session, the scripts' data <code>MOCK_DATA::…</code>, the flow status <code>FLOW_STATUS_…</code>, expectations under the participant's URL (5 min), and for FD <code>FD_ENGINE_STATE::…</code> (5 h) with its lock <code>FD_ENGINE_LOCK::…</code> (15 s).</li></ul>
+</div></section>
+
+<section class="band alt" id="edge"><div class="in">
+<h2>Refusal codes</h2>
+<p>A refusal is an FD <code>Error</code> body carrying a workbench code, normally with HTTP <code>200</code> (<code>0001</code> comes with 404 and <code>0009</code> with 403). Who gives each:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Given by</th><th>Meaning</th></tr></thead><tbody><tr><td><code>FD-PWB-0001</code></td><td>fd-gate</td><td>no such route</td></tr><tr><td><code>FD-PWB-0003</code></td><td>fd-gate</td><td>internal error</td></tr><tr><td><code>FD-PWB-0004</code></td><td>fd-gate</td><td>message_id reused with a different body</td></tr><tr><td><code>FD-PWB-0005</code></td><td>fd-gate</td><td>GET for an object it never saw</td></tr><tr><td><code>FD-PWB-0006</code></td><td>fd-gate</td><td>body too large</td></tr><tr><td><code>FD-PWB-0007</code></td><td>workbench step</td><td>the expectation for this action expired</td></tr><tr><td><code>FD-PWB-0008 · 0009</code></td><td>fd-gate (mock mode)</td><td>bad path parameters · wrong internal key (403)</td></tr><tr><td><code>FD-PWB-0010–0016</code></td><td>fd-gate</td><td>signature checks</td></tr><tr><td><code>FD-PWB-0020–0027</code></td><td>fd-gate</td><td>body and transport rules: action, version, direction, path ids, ttl, timestamp, context</td></tr><tr><td><code>FD-PWB-0030 · 0031</code></td><td>fd-gate</td><td>a workbench step refused it · the counterparty failed</td></tr><tr><td><code>FD-PWB-0032–0034</code></td><td>fdtransport</td><td>host not allowed · path can't be built · can't sign (never sent)</td></tr></tbody></table></div>
+<h3>Tested in our local run</h3>
+<p>Each was sent on purpose by the test investor app and refused as expected.</p>
+<div class="scroll"><table class="stack" id="tEdge"><thead><tr><th>Code</th><th>Name</th><th>What was sent</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="build"><div class="in">
+<h2>Build time: the spec becomes the FD API service</h2>
+<p>As for every domain, the specification branch is the source of truth and the Go service is generated from it. FD adds a converter in front and teaches three existing tools to read a <b>route table</b>: each operation's method, path template, action, mode, caller, callee, version guard, SLA and requirement ids.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1280 330" role="img" aria-label="Build pipeline: the FD spec is converted by to_pwb.py into a spec branch; build-tools derives the route table into build.yaml; the code generator extracts schemas; the API service generator writes the FD adapter; Docker builds the plugins with the FD profile into the FD API service container. build.yaml is also ingested into automation-db, which config-service serves to the UI and mock.">
+<defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="b" x="10" y="40" width="180" height="94" rx="10"/><text class="t" x="100" y="70" text-anchor="middle">FD spec</text><text class="s" x="100" y="90" text-anchor="middle">fd-protocol repo</text><text class="s" x="100" y="108" text-anchor="middle">ondc-fd-protocol.yaml</text>
+<rect class="f" x="226" y="40" width="180" height="94" rx="10"/><text class="t" x="316" y="70" text-anchor="middle">to_pwb.py</text><text class="m" x="316" y="90" text-anchor="middle">new converter</text><text class="s" x="316" y="108" text-anchor="middle">fd-protocol PR #7</text>
+<rect class="b" x="442" y="40" width="180" height="94" rx="10"/><text class="t" x="532" y="70" text-anchor="middle">spec branch</text><text class="s" x="532" y="90" text-anchor="middle">draft-FIS14FD-0.1.4</text><text class="s" x="532" y="108" text-anchor="middle">config/ · 14 flows</text>
+<rect class="b" x="658" y="40" width="180" height="94" rx="10"/><text class="t" x="748" y="70" text-anchor="middle">build-tools</text><text class="m" x="748" y="90" text-anchor="middle">+ route table</text><text class="s" x="748" y="108" text-anchor="middle">parse → build.yaml</text>
+<rect class="b" x="874" y="40" width="180" height="94" rx="10"/><text class="t" x="964" y="70" text-anchor="middle">code generator</text><text class="m" x="964" y="90" text-anchor="middle">+ schemas per action</text><text class="s" x="964" y="108" text-anchor="middle">validation-compiler</text>
+<rect class="b" x="1090" y="40" width="180" height="94" rx="10"/><text class="t" x="1180" y="70" text-anchor="middle">api-service-gen</text><text class="m" x="1180" y="90" text-anchor="middle">+ FD adapter</text><text class="s" x="1180" y="108" text-anchor="middle">issuer/ investor-app/ mock/</text>
+<path class="w" d="M190 87H224" marker-end="url(#b1)"/><path class="w" d="M406 87H440" marker-end="url(#b1)"/><path class="w" d="M622 87H656" marker-end="url(#b1)"/><path class="w" d="M838 87H872" marker-end="url(#b1)"/><path class="w" d="M1054 87H1088" marker-end="url(#b1)"/>
+<rect class="b" x="1090" y="210" width="180" height="94" rx="10"/><text class="t" x="1180" y="240" text-anchor="middle">docker build</text><text class="m" x="1180" y="260" text-anchor="middle">PWB_PROFILE=fd</text><text class="s" x="1180" y="278" text-anchor="middle">+ fd-gate, fd-transport</text>
+<rect class="b" x="874" y="210" width="180" height="94" rx="10"/><text class="t" x="964" y="240" text-anchor="middle">FD API service</text><text class="s" x="964" y="260" text-anchor="middle">container</text><text class="s" x="964" y="278" text-anchor="middle">api-ondcfis14fd-0-1-4</text>
+<rect class="b" x="658" y="210" width="180" height="94" rx="10"/><text class="t" x="748" y="240" text-anchor="middle">automation-db</text><text class="s" x="748" y="260" text-anchor="middle">stores the spec</text><text class="m" x="748" y="278" text-anchor="middle">+ fdRoutes</text>
+<rect class="b" x="442" y="210" width="180" height="94" rx="10"/><text class="t" x="532" y="240" text-anchor="middle">config-service</text><text class="s" x="532" y="260" text-anchor="middle">serves flows</text><text class="m" x="532" y="278" text-anchor="middle">+ /fdRoutes</text>
+<rect class="b" x="226" y="210" width="180" height="94" rx="10"/><text class="t" x="316" y="240" text-anchor="middle">UI and mock</text><text class="s" x="316" y="260" text-anchor="middle">read flows and</text><text class="s" x="316" y="278" text-anchor="middle">the route table</text>
+<path class="w" d="M1180 134V208" marker-end="url(#b1)"/><path class="w" d="M1090 257H1056" marker-end="url(#b1)"/>
+<path class="w" d="M748 134V208" marker-end="url(#b1)"/><text class="lab" x="756" y="176">ingest</text>
+<path class="w" d="M658 257H624" marker-end="url(#b1)"/><path class="w" d="M442 257H408" marker-end="url(#b1)"/>
+</svg>
+</div>
+<figcaption>Top row: the generation chain. Bottom row: what it produces. The FD versions of build-tools, the code generator and the API service generator aren't released; locally they come from <code>local-tooling/</code>. Without an <code>x-fd-action</code>, all three produce byte-identical output for the 93 deployed Beckn branches.</figcaption>
+</figure>
+<div class="two">
+<div><h3>What the converter writes</h3><p>From the FD spec, <code>to_pwb.py</code> writes an automation-specifications <code>config/</code> folder: 35 requests that keep their REST paths, 15 callbacks flattened to <code>/on_&lt;action&gt;</code>, 10 webhooks, 24 error codes, and 14 flows (the booking journey, adversarial scenarios, cancellation and refunds, consent withdrawal, and answer-time evidence). The flows' scripts don't build payloads: they pass through the engine's draft.</p></div>
+<div><h3>What the generator writes</h3><p>Three ONIX modules: <code>issuer/</code> (where an investor app under test calls), <code>investor-app/</code> (where an issuer under test calls back), and <code>mock/</code> (the workbench's own sends). Plus routing for 20 SYNC actions (proxied) and the async ones (ACK, then forward), <code>fd_routes.yaml</code> with 60 routes, and a <code>Dockerfile.fd</code>. The built-in <code>sign</code>/<code>validateSign</code> steps are dropped in favour of fd-gate and fd-transport.</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="engine"><div class="in">
+<h2>The contract engine holds the FD rules once</h2>
+<p><code>@ondc/fd-contract</code> is the one place the FD protocol's rules live, in TypeScript. The mock uses it to <b>play</b> a correct issuer, investor app or catalog index across a whole journey. The report service uses it to <b>judge</b> a recorded journey. Mock scripts run in a sandbox with no <code>require</code>, so the engine runs in the mock's own Node process and the script only passes its draft through.</p>
+<div class="two">
+<div><h3>Stateless, called three times per message</h3><ul><li><code>observe(state, inbound)</code> judges what the participant sent and returns findings plus the next state.</li><li><code>draft(state, {action, answering, scenario})</code> writes the workbench's reply. A negative step adds a scenario directive.</li><li><code>sent(state, …)</code> records what actually went out.</li><li>The caller keeps the state in Redis, under <code>FD_ENGINE_STATE::&lt;transaction&gt;::&lt;subscriberUrl&gt;</code>.</li></ul></div>
+<div><h3>The rules it carries</h3><ul><li>the route table and the error catalogue;</li><li>the requirement map (requirement ids per operation);</li><li>the transaction state model: versioned applications, stale-version guard;</li><li>41 envelope checks, and the quote <code>termsDigest</code>;</li><li>certification: the 60 scenarios, the plan per role, re-run scope after a spec change, SLA scoring.</li></ul></div>
+</div>
+<h3>Not covered by the engine yet</h3>
+<p>Drafting for servicing, grievances, lifecycle events, SLA escalations, document reads and <code>portfolio_query</code> (it still checks their envelopes); the after-funding video KYC completion; <code>BLOCKED</code> eligibility; KYC outcomes other than COMPLETED; interest computation. Inbound ttl expiry is fd-gate's job, not the engine's.</p>
+</div></section>
+
+<section class="band" id="repos"><div class="in">
+<h2>Every repo, what it does today, what FD adds</h2>
+<p>13 PRs across the workbench, plus three private repos. Most changes sit behind a check for the <code>ONDC:FIS14:FD</code> domain.</p>
+<div class="scroll"><table class="stack" id="tRepos"><thead><tr><th>Repo</th><th>Its job in the workbench</th><th>What FD adds</th><th>PR</th><th>Effect on Beckn domains</th></tr></thead><tbody></tbody></table></div>
+<h3>New, outside the org for now</h3>
+<div class="scroll"><table class="stack" id="tNew"><thead><tr><th>Repo</th><th>What it is</th><th>Used by</th></tr></thead><tbody></tbody></table></div>
+<div class="note"><b>Two changes reach every domain:</b> the mock's JSON body limit rises from 3 MB to 8 MiB, and the session cookie now lasts its intended hour. Its <code>maxAge</code> was given in seconds where Express expects milliseconds, so sessions expired after 3.6 s.</div>
+</div></section>
+
+<section class="band alt" id="cert"><div class="in">
+<h2>From a recorded run to a go-live certificate</h2>
+<div class="note">Set aside for now: kept here for completeness.</div>
+<p>For FD, a passing workbench run <b>is</b> the go-live check. Every step fails closed: whatever can't be shown to be met counts as not met.</p>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1280 300" role="img" aria-label="Certification: a certification run's exchanges are recorded, the report service replays them through the contract engine, checks coverage against the certification plan and scores SLAs, posts a summary to automation-db, which applies the issuance rule and signs the certificate; anyone can verify it and onboarding asks for go-live.">
+<defs><marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="b" x="10" y="40" width="210" height="110" rx="10"/><text class="t" x="115" y="72" text-anchor="middle">Certification run</text><text class="s" x="115" y="94" text-anchor="middle">every flow in the plan</text><text class="s" x="115" y="112" text-anchor="middle">one session</text><text class="s" x="115" y="130" text-anchor="middle">certify.sh locally</text>
+<rect class="b" x="270" y="40" width="210" height="110" rx="10"/><text class="t" x="375" y="72" text-anchor="middle">recorder → DB</text><text class="s" x="375" y="94" text-anchor="middle">every exchange</text><text class="m" x="375" y="112" text-anchor="middle">+ inReplyTo, fdReplay</text><text class="m" x="375" y="130" text-anchor="middle">+ durationMs</text>
+<rect class="f" x="530" y="20" width="250" height="150" rx="10"/><text class="t" x="655" y="50" text-anchor="middle">report-service FD judge</text><text class="s" x="655" y="74" text-anchor="middle">replay through the engine</text><text class="s" x="655" y="93" text-anchor="middle">coverage vs the role's plan</text><text class="s" x="655" y="112" text-anchor="middle">SLA: P95 over ≥ 20 samples</text><text class="s" x="655" y="131" text-anchor="middle">pass = 0 findings, all evidence</text><text class="m" x="655" y="152" text-anchor="middle">fails closed</text>
+<rect class="f" x="830" y="20" width="220" height="150" rx="10"/><text class="t" x="940" y="50" text-anchor="middle">certificate store</text><text class="s" x="940" y="72" text-anchor="middle">automation-db</text><text class="s" x="940" y="93" text-anchor="middle">issuance rule</text><text class="s" x="940" y="112" text-anchor="middle">Ed25519 over RFC 8785</text><text class="s" x="940" y="131" text-anchor="middle">VALID or REFUSED</text>
+<rect class="b" x="1100" y="40" width="170" height="60" rx="10"/><text class="t" x="1185" y="66" text-anchor="middle">onboarding</text><text class="s" x="1185" y="85" text-anchor="middle">GET /go-live</text>
+<rect class="b" x="1100" y="200" width="170" height="60" rx="10"/><text class="t" x="1185" y="226" text-anchor="middle">anyone</text><text class="s" x="1185" y="245" text-anchor="middle">GET /:id/verify</text>
+<path class="w" d="M220 95H268" marker-end="url(#c1)"/><path class="w" d="M480 95H528" marker-end="url(#c1)"/>
+<path class="w" d="M780 95H828" marker-end="url(#c1)"/><text class="lab" x="804" y="198" text-anchor="middle">POST /certificates</text><text class="s" x="804" y="215" text-anchor="middle">only with FD_CERTIFY=true</text>
+<path class="w" d="M1100 70H1052" marker-end="url(#c1)"/>
+<path class="w" d="M1100 230H1075V150H1052" marker-end="url(#c1)"/>
+</svg>
+</div>
+<figcaption>The plan comes from the engine: 60 scenarios from the spec's testing guide, each tied to requirement ids. A certificate is VALID when every requirement id in the participant's plan is covered. In Vidit's runs, both roles were issued VALID certificates covering 65 of 65 requirements, and deliberately broken participants were REFUSED.</figcaption>
+</figure>
+<div class="two">
+<div><h3>What blocks a certificate</h3><ul><li>Any finding in a flow, or a step with no evidence.</li><li>Plan gaps, missing flows, a bad declaration, a non-PASS SLA row, a missed callback deadline. These are findings with no requirement id, so no waiver can clear them.</li><li>A waiver can't turn a FAIL or NOT_COVERED into a pass; the entry must say WAIVED.</li></ul></div>
+<div><h3>Rules still to confirm</h3><ul><li>Should in-scope scenarios with no flow yet block a certificate? Today they don't.</li><li>Go-live allows while <b>any</b> VALID certificate exists, so a later REFUSED run doesn't revoke it. The alternative is "the latest run decides".</li><li>The participant's declaration isn't on sessions yet, so the plan defaults to BOOKING only, and the report says so.</li></ul></div>
+</div>
+</div></section>
+
+<section class="band" id="open"><div class="in">
+<h2>What's open before this can merge</h2>
+<div class="two">
+<div>
+<h3>Before release (from the tracking PR)</h3>
+<ul><li>Publish build-tools, the code generator, the API service generator and <code>@ondc/fd-contract</code>, then bump <code>tooling/versions.env</code>.</li><li>Resolve the recorder and report-service conflicts with <code>main</code> (report-service is about 234 commits behind).</li><li>Deploy config: <code>PWB_INTERNAL_KEY</code>, <code>FD_REGISTRY_URL</code>, the workbench's registered identity, <code>FD_SPEC</code>, the certificate signing key, nginx raw URI and 8 MiB on the FD route.</li><li>Onboarding data: a consumer row and one certificate requirement per FD role.</li><li>A Beckn regression run on a deployed environment.</li><li>For <code>application_create</code> the log says <code>L1 validation completed with error count: 1</code>, then <code>L1 validation successful</code>: one rule reported something without blocking. Which rule, and is that expected?</li></ul>
+<h3>Open in the code</h3>
+<ul><li>INDEX-callee routes and calls to the wrong module aren't rejected at the edge yet.</li><li>A refused <i>first</i> message isn't recorded, because no transaction exists yet.</li><li>Certificate key rotation isn't supported: a new key id fails older certificates.</li><li>The playground and the report service can't build in Docker until the engine is published or vendored.</li></ul>
+</div>
+<div>
+<h3>Questions from our local setup</h3>
+<ul><li>The engine and harness cite an "M2-DESIGN" document that isn't in any repo we can read.</li><li>His <code>local-tooling</code> folder isn't documented. Ours was rebuilt from the three tool PRs; is it the same?</li><li><code>fd-stack</code> scripts and the playground's <code>package.json</code> point at paths on his machine.</li><li><code>fd-stack/build.sh</code> needs local <code>feat/fd-workbench</code> branches in the submodules.</li></ul>
+<h3>Not yet seen working here</h3>
+<ul><li>The issuer-under-test run, the adversarial scenarios, cancellation and refunds, and <code>certify.sh</code>. Vidit reports all of them passing.</li><li>The UI path: our running UI predates the FD branch.</li></ul>
+</div>
+</div>
+</div></section>
+
+<footer class="band alt"><div class="in">Sources: the tracking PR #1534 and its 12 linked PRs, <code>LOCAL_SETUP.md</code>, the READMEs of automation-fd-contract, fd-stack and fd-harness, and the FD API service generated here (<code>adapter.yaml</code>, <code>fd_routes.yaml</code>, router configs). The local run's result is from <code>fd-stack/reports/e2e-run.log</code>, 2026-12-14.</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fill=(id,rows)=>{const b=document.querySelector('#'+id+' tbody');if(b)b.innerHTML=rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')};
+const c=s=>'<code>'+esc(s)+'</code>';
+fill('tBeckn',[
+['Request shape','One URL per action: '+c('POST /<action>')+', action and context in the body','REST resources: '+c('POST /applications')+', '+c('GET /applications/{id}')+'; GETs have no body'],
+['Finding the action','From the path and '+c('context.action'),'From the <b>route table</b>: method + path template → action (60 routes)'],
+['Signing','Built-in '+c('sign')+' and '+c('validateSign')+' plugins','fd-gate verifies and fd-transport signs; the signature must cover '+c('(request-target)')+', the method and path'],
+['nginx','Normal route','Raw URI passed unchanged (the path is signed); bodies up to 8 MiB'],
+['Async answer','ACK, then a callback with the same '+c('message_id'),'202 ACK, then a callback with a fresh '+c('message_id')+' that pairs on '+c('inReplyTo')],
+['Sync answer','Not used','20 actions answered inline with a 200 body; proxied to the mock'],
+['Repeated message','Treated as a new call','Identical repeat replays the stored answer; different body → '+c('FD-PWB-0004')],
+['Who writes the reply','Mock runner scripts per flow step','The contract engine drafts it; the step script passes '+c('sessionData.fd_draft')+' through'],
+['State','Session data in Redis','Plus engine state: versioned applications, signed quotes with '+c('termsDigest')+', fields that can\'t change once set'],
+['Report','Per-domain validation rules','Replay through the same engine; fails closed; coverage and SLA scored'],
+['Outcome','A report','A signed certificate that onboarding checks for go-live']
+]);
+fill('tDir',[
+['An investor app','the deposit issuer',c('…/FD/0.1.4/issuer/…'),'signed quotes, every booking callback, the journey\'s webhooks, SYNC reads','the app\'s requests'],
+['An issuer','the investor app',c('…/FD/0.1.4/investor-app/…')+' (its callbacks and webhooks)','every booking request','the issuer\'s callbacks, webhooks and SYNC answers'],
+['An investor app (discovery)','the catalog index','the discovery routes','the four discovery answers','the app\'s discovery requests']
+]);
+const pr=(r,n,a)=>'<a href="https://github.com/'+r+'/pull/'+n+'">#'+n+'</a><br><span style="color:var(--mute);font-size:13.5px">'+a+'</span>';
+fill('tRepos',[
+['automation-specifications','Each domain is a branch; '+c('config/')+' is the source of truth','Pins every build tool in '+c('tooling/versions.env')+'; a golden diff that rebuilds all 93 deployed branches; the FD branch itself stays local (a '+c('draft-*')+' push deploys)',pr('ONDC-Official/automation-specifications',2524,'+4537 −17'),'Reaches every branch\'s CI: tool versions pinned instead of @latest'],
+['automation-utils (build-tools)','Parses a spec branch into '+c('build.yaml')+', ingests it to the DB','Derives the FD route table with a '+c('tableHash')+' when an operation has '+c('x-fd-action'),pr('ONDC-Official/automation-utils',2,'+505 −1'),'Byte-identical output'],
+['automation-validation-compiler','Generates validators and schemas','Extracts FD schemas from the route table, keyed by action',pr('ONDC-Official/automation-validation-compiler',2,'+77'),'0 differences'],
+['automation-api-service-generator','Writes the ONIX Go service for a domain','The FD adapter: 3 modules, SYNC proxy rules, fd-gate/fd-transport, '+c('Dockerfile.fd')+', recorder remap',pr('ONDC-Official/automation-api-service-generator',34,'+456 −18'),'Shared files touched; 93 branches byte-identical'],
+['automation-beckn-plugins','The Go plugins loaded into ONIX','New '+c('fd-gate')+' and '+c('fd-transport')+' (built only with '+c('PWB_PROFILE=fd')+'); FD branches in workbench-main and ondc-validator',pr('ONDC-Official/automation-beckn-plugins',21,'+9830 −158'),'48-scenario before/after identical'],
+['automation-mock-playground-service','Plays the counterparty, runs flow steps','All FD code in '+c('src/fd/')+': the engine adapter, observe and SYNC answers on '+c('/manual/:action')+', replay',pr('ONDC-Official/automation-mock-playground-service',43,'+5558 −101'),'Body limit 3 MB → 8 MiB for every domain'],
+['automation-recorder-service','Consumes audit events, saves exchanges','Keeps '+c('inReplyTo')+', '+c('fdReplay')+', '+c('durationMs'),pr('ONDC-Official/automation-recorder-service',6,'+221'),'Unchanged entries; merge conflict open'],
+['automation-report-service','Builds the report for a session','The FD judge and certification report; routes FD before '+c('ENABLED_DOMAINS'),pr('ONDC-Official/automation-report-service',453,'+4672 −3'),'Beckn report snapshot unchanged; merge conflicts open'],
+['automation-db','Stores specs, sessions, payloads','The certificate store: issue, sign, verify, lapse, appeal, go-live',pr('ONDC-Official/automation-db',45,'+7586 −2'),'Optional '+c('durationMs')+'; a tool-version check on every PR'],
+['automation-config-service','Serves flows and config per domain',c('GET /api-service/fdRoutes'),pr('ONDC-Official/automation-config-service',943,'+97 −1'),'New endpoint only'],
+['automation-frontend','The workbench UI and its backend','FD labels on the app type',pr('ONDC-Official/automation-frontend',865,'+14 −2'),'Session cookie fix for every domain'],
+['automation-framework','Compose files, scripts, submodule pins','Builds several spec branches side by side; local setup and debugging docs; submodule pins',pr('ONDC-Official/automation-framework',1534,'+1911 −125'),'Script only'],
+['ondc-onboarding-api','Participant onboarding','Asks the certificate store for go-live','private PR #252','Not readable from here']
+]);
+fill('tNew',[
+['automation-fd-contract',c('@ondc/fd-contract')+', the FD rules and the engine','the mock playground and the report service'],
+['fd-protocol','The FD spec, its docs site, and the '+c('to_pwb.py')+' converter','the spec branch build'],
+['fd-harness','An independent investor app, issuer and registry stub that shares no code with the workbench','the end-to-end tests'],
+['fd-stack','An isolated Docker stack running the FD pieces end to end, with the e2e and certify scripts','local testing']
+]);
+fill('tEdge',[
+[c('FD-PWB-0010'),'SIGNATURE_MISSING','no Authorization header'],
+[c('FD-PWB-0011'),'REQUEST_TARGET_NOT_SIGNED','a signature that leaves out the method and path'],
+[c('FD-PWB-0014'),'SIGNATURE_INVALID','a body changed by one byte after signing; a forged cookie'],
+[c('FD-PWB-0015'),'SIGNATURE_OVER_OBJECT_OBJECT','a digest over the text "[object Object]"'],
+[c('FD-PWB-0023'),'WRONG_DIRECTION','originatorRole DEPOSIT_ISSUER on application_create, which only an investor app sends'],
+[c('FD-PWB-0024'),'PATH_CORRELATION_MISMATCH','the path\'s applicationId differs from the body\'s'],
+[c('FD-PWB-0025'),'TTL_EXPIRED','a message past its timestamp + ttl'],
+[c('FD-PWB-0004'),'MESSAGE_ID_REUSED','a retry with the same message_id but a different body'],
+[c('FD-PWB-0001'),'ROUTE_NOT_FOUND','a path that isn\'t an FD 0.1.4 route']
+]);
+}
+</script>
+</body>
+</html>

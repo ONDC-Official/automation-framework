@@ -1,0 +1,10 @@
+# blocks/consent_wd.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+CONSENT_WD:
+  title: "Withdraw consent"
+  steps:
+    - action: consent.withdraw
+      expect: "ConsentState WITHDRAWN"
+    - action: eligibility.check
+      expect: "CONSENT error, reason CONSENT_ABSENT_OR_EXPIRED (x-fd-precondition)"

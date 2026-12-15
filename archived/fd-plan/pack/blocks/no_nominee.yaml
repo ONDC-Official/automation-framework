@@ -1,0 +1,8 @@
+# blocks/no_nominee.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+NO_NOMINEE:
+  title: "No-nominee declaration"
+  steps:
+    - action: nominee.register
+      expect: "noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted"

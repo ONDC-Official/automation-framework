@@ -1,0 +1,9 @@
+# blocks/field_refused.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+FIELD_REFUSED:
+  title: "Field outside the limit"
+  steps:
+    - action: {carrier}
+      expect: "FIELD_CONSTRAINT_VIOLATED, class PROTOCOL, retryable false, fieldPath names {field}"
+      label: "{field} outside {lim}"

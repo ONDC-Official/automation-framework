@@ -1,0 +1,8 @@
+# blocks/party.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+PARTY:
+  title: "Party details"
+  steps:
+    - action: party.submit
+      expect: "ApplicationState KYC_PENDING"

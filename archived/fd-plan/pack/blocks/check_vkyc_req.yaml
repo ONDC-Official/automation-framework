@@ -1,0 +1,8 @@
+# blocks/check_vkyc_req.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+CHECK_VKYC_REQ:
+  title: "Check: video KYC required"
+  steps:
+    - check: "eligibility.check returned vkycRequired true, and the video KYC leg ran"
+      expect: "{miss}: the waiver does not apply"

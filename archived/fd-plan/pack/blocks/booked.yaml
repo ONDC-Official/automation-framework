@@ -1,0 +1,10 @@
+# blocks/booked.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+BOOKED:
+  title: "Booked"
+  steps:
+    - action: on_deposit_booked
+      expect: "depositId and receipt; booked at the quoted rate; principal equals the amount paid"
+    - action: on_application_state_change
+      expect: "ApplicationState BOOKED"

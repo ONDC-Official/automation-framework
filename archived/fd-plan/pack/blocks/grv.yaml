@@ -1,0 +1,12 @@
+# blocks/grv.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+GRV:
+  title: "Grievance"
+  steps:
+    - action: grievance.raise
+      expect: "grievanceId"
+    - action: grievance.update
+      expect: "updated"
+    - action: grievance.read
+      expect: "GrievanceState RESOLVED"

@@ -1,0 +1,11 @@
+# blocks/bound_min.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+BOUND_MIN:
+  title: "Minimum amount"
+  steps:
+    - action: quote.request
+      expect: "amountBounds.min: quote returned"
+    - action: quote.request
+      expect: "just below amountBounds.min: PRODUCT error, reason AMOUNT_OUT_OF_BOUNDS"
+      expectIsWhole: true

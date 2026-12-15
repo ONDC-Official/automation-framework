@@ -1,0 +1,10 @@
+# blocks/docs.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+DOCS:
+  title: "Documents"
+  steps:
+    - action: document.list
+      expect: "documents for the deposit"
+    - action: document.read
+      expect: "the document"

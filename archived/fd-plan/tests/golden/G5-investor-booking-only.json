@@ -1,0 +1,2824 @@
+{
+ "id": "G5-investor-booking-only",
+ "title": "Investor app, discovery and booking, one KYC method",
+ "why": "A small investor app with no existing-customer shortcut and a non-issuer-hosted KYC method only, so the lost-redirect flow must not appear, and no servicing.",
+ "declaration": {
+  "participant": {
+   "role": "INVESTOR_APP",
+   "actionGroups": [
+    "DISCOVERY",
+    "BOOKING"
+   ],
+   "capabilities": {
+    "etbCheckSupported": false,
+    "kycMethodsAccepted": [
+     "CKYC_LOOKUP"
+    ],
+    "paymentModesAccepted": [
+     "UPI"
+    ],
+    "servicingActionsSupported": []
+   }
+  },
+  "schemes": []
+ },
+ "flows": [
+  {
+   "id": "discovery",
+   "type": "m",
+   "rule": "R01",
+   "tpl": "discovery",
+   "group": "Shared · run once",
+   "name": "Discovery",
+   "why": "your app discovers the mock schemes",
+   "blocks": [
+    "DISCOVERY",
+    "DISC_SCHEME"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "discovery.schemes.query",
+     "mode": "SYNC",
+     "exp": "200; every declared scheme listed",
+     "block": "DISCOVERY"
+    },
+    {
+     "who": "You",
+     "msg": "discovery.capability.read",
+     "mode": "SYNC",
+     "exp": "200; the mock issuer's profile",
+     "block": "DISCOVERY"
+    },
+    {
+     "who": "You",
+     "msg": "discovery.scheme.read",
+     "mode": "SYNC",
+     "exp": "200; M-1 equals the declaration: capabilities and terms as declared",
+     "block": "DISC_SCHEME"
+    },
+    {
+     "who": "You",
+     "msg": "discovery.ratecard.read",
+     "mode": "SYNC",
+     "exp": "200; M-1's rate card",
+     "block": "DISC_SCHEME"
+    },
+    {
+     "who": "You",
+     "msg": "discovery.scheme.read",
+     "mode": "SYNC",
+     "exp": "200; M-2 equals the declaration: capabilities and terms as declared",
+     "block": "DISC_SCHEME"
+    },
+    {
+     "who": "You",
+     "msg": "discovery.ratecard.read",
+     "mode": "SYNC",
+     "exp": "200; M-2's rate card",
+     "block": "DISC_SCHEME"
+    },
+    {
+     "who": "You",
+     "msg": "discovery.scheme.read",
+     "mode": "SYNC",
+     "exp": "200; M-R equals the declaration: capabilities and terms as declared",
+     "block": "DISC_SCHEME"
+    },
+    {
+     "who": "You",
+     "msg": "discovery.ratecard.read",
+     "mode": "SYNC",
+     "exp": "200; M-R's rate card",
+     "block": "DISC_SCHEME"
+    }
+   ]
+  },
+  {
+   "id": "fail/quote-expired",
+   "type": "e",
+   "rule": "R03",
+   "tpl": "quote_expired",
+   "group": "Shared · run once",
+   "name": "Quote expires, then a fresh quote",
+   "why": "generic failure path",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "QUOTE_EXPIRED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Quote passes validTill (short test validity)",
+     "mode": "TIMER",
+     "exp": "quote expired",
+     "block": "QUOTE_EXPIRED"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: FD-PRODUCT-0007 QUOTE_EXPIRED; the application is retained",
+     "block": "QUOTE_EXPIRED"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; new quote carrying previousQuoteId",
+     "block": "QUOTE_EXPIRED"
+    }
+   ]
+  },
+  {
+   "id": "fail/payment",
+   "type": "e",
+   "rule": "R04",
+   "tpl": "pay_failed",
+   "group": "Shared · run once",
+   "name": "Payment fails",
+   "why": "generic failure path",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY_FAILED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI",
+     "block": "PAY_FAILED"
+    },
+    {
+     "who": "Tester",
+     "msg": "The payment fails at the provider (test)",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY_FAILED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState FAILED",
+     "block": "PAY_FAILED"
+    },
+    {
+     "who": "You",
+     "msg": "payment.read",
+     "mode": "SYNC",
+     "exp": "200; PaymentState FAILED; no refund raised (a failed payment is not a refund trigger)",
+     "block": "PAY_FAILED"
+    }
+   ]
+  },
+  {
+   "id": "fail/deposit-creation",
+   "type": "e",
+   "rule": "R05",
+   "tpl": "deposit_failed",
+   "group": "Shared · run once",
+   "name": "Funds realised, deposit creation fails, refund",
+   "why": "RefundTrigger DEPOSIT_CREATION_FAILED",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "DEPOSIT_FAILED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Deposit creation fails after the funds are realised",
+     "mode": "SETUP",
+     "exp": "the mock issuer forces it",
+     "block": "DEPOSIT_FAILED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "DEPOSIT_FAILED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger DEPOSIT_CREATION_FAILED; RefundState COMPLETED, to the source account",
+     "block": "DEPOSIT_FAILED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "DEPOSIT_FAILED"
+    },
+    {
+     "who": "You",
+     "msg": "payment.read",
+     "mode": "SYNC",
+     "exp": "200; the refund is listed against the application",
+     "block": "DEPOSIT_FAILED"
+    }
+   ]
+  },
+  {
+   "id": "fail/resume",
+   "type": "e",
+   "rule": "R06",
+   "tpl": "resume",
+   "group": "Shared · run once",
+   "name": "Investor leaves midway, then resumes",
+   "why": "generic failure path",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "RESUME"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Investor stops; the stall timer passes",
+     "mode": "TIMER",
+     "exp": "application stalls",
+     "block": "RESUME"
+    },
+    {
+     "who": "You",
+     "msg": "application.read",
+     "mode": "SYNC",
+     "exp": "200; last state retained",
+     "block": "RESUME"
+    },
+    {
+     "who": "You",
+     "msg": "application.resume",
+     "mode": "SYNC",
+     "exp": "200; application continues from its last state",
+     "block": "RESUME"
+    }
+   ]
+  },
+  {
+   "id": "fail/duplicate",
+   "type": "e",
+   "rule": "R07",
+   "tpl": "duplicate",
+   "group": "Shared · run once",
+   "name": "Same message sent five times",
+   "why": "x-fd-idempotency",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "DUPLICATE"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create (×5, same messageId)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: one application; the original response replayed for every repeat (x-fd-idempotency)",
+     "block": "DUPLICATE"
+    }
+   ]
+  },
+  {
+   "id": "fail/consent",
+   "type": "e",
+   "rule": "R08",
+   "tpl": "consent_wd",
+   "group": "Shared · run once",
+   "name": "Consent withdrawn mid-journey",
+   "why": "x-fd-precondition on eligibility.check",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "CONSENT_WD"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "consent.withdraw",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_consent_withdraw: ConsentState WITHDRAWN",
+     "block": "CONSENT_WD"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: CONSENT error, reason CONSENT_ABSENT_OR_EXPIRED (x-fd-precondition)",
+     "block": "CONSENT_WD"
+    }
+   ]
+  },
+  {
+   "id": "M-1/booking/A",
+   "type": "m",
+   "rule": "R20",
+   "tpl": "booking",
+   "group": "Scheme M-1 · generated by the mock issuer",
+   "name": "Booking M-1 / A: CKYC lookup KYC, pays by UPI",
+   "why": "video KYC after funding, renew principal at maturity, resident individual",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "VKYC",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1, outside the kycWaiverRule so video KYC applies; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1, maturityInstruction AUTO_RENEW_PRINCIPAL",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Tester",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "M-1/booking/B",
+   "type": "m",
+   "rule": "R20",
+   "tpl": "booking",
+   "group": "Scheme M-1 · generated by the mock issuer",
+   "name": "Booking M-1 / B: CKYC lookup KYC, pays by UPI",
+   "why": "video KYC after funding, credit to account at maturity, resident individual",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "VKYC",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1, outside the kycWaiverRule so video KYC applies; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1, maturityInstruction CREDIT_TO_LINKED_ACCOUNT",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Tester",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "M-2/booking/A",
+   "type": "m",
+   "rule": "R20",
+   "tpl": "booking",
+   "group": "Scheme M-2 · generated by the mock issuer",
+   "name": "Booking M-2 / A: CKYC lookup KYC, pays by UPI",
+   "why": "video KYC before funding, credit to account at maturity, resident individual",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "VKYC",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1, maturityInstruction CREDIT_TO_LINKED_ACCOUNT",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Tester",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "M-1/vkyc-waived",
+   "type": "m",
+   "rule": "R21",
+   "tpl": "waived",
+   "group": "Scheme M-1 · generated by the mock issuer",
+   "name": "Video KYC waived under the scheme's rule",
+   "why": "kycWaiverRule: amount at or below 50000.00",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED",
+    "CHECK_NO_VKYC"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1, amount at or below 50000.00; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "eligibility.check returned vkycRequired false, and no on_action_required COMPLETE_VKYC was sent",
+     "mode": "CHECK",
+     "exp": "video KYC waived",
+     "block": "CHECK_NO_VKYC"
+    }
+   ]
+  },
+  {
+   "id": "M-1/vkyc-missed",
+   "type": "e",
+   "rule": "R22",
+   "tpl": "vkyc_missed",
+   "group": "Scheme M-1 · generated by the mock issuer",
+   "name": "Video KYC window missed, money refunded",
+   "why": "vkycSequencing AFTER_FUNDING; timed by the declared vkycWindow",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "VKYC_MISSED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC_MISSED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "The declared vkycWindow P2BD passes (test value)",
+     "mode": "TIMER",
+     "exp": "no video KYC done",
+     "block": "VKYC_MISSED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "VKYC_MISSED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger VKYC_WINDOW_LAPSED; RefundState COMPLETED",
+     "block": "VKYC_MISSED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "VKYC_MISSED"
+    }
+   ]
+  },
+  {
+   "id": "M-1/field-limit",
+   "type": "r",
+   "rule": "R24",
+   "tpl": "field_limit",
+   "group": "Scheme M-1 · generated by the mock issuer",
+   "name": "Your app keeps to the issuer's field limit",
+   "why": "the mock issuer declares Address.line1 maxLength 40",
+   "blocks": [
+    "FIELD_LIMIT"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "discovery.capability.read",
+     "mode": "SYNC",
+     "exp": "200; fieldConstraints include Address.line1 maxLength 40",
+     "block": "FIELD_LIMIT"
+    },
+    {
+     "who": "Tester",
+     "msg": "Enter an address line longer than 40 characters",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "FIELD_LIMIT"
+    },
+    {
+     "who": "You",
+     "msg": "Your app asks the investor to shorten it",
+     "mode": "APP",
+     "exp": "no silent truncation",
+     "block": "FIELD_LIMIT"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: Address.line1 within 40 characters, as the investor re-entered it",
+     "block": "FIELD_LIMIT"
+    }
+   ]
+  },
+  {
+   "id": "M-R/respect",
+   "type": "r",
+   "rule": "R25",
+   "tpl": "restricted",
+   "group": "Scheme M-R · restricted on purpose",
+   "name": "Your app stays within M-R",
+   "why": "M-R accepts one KYC method, one payment mode, no video KYC, no nomination, no auto-renewal",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED",
+    "CHECK_RESTRICTED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-R; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1, maturityInstruction CREDIT_TO_LINKED_ACCOUNT (the only option)",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal; offering any other mode fails the step",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "No nominees sent (only the noNomineeDeclaration) and no video KYC on M-R",
+     "mode": "CHECK",
+     "exp": "your app stayed within the scheme",
+     "block": "CHECK_RESTRICTED"
+    }
+   ]
+  },
+  {
+   "id": "fail/document-resubmit",
+   "type": "e",
+   "rule": "R41",
+   "tpl": "doc_resubmit",
+   "group": "Shared · run once",
+   "name": "Document rejected, corrected without restarting",
+   "why": "guide Testing: on_action_required RESUBMIT_DOCUMENT, correction without reset; party.submit: re-submitted with corrections without restarting",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "DOC_RESUBMIT",
+    "KYC_CKYC_LOOKUP"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit (identity document unreadable)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState ACTION_REQUIRED, naming the unreadable document",
+     "block": "DOC_RESUBMIT"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType RESUBMIT_DOCUMENT, with the obliged party and a deadline",
+     "block": "DOC_RESUBMIT"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit (re-submitted with the corrected document)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: corrected document accepted; ApplicationState KYC_PENDING; nothing already collected is lost",
+     "block": "DOC_RESUBMIT"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    }
+   ]
+  },
+  {
+   "id": "refuse/ttl",
+   "type": "r",
+   "rule": "R43",
+   "tpl": "ttl",
+   "group": "Shared · run once",
+   "name": "Your app refuses a callback past its ttl",
+   "why": "FdEnvelope.ttl: arriving after its ttl is rejected with a PROTOCOL class error",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "TTL_INV"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change (ttl already lapsed)",
+     "mode": "WEBHOOK",
+     "exp": "your app rejects it with a PROTOCOL class error and does not apply the change",
+     "block": "TTL_INV"
+    }
+   ]
+  },
+  {
+   "id": "refuse/reserved-value",
+   "type": "r",
+   "rule": "R46",
+   "tpl": "reserved_val",
+   "group": "Shared · run once",
+   "name": "Your app rejects a reserved value",
+   "why": "guide Unsupported Values: reject with an ELIGIBILITY or PRODUCT class error, never ignore",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "RESV_INV"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_action_required (actionType PARTY_ACTION_PENDING, reserved in this release)",
+     "mode": "WEBHOOK",
+     "exp": "your app rejects it with an ELIGIBILITY or PRODUCT class error and does not act on it",
+     "block": "RESV_INV"
+    }
+   ]
+  },
+  {
+   "id": "fail/redelivery",
+   "type": "e",
+   "rule": "R47",
+   "tpl": "redeliver",
+   "group": "Shared · run once",
+   "name": "Booking webhooks redelivered five times, one deposit",
+   "why": "guide Testing: deliver on_deposit_booked and on_payment_status five times concurrently; one deposit, one row, one notification",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED",
+    "REDELIVER"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status (×5 concurrently, the same messageId as above)",
+     "mode": "WEBHOOK",
+     "exp": "one payment recorded; the original Ack replayed",
+     "block": "REDELIVER"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_deposit_booked (×5 concurrently, the same messageId as above)",
+     "mode": "WEBHOOK",
+     "exp": "one deposit, one portfolio row, one notification; the original Ack replayed",
+     "block": "REDELIVER"
+    }
+   ]
+  },
+  {
+   "id": "fail/blocked",
+   "type": "e",
+   "rule": "R48",
+   "tpl": "blocked",
+   "group": "Shared · run once",
+   "name": "Eligibility blocked, your app stops",
+   "why": "on BLOCKED the investor app must not continue the journey with this issuer",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_BLOCKED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome BLOCKED with no blockReason (some blocks cannot lawfully be explained)",
+     "block": "ELIG_BLOCKED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REJECTED",
+     "block": "ELIG_BLOCKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "No further journey call is made to this issuer for this application",
+     "mode": "CHECK",
+     "exp": "the journey ends at step 5",
+     "block": "ELIG_BLOCKED"
+    }
+   ]
+  },
+  {
+   "id": "kyc/standing",
+   "type": "m",
+   "rule": "R51",
+   "tpl": "kyc_standing",
+   "group": "Shared · run once",
+   "name": "KYC standing read before collecting documents",
+   "why": "kyc.status.read; an undetermined answer is not a negative one",
+   "blocks": [
+    "CONSENT",
+    "KYC_STANDING",
+    "KYC_UNDET_APP"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.status.read",
+     "mode": "SYNC",
+     "exp": "200; kycRecord HELD for the returning test investor, with validity and vkycRequired for this amount and tenure",
+     "block": "KYC_STANDING"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.status.read (issuer lookup forced unavailable)",
+     "mode": "SYNC",
+     "exp": "200; kycRecord UNDETERMINED, never NOT_HELD",
+     "block": "KYC_STANDING"
+    },
+    {
+     "who": "You",
+     "msg": "Your app does not treat UNDETERMINED as new to bank",
+     "mode": "APP",
+     "exp": "its next step is eligibility.check",
+     "block": "KYC_UNDET_APP"
+    }
+   ]
+  },
+  {
+   "id": "fail/refund-amount",
+   "type": "e",
+   "rule": "R54",
+   "tpl": "refund_amount",
+   "group": "Shared · run once",
+   "name": "Paid amount differs from the instruction, refund",
+   "why": "RefundTrigger AMOUNT_MISMATCH (guide: payment over-realised)",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY_OVER"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "Tester",
+     "msg": "The investor pays a different amount from the instructed one (test)",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; the realised amount differs from the instruction",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger AMOUNT_MISMATCH; RefundState COMPLETED, to the source account",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "PAY_OVER"
+    }
+   ]
+  },
+  {
+   "id": "fail/refund-eligibility",
+   "type": "e",
+   "rule": "R54",
+   "tpl": "refund_elig",
+   "group": "Shared · run once",
+   "name": "Not eligible after funding, refund",
+   "why": "RefundTrigger ELIGIBILITY_REJECTED_AFTER_FUNDING (guide: issuer rejection after funds moved)",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "ELIG_AFTER_FUND"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "After funding, the investor is found not eligible for the quoted customer category (a binding condition fails)",
+     "mode": "SETUP",
+     "exp": "the mock issuer forces it",
+     "block": "ELIG_AFTER_FUND"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "ELIG_AFTER_FUND"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger ELIGIBILITY_REJECTED_AFTER_FUNDING; RefundState COMPLETED, to the source account",
+     "block": "ELIG_AFTER_FUND"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "ELIG_AFTER_FUND"
+    }
+   ]
+  },
+  {
+   "id": "M-1/vkyc-rejected",
+   "type": "e",
+   "rule": "R55",
+   "tpl": "refund_vkyc",
+   "group": "Scheme M-1 · generated by the mock issuer",
+   "name": "Video KYC rejected after funding, refund",
+   "why": "RefundTrigger KYC_REJECTED_AFTER_FUNDING",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_CKYC_LOOKUP",
+    "ACCOUNT",
+    "NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "VKYC_REJECTED"
+   ],
+   "steps": [
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "You",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on M-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "You",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "You",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method CKYC_LOOKUP",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "kyc.assertion.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_assertion_submit: CKYC identifier accepted",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED",
+     "block": "KYC_CKYC_LOOKUP"
+    },
+    {
+     "who": "You",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "You",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees (role NOMINEE, allocations total 100) registered",
+     "block": "NOMINEE"
+    },
+    {
+     "who": "You",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "You",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Tester",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "Tester",
+     "msg": "Video KYC is rejected (test)",
+     "mode": "PAGE",
+     "exp": "tester completes it on the mock page",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus REJECTED after video KYC",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger KYC_REJECTED_AFTER_FUNDING; RefundState COMPLETED, to the source account",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "Mock issuer",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "VKYC_REJECTED"
+    }
+   ]
+  }
+ ]
+}

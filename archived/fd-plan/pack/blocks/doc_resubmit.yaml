@@ -1,0 +1,14 @@
+# blocks/doc_resubmit.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+DOC_RESUBMIT:
+  title: "Document rejected, corrected"
+  steps:
+    - action: party.submit
+      expect: "ApplicationState ACTION_REQUIRED, naming the unreadable document"
+      label: "identity document unreadable"
+    - action: on_action_required
+      expect: "actionType RESUBMIT_DOCUMENT, with the obliged party and a deadline"
+    - action: party.submit
+      expect: "corrected document accepted; ApplicationState KYC_PENDING; nothing already collected is lost"
+      label: "re-submitted with the corrected document"

@@ -1,0 +1,10 @@
+# blocks/elig_ntb.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+ELIG_NTB:
+  title: "Eligibility, new to bank"
+  steps:
+    - action: eligibility.check
+      expect: "EligibilityOutcome NTB_CONFIRMED"
+    - action: on_application_state_change
+      expect: "ApplicationState PARTY_PENDING"
