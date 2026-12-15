@@ -21,7 +21,7 @@ The runner, the mock's FD hook, the engine and the report then treat generated a
 | `@ondc/fd-contract` | `automation-fd-contract/` on `users/jainrisha/fd-plan-poc` at `7014317` (version `0.0.0`). Byte-identical to the 20 Nov snapshot `635544d`; upstream commit not yet recorded (P0-12) |
 | Spec | `automation-fd-contract/test/fixtures/ondc-fd-protocol.yaml`, `info.version: 0.1.4-draft` |
 | Mock (#43) | `feat/fd-workbench` `d0c2422` |
-| Report (#453) | `feat/fd-workbench` `68787ae` |
+| Report (#453) | `feat/fd-workbench` `68787ae`. **Not consistent with the fd-contract above:** its FD tests give 53 pass / 6 fail (`certification.test.ts`) against it, dominated by `fd_answer_times` (engine scenario 103) missing from the test's BOOKING plan. The mock (#43) passes 137/137. Which engine #453 targets is a blocker (DECISIONS open #9) |
 | ui-backend (#865) | `feat/fd-workbench` `d84710df` |
 | config-service (#943) | `feat/fd-workbench` `29f7113c` |
 | fd-gate (beckn-plugins #21) | `feat/fd-workbench` `78e800a` |
@@ -181,27 +181,42 @@ replay notice: today it sends only `Content-Type` (`fd-gate/replay.go:190–200`
 
 ## 6. Keys (*v2*, replaces v1 §6)
 
-All in **Redis DB 0** (the workbench cache the mock already reads as `cache0`). **Never DB 1:** DB 1 config entries are
-written without a TTL (`config-cache.ts:173`), and a DB 1 miss falls back to config-service (`:133`–`:160`), which does
-not know generated flows.
+All through the mock's **`cache0`** client: the workbench cache, Redis DB 0 by default (`REDIS_DB_0`,
+`src/container/implementations/main.ts`). **Never `cache1`** (DB 1 by default, `REDIS_DB_1`): its config entries are
+written without a TTL (`config-cache.ts:173`; `cache/redis-cache.ts:41–44`), and a miss there falls back to
+config-service (`:133`–`:160`), which does not know generated flows.
 
-| Key | Value | TTL | Writer → reader |
-|---|---|---|---|
-| `FD_SESSION::<sessionId>` | `{ h12, declarationSha }` | 172800 s, set with `NX` | `/fd/flows` → `/fd/flows` (idempotency, 409) |
-| `FD_FLOWS::<h12>` | hash: `flowId → MockRunnerConfig` | 172800 s, `EXPIRE` refreshed on every bind | `/fd/flows` → config-cache (H2) |
-| `FD_DECL::<h12>` | `{ declaration, role, version, packSha, tableHash }` | as `FD_FLOWS` | `/fd/flows` → H2 regenerate-on-miss |
+**Only the existing cache interface** (`automation-mock-playground-service/src/cache/redis-cache.ts`: `get`, `set(key,
+value, ttlSeconds)`, `setIfAbsent(key, value, ttlMs)`, `exists`, `delete`) is used. It has no hash or `EXPIRE`
+operations, and changing it would touch Vidit's shared cache layer, which is not a hook point. So every key is a plain
+string key with its own TTL. (Corrected 15 Dec from a hash with `EXPIRE` refresh: validation report VR-03.)
+
+| Key | Value | TTL | Written with | Writer → reader |
+|---|---|---|---|---|
+| `FD_FLOW::<h12>::<flowId>` | one `MockRunnerConfig` (JSON) | 172800 s | `set(…, 172800)` | `/fd/flows` → config-cache (H2) |
+| `FD_DECL::<h12>` | `{ declaration, role, version, packSha, tableHash }` | 172800 s | `set(…, 172800)` | `/fd/flows` → H2 regenerate-on-miss |
+| `FD_SESSION::<sessionId>` | `{ h12, declarationSha }` | 172800 s | `setIfAbsent(…, 172800000)` (`SET … PX … NX`) | `/fd/flows` → `/fd/flows` (idempotency, 409) |
 | session `capabilityDeclaration` | the declaration, **flat** (§7) | session | ui-backend → report-service (`FD_DECLARATION_KEY`, report `constants.ts:47`) |
 | session `subscriberId` | registry subscriber id | session | ui-backend → engine |
 | session `fdPlan`, `fdHashes` | §5 `plan`, `hashes` | session; also on the Mongo session record | ui-backend → report, UI |
 
 **Why `FD_DECL`:** the runner's non-playground path loads configs without a session id
 (`config-cache.ts:337–342` calls `getMockRunnerConfig(domain, version, flowId, usecaseId)`). Regenerating after a lost
-`FD_FLOWS` entry must therefore work from the flow id alone: `h12` → `FD_DECL::<h12>` → generate. Generation is
-deterministic, so the same ids come back.
+`FD_FLOW` entry must therefore work from the flow id alone: `h12` (the second `~` field of the id, §8) →
+`FD_DECL::<h12>` → generate. Generation is deterministic, so the same ids come back. If `FD_DECL` is also gone, H2 fails
+that flow with "generated flow expired; start a new session". Beckn and fixed FD flows are unaffected.
 
-**Bind algorithm:** `SET FD_SESSION::<sid> {h12, declarationSha} NX EX 172800`. If it was set: store `FD_FLOWS` and
-`FD_DECL` (or refresh their TTL if they already exist) and return 200. If not set: read it; same `declarationSha` →
-refresh TTLs, return the stored result (200); different → 409.
+**Bind algorithm** (content first, then the bind; corrected 15 Dec, validation report VR-04):
+
+1. Generate, then write every `FD_FLOW::<h12>::<flowId>` and `FD_DECL::<h12>` with `set(…, 172800)`. These keys are
+   content-addressed, so writing them again is harmless and also refreshes their TTL when another session shares them.
+2. `setIfAbsent(FD_SESSION::<sid>, {h12, declarationSha}, 172800000)`.
+3. If it was set: return 200. If not: read it. Same `declarationSha` → 200 with the same result (its flows are already
+   stored, by step 1 of whichever call won). Different → 409.
+
+Because the flows are stored before any session can point at them, a session never names a flow that isn't stored yet.
+
+**Rollback** relies on the TTL. Do not delete with `deletePattern`, which runs `KEYS` on the shared Redis.
 
 ## 7. Declaration v1 (*v2*, replaces v1 §7)
 
@@ -214,7 +229,8 @@ interface FdDeclarationV1 extends CapabilityDeclaration {
   declarationVersion: 1;
   role: "DEPOSIT_ISSUER" | "INVESTOR_APP";
   actionGroups: string[];                  // top level — the report and certificationPlan read it here
-  capabilities: Record<string, unknown>;   // ParticipantCapabilities: etbCheckSupported, slaCommitments, fieldConstraints, …
+  capabilities: Record<string, unknown>;   // ParticipantCapabilities: etbCheckSupported, slaCommitments, fieldConstraints,
+                                           // servicingActionsSupported (= union of the schemes' lists, see below), …
   regulatoryLicence?: Record<string, unknown>;
   schemes?: {                              // issuer only: spec Scheme + SchemeCapabilities, flow-shaping fields only
     schemeId: string;
@@ -227,15 +243,30 @@ interface FdDeclarationV1 extends CapabilityDeclaration {
 
 **Why flat:** the report reads `actionGroups` only from the top level (`plan.ts:81–110`) and raises no problem for an
 object without it. A nested `{participant:{actionGroups…}}` declaration is then planned as BOOKING-only. Proven with
-the report's code at `68787ae` and the engine at `7014317`: nested gives the wrong plan for 5 of the 6 golden
-declarations, flat gives the right plan for all 6 (change register, evidence E-4). The approved generator's own golden
-declarations are nested, so the writer converts them.
+the report's code at `68787ae` and the engine at `7014317`: all 6 golden declarations in the nested shape are planned
+BOOKING-only (wrongly for 5), while the flat shape gets the declared action groups for all 6 (DECISIONS evidence). The
+approved generator's own golden declarations are nested, so the writer converts them.
 
-`declarationSha` = sha256 of the JCS form of the stored declaration.
+**Servicing actions at participant level** (added 15 Dec, validation report VR-02). The engine's plan reports a
+declaration problem, which blocks certification, when `SERVICING` is declared but
+`capabilities.servicingActionsSupported` is empty (`automation-fd-contract/src/scenarios.ts:1351–1352`). With the flat
+shape this fired for golden G1 and G3, whose servicing actions are listed per scheme only. The spec has the field at
+both levels: `ParticipantCapabilities.servicingActionsSupported` (optional, `ondc-fd-protocol.yaml:4657`) and
+`SchemeCapabilities.servicingActionsSupported` (required, `:5493`), and `servicing_request_create` says the scheme
+level is where an issuer declares them (`:2584`). **Rule:** the writer sets the participant-level list to the union of
+the schemes' lists, and leaves each scheme's list unchanged. Open with Vidit and the spec owners: whether the engine
+should read the scheme level (DECISIONS open #13).
+
+**Declaration checks added by v2:** `actionGroups` must be present and non-empty (otherwise 422). The engine would
+silently plan BOOKING.
+
+`declarationSha` = sha256 of the JCS form of the stored declaration (after the servicing union is applied).
 
 ## 8. Flow ids (*v2*, replaces v1 ids)
 
-`fd~<h12>~<rule>~<variant>`. Allowed characters `[A-Za-z0-9._~-]`; anything else in a scheme id is replaced by `-`.
+`fd~<h12>~<rule>~<variant>`. `~` is only the separator: the fields use `[A-Za-z0-9._-]`, and any other character
+in a scheme id (including `~`) is replaced by `-`. H2 takes `h12` as the second `~` field. (Corrected 15 Dec: the
+earlier character set allowed `~` inside fields; validation report VR-07.)
 
 `h12` = the first 12 hex digits of `sha256(declarationSha | role | packSha | tableHash | flowgenVersion)`.
 
@@ -255,11 +286,23 @@ through them.
 
 ## 10. Investor-app schemes (*v2*)
 
-An investor app declares no schemes. The generator uses the engine's fixture schemes from `defaultFixtures()`
-(`automation-fd-contract/src/fixtures/index.ts:588`), the ones the mock's engine actually serves (it is created
-without a `fixtures` option). At the baseline these are `SCH-EXBANK-REGULAR-001` (`vkycSequencing: AFTER_FUNDING`) and
-`SCH-EXFIN-PUBLIC-002` (`BEFORE_FUNDING`). The generator's own M-1, M-2, M-R are dropped. A "nothing optional" scheme
-(the old M-R) needs a fixture in fd-contract (decision D-3).
+An investor app declares no schemes. The generator uses the engine's fixtures from `defaultFixtures()`
+(`automation-fd-contract/src/fixtures/index.ts:588`), since the mock's engine is created without a `fixtures` option.
+The generator's own M-1, M-2, M-R are dropped.
+
+**Only schemes the mock issuer can quote count** (corrected 15 Dec, validation report VR-01). A scheme is bookable
+through the mock only if:
+
+- it belongs to the home issuer, which the engine re-homes to the workbench identity (`engine/kit.ts:70–81`;
+  `homeIssuer: "fd.examplebank.in"`, `fixtures/index.ts:497`); and
+- it has a rate card and price points, because quotes are priced only from those (`engine/pricing.ts:60–80`; otherwise
+  "no … rate").
+
+At the baseline that is **one scheme: `SCH-EXBANK-REGULAR-001`** (`vkycSequencing: AFTER_FUNDING`). `SCH-EXFIN-PUBLIC-002`
+(`BEFORE_FUNDING`) belongs to another issuer and has no rate card. It can be read through discovery but not quoted.
+So for an investor app under test, video KYC **before** funding and the "nothing optional" case (the old M-2 and M-R)
+are **not runnable** until fd-contract adds home-issuer fixtures with rate cards and price points for them (DECISIONS
+open #14). Until then the plan lists them as gaps.
 
 ## 11. Internal headers and routes (exist — do not change)
 
@@ -276,7 +319,7 @@ accepts any call when `PWB_INTERNAL_KEY` is unset, logging only a warning (`gate
 | # | File (Vidit's branch) | Our change |
 |---|---|---|
 | H1 | `automation-mock-playground-service/src/routes/fdRoutes.ts` | Router-level auth middleware; register `POST /flows` |
-| H2 | `automation-mock-playground-service/src/service/cache/config-cache.ts` | In `getMockRunnerConfig`, one `else if (isFdDomain(domain) && isGeneratedFlowId(flowId))` between the `PLAYGROUND-FLOW` branch (88–129, which reads DB 0) and the DB 1 branch (130+). It reads `FD_FLOWS::<h12>` (regenerating from `FD_DECL::<h12>` on a miss), never writes DB 1, then falls through to his FD URI rewrite (212). **Needs Vidit's agreement (D-2):** v1 put it inside his `isFdDomain` branch, which runs after the DB 1 read |
+| H2 | `automation-mock-playground-service/src/service/cache/config-cache.ts` | In `getMockRunnerConfig`, one `else if (isFdDomain(domain) && isGeneratedFlowId(flowId))` between the `PLAYGROUND-FLOW` branch (88–129, which reads `cache0`) and the `cache1` branch (130+). It reads `FD_FLOW::<h12>::<flowId>` from `cache0` (regenerating from `FD_DECL::<h12>` on a miss), never writes `cache1`, then falls through to his FD URI rewrite (212). **Needs Vidit's agreement (D-2):** v1 put it inside his `isFdDomain` branch, which runs after the DB 1 read |
 | H3 | `automation-frontend/backend/src/services/sessionService.ts` | `createSessionService` FD branch |
 | H4 | `automation-report-service/src/fd/plan.ts` | `availableFlows` and the plan-flow lookup through `fd.scenarioIds` |
 | H5 | `automation-beckn-plugins/fd-transport/transport.go` | Signature-break directive (P6) |
@@ -286,4 +329,5 @@ accepts any call when `PWB_INTERNAL_KEY` is unset, logging only a warning (`gate
 | Date | Change |
 |---|---|
 | 2026-12-15 | **v2 draft** (not signed): §3 step scripts are `to_pwb.py` constants, expects are data; §4 converted UI entries; §5 auth, caps, status codes; §6 DB 0 keys with `FD_SESSION`, `FD_FLOWS::<h12>`, `FD_DECL`; §7 flat declaration; §8 content-addressed ids; §9 engine plan as the coverage authority and H4 before H3; §10 fixture schemes; §12 H2 placement. Baseline §0 |
+| 2026-12-15 | **v2 draft, corrections** after the independent validation (https://claude.ai/artifact/Y8X2fZba6n8QqU7z86cbtL): §6 plain string keys `FD_FLOW::<h12>::<flowId>`, `FD_DECL::<h12>`, `FD_SESSION::<sid>` through the existing cache interface, content written before the bind, no `deletePattern` rollback, `cache0`/`cache1` naming (VR-03, VR-04, VR-10); §7 participant `servicingActionsSupported` = union of schemes', `actionGroups` required (VR-02); §8 `~` reserved as separator (VR-07); §10 only `SCH-EXBANK-REGULAR-001` is bookable through the mock (VR-01); §0 report #453 vs fd-contract mismatch (VR-05) |
 | 2026-12-15 | v1 draft. Directives moved onto Vidit's existing `fdScenario`; L3 as generated `validate` scripts (superseded by v2 §3). |

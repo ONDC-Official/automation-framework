@@ -43,8 +43,8 @@ approved pack (map, skeletons, blocks) ─┘   drop       fire on    expand,   
 ```
 
 > **Pending SEAM-CONTRACT v2 (draft, 15 Dec):** stages 5 and 7 below describe v1. In v2 the step `validate` is
-> `to_pwb.py`'s constant and expects are data on the UI entry (§3, §4), flows are stored under `FD_FLOWS::<h12>` in DB 0
-> (§6), and ids are content-addressed (§8). See [SEAM-CONTRACT.md](SEAM-CONTRACT.md).
+> `to_pwb.py`'s constant and expects are data on the UI entry (§3, §4), flows are stored as `FD_FLOW::<h12>::<flowId>` keys in
+> the mock's `cache0` (§6), and ids are content-addressed (§8). See [SEAM-CONTRACT.md](SEAM-CONTRACT.md).
 
 - Stages 1–4 and 6: the approved engine, ported as is.
 - Stage 5: writes each step's `mock.defaultPayload.fdScenario` (directive table in
@@ -94,7 +94,7 @@ appears. Full wording: `archived/fd-plan/PLAN.md` § "Machine checks".
 |---|---|---|
 | Action names | dotted → underscore (`application.confirm` → `application_confirm`); all 40 block actions exist in 0.1.4 | blocks |
 | `nominationSupported` | became the `nomination` object (`maxNominees`, `modesSupported`…) | 4 skeletons (8 conditions), block `nom_refused`, rules R28, R39 |
-| `vkycSequencing` | **not new** (corrected 15 Dec): `EITHER` and `NOT_REQUIRED` are both in 0.1.2 already (`archived/fd-swagger/swagger.json:6982–6988`) and in 0.1.4. Skeletons test only `BEFORE_FUNDING` / `AFTER_FUNDING`, so an `EITHER` scheme gets **no video-KYC block** (a gap in the approved generator) and `NOT_REQUIRED` gets none (as intended). The engine treats `EITHER` as video KYC (`automation-fd-contract/src/engine/issuer.ts:944`) and `NOT_REQUIRED` as not required (`:1394`) | `skeletons.yaml` lines 15, 34 — **decision open** (DECISIONS #4) |
+| `vkycSequencing` | **not new** (corrected 15 Dec): `EITHER` and `NOT_REQUIRED` are both in 0.1.2 already (`archived/fd-swagger/swagger.json:6982–6988`) and in 0.1.4. Skeletons test only `BEFORE_FUNDING` / `AFTER_FUNDING`, so an `EITHER` scheme gets **no video-KYC block** (a gap in the approved generator) and `NOT_REQUIRED` gets none (which matches the engine, `issuer.ts:1394`; the decision is still open, DECISIONS #4). The engine treats `EITHER` as video KYC (`automation-fd-contract/src/engine/issuer.ts:944`) and `NOT_REQUIRED` as not required (`:1394`) | `skeletons.yaml` lines 15, 34 — **decision open** (DECISIONS #4) |
 | `ttl` | moved from the envelope to the context | block `ttl_iss`, rule R43 |
 | New in 0.1.4 | `PARTIAL_WITHDRAWAL` (R35 needs a block chain), lock-in, deposit insurance | new blocks |
 | Unused routes | requests `deposit_accrual_read`, `portfolio_query`, `quote_read`; webhooks `on_grievance_status`, `sla_escalation` | new blocks or documented as gaps |
