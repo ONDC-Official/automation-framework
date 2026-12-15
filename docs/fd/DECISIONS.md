@@ -7,6 +7,7 @@ disagree or are silent, record both quotes. Newest first within each table.
 
 | Date | Decision | Why | Source |
 |---|---|---|---|
+| 2026-12-15 | The flow generator is its own package, `@ondc/fd-flowgen`, in its own repo (not inside `@ondc/fd-contract`). Until the org repo exists it lives as a local git repo beside this one | Separate merge, release and owner; keeps Vidit's engine package unchanged. The build plan contradicted itself on this (fd-contract in its overview, `@ondc/fd-flowgen` in its repo table) | Plan owner (settles open #1) |
 | 2026-12-15 | A generated flow is written in exactly the shape `to_pwb.py` writes (runner config + `flows/index.yaml` entry) | Runner, mock hook, engine and report then need no change for generated flows | SEAM-CONTRACT §1, §4 |
 | 2026-12-15 | Directives go in the step's `mock.defaultPayload.fdScenario` (Vidit's D-4), mostly as `userInputs`; no new engine API | Vidit's mock already reads it (`fdScenarioOf`) and the engine already accepts `userInputs` and scenario fields | `automation-fd-contract/src/engine/scenario.ts`, `README.md` |
 | 2026-12-15 | Structured expects (L3) become each step's generated `validate` script | Uses the runner's own validate hook after the engine's observe; no hook point needed | `fd/incoming.ts` runs observe before validate |
@@ -24,7 +25,7 @@ disagree or are silent, record both quotes. Newest first within each table.
 
 | # | Question | Recommendation | Owner |
 |---|---|---|---|
-| 1 | Generator package: own package `@ondc/fd-flowgen` (own repo) or inside `@ondc/fd-contract`? | Own package: separate merge, release and owner | Vidit + us |
+| 1 | ~~Generator package location~~ **Decided 15 Dec:** own package `@ondc/fd-flowgen` (see Decided). Still to do: create the org repo (needs an org admin) | — | plan owner |
 | 2 | Bases of 3 PRs: validation-compiler → `package`, api-service-generator → `npx-generator-10-april`, frontend → `main-org-backup`. Are these the deploying branches? | Ask repo owners | Vidit |
 | 3 | Who commits fixes our run found in his PRs? | He commits; we send patches as review comments | Vidit |
 | 4 | `vkycSequencing` `EITHER` **and `NOT_REQUIRED`** (both already in 0.1.2: `archived/fd-swagger/swagger.json:6982–6988`; corrected 15 Dec, earlier text said `EITHER` was new in 0.1.4): skeletons only test BEFORE/AFTER_FUNDING (`skeletons.yaml:15,34`), so neither value gets a video-KYC block. Engine at `7014317`: `EITHER` is a video-KYC case (`issuer.ts:944`), `NOT_REQUIRED` sets `vkycRequired=false` (`issuer.ts:1394`) | `EITHER`: generate both variants. `NOT_REQUIRED`: no video-KYC block. Confirm against the guide (`/fd-spec-check`) | us; check guide |
