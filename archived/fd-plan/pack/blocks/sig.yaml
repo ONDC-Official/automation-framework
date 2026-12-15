@@ -1,0 +1,10 @@
+# blocks/sig.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+SIG:
+  title: "Broken signature"
+  steps:
+    - action: quote.request
+      expect: "ErrorResponse, class PROTOCOL: the signature does not verify"
+      label: "signature broken on purpose"
+      expectIsWhole: true

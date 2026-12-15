@@ -1,0 +1,8 @@
+# blocks/svc_preclosed.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+SVC_PRECLOSED:
+  title: "Preclosed"
+  steps:
+    - action: on_lifecycle_event
+      expect: "eventType PRECLOSED; payout equals the preview"

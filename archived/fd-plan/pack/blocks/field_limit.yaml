@@ -1,0 +1,13 @@
+# blocks/field_limit.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+FIELD_LIMIT:
+  title: "Keep to a field limit"
+  steps:
+    - action: discovery.capability.read
+      expect: "fieldConstraints include {field} maxLength {max}"
+    - tester: "Enter an address line longer than {max} characters"
+    - app: "Your app asks the investor to shorten it"
+      expect: "no silent truncation"
+    - action: party.submit
+      expect: "{field} within {max} characters, as the investor re-entered it"

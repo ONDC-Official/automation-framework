@@ -1,0 +1,9 @@
+# blocks/pw_holding.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+PW_HOLDING:
+  title: "Inside holding period"
+  steps:
+    - action: servicing.request.create
+      expect: "typed error: inside the {hold} minimum holding period"
+      label: "requestType PREMATURE_FULL_WITHDRAWAL"

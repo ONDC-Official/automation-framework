@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FD workbench build scope</title>
+<meta name="claude:search" content="Build scope for adding the Fixed Deposit protocol to the ONDC Protocol Workbench: which existing files change, the new FD service's file tree with what each file does, a ten-step development plan with exit tests, and how the nginx ingress route is added locally and live. A datasheet-style engineering page with a step-by-repo grid, clickable steps and a filterable file tree.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d12,#e8ecf8);--mute:light-dark(#566078,#9ba5bf);--cob:light-dark(#1240e0,#7d97ff);--pale:light-dark(#eef2ff,#131a35);--rule:light-dark(#d6dbe8,#283050);--card:light-dark(#fff,#0f1427);--ok:light-dark(#0a7a45,#4fd394);--bad:light-dark(#b42318,#ff8a80);--warn:light-dark(#8a5a00,#ffc46b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px);font-weight:600}
+h2{font-size:clamp(24px,2.6vw,32px);font-weight:600;margin-bottom:10px}
+h3{font-size:19px;font-weight:600;margin:22px 0 8px}
+p{max-width:72ch;margin:0 0 12px}
+a{color:var(--cob)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.top{background:#1240e0;color:#fff}
+.top a{color:#fff}
+.top p{color:#dfe6ff;font-size:17px}
+.lede{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start;margin-top:18px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.25);margin-top:16px}
+.figs div{background:#1240e0;padding:12px 14px}
+.figs b{display:block;font:600 34px/1 "Space Grotesk",sans-serif}
+.figs span{font-size:14px;color:#dfe6ff}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav .in{display:flex;gap:4px;overflow-x:auto;padding:6px max(5vw,16px)}
+nav a{flex:none;padding:10px 12px;text-decoration:none;color:var(--ink);font-weight:500;font-size:15px;border-radius:6px}
+nav a:hover{background:var(--pale)}
+@media(max-width:900px){nav{position:static}}
+/* step grid */
+.grid{background:#fff;color:#0b0d12;border-radius:8px;padding:12px;overflow-x:auto}
+:root[data-theme=dark] .grid{background:#0f1427;color:#e8ecf8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .grid{background:#0f1427;color:#e8ecf8}}
+.gt{display:grid;grid-template-columns:minmax(110px,2.2fr) repeat(5,minmax(34px,1fr));gap:3px;min-width:340px}
+.gt>div{font-size:13px;padding:6px 4px}
+.gh{font-weight:600;text-align:center;align-self:end}
+.gs{font-weight:500;cursor:pointer;border:0;background:none;text-align:left;font:500 14px/1.25 Inter,sans-serif;color:inherit;padding:6px 4px;min-height:36px}
+.gs:focus-visible,.chip:focus-visible,summary:focus-visible{outline:2px solid var(--cob);outline-offset:2px}
+.gc{border-radius:4px;background:light-dark(#eef2ff,#182046)}
+.gc.on{background:#1240e0}
+:root[data-theme=dark] .gc.on{background:#7d97ff}
+.gc.ext{background:repeating-linear-gradient(135deg,#1240e0 0 5px,transparent 5px 9px)}
+.gnote{font-size:13px;margin-top:8px;color:light-dark(#566078,#9ba5bf)}
+/* sections */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.box{border:1px solid var(--rule);border-radius:8px;padding:14px 16px;background:var(--card)}
+.box h3{margin-top:0}
+ul{margin:0 0 10px;padding-inline-start:20px}
+li{margin:3px 0}
+.muted{color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;background:var(--pale)}
+td code{font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:10px;white-space:nowrap}
+.NEW{background:light-dark(#dff6e9,#0f3324);color:var(--ok)}
+.EDIT{background:light-dark(#fff1d6,#3a2a07);color:var(--warn)}
+.COPY{background:var(--pale);color:var(--cob)}
+.GEN{background:light-dark(#f0e8ff,#2a1c4a);color:light-dark(#5b2bb5,#c3a8ff)}
+.st{display:inline-block;font:600 12px/1 Inter,sans-serif;padding:4px 6px;border-radius:4px;background:var(--pale);color:var(--cob);white-space:nowrap}
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.chip{border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:18px;padding:8px 13px;font:500 14px Inter,sans-serif;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--cob);color:#fff;border-color:var(--cob)}
+:root[data-theme=dark] .chip[aria-pressed=true]{color:#0a0d18}
+/* tree */
+.tree{font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid var(--rule);border-radius:8px;background:var(--card)}
+.tr{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;gap:4px 14px;padding:5px 12px;border-bottom:1px solid var(--rule);align-items:baseline}
+.tr:last-child{border-bottom:0}
+.tr.dir{background:var(--pale);font-weight:600}
+.tr .p{white-space:pre}
+.tr .w{font:14px/1.45 Inter,sans-serif;color:var(--mute)}
+.tr.dim{opacity:.28}
+@media(max-width:640px){.tr{grid-template-columns:minmax(0,1fr) auto}.tr .w{grid-column:1/-1;grid-row:2}.tr .p{white-space:pre-wrap}}
+/* steps */
+.steps{display:grid;gap:10px}
+details.s{border:1px solid var(--rule);border-radius:8px;background:var(--card)}
+details.s>summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px}
+details.s>summary::-webkit-details-marker{display:none}
+details.s[open]>summary{border-bottom:1px solid var(--rule)}
+.sn{font:600 22px/1 "Space Grotesk",sans-serif;color:var(--cob);width:1.6em}
+.sg{font-weight:600}
+.sg small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.sz{font-size:13px;color:var(--mute);white-space:nowrap}
+.sb{padding:12px 16px 4px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 24px}
+.sb h4{margin:6px 0 4px;font-size:14px;font-weight:600;color:var(--mute)}
+.exit li{list-style:"✓  "}
+.block{color:var(--bad)}
+.lane{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:12px 0 4px}
+.lane div{border-left:3px solid var(--cob);padding:4px 10px;font-size:15px}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:860px){.lede{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+  <div class="in">
+    <h1>FD workbench build scope</h1>
+    <div class="lede">
+      <div>
+        <p>Fixed Deposit (FD v0.1.2) comes to the Protocol Workbench as <b>one new service, <code>automation-fd-service</code></b>, plus small, additive changes to three existing repos. Nothing in the Beckn path changes. We build it in ten steps; every step ends with something that runs and a test that proves it. Steps 0–8 are built and tested locally; step 9 takes it live.</p>
+        <p>The flow generator, the protocol pack and the golden flows already exist in <code>fd-plan/</code>: step 1 copies the pack, and step 2 ports the generator and must reproduce the 207 signed golden flows step for step.</p>
+        <div class="figs" id="figs"></div>
+      </div>
+      <div class="grid" aria-label="What each step touches">
+        <div class="gt" id="gt"></div>
+        <div class="gnote">Filled: the step changes that place. Striped: work by a team outside this repo (ingress, registry, NP Portal). Click a step to open it below.</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav><div class="in scroll">
+  <a href="#scope">In and out of scope</a>
+  <a href="#existing">Existing components</a>
+  <a href="#tree">New service files</a>
+  <a href="#steps">Development steps</a>
+  <a href="#infra">Config and infrastructure</a>
+  <a href="#ingress">Ingress (nginx)</a>
+  <a href="#open">Open questions</a>
+</div></nav>
+
+<section class="band" id="scope"><div class="in">
+  <h2>In scope: a new FD path beside Beckn</h2>
+  <p>The FD Service holds the nine components of the plan (Session Manager, Capability Intake, Flow Builder, FD Edge, Mock Engine, Message Recorder, Flow Runner, Outbound Worker, Certification) as folders of one Node.js + TypeScript service. It reuses the workbench's login, UI, database service, Redis and tracing. Architecture and its reasons: the plan page and PLAN.md; per-component detail with one request followed through: the component build guide.</p>
+  <div class="two">
+    <div class="box"><h3>We build</h3><ul id="inl"></ul></div>
+    <div class="box"><h3>We do not build or touch</h3><ul id="outl"></ul></div>
+  </div>
+</div></section>
+
+<section class="band" id="existing" style="background:var(--pale)"><div class="in">
+  <h2>Existing components: additive changes only</h2>
+  <p>Every path below was checked in this repo on 2026-12-13. <span class="tag NEW">NEW</span> is a new file, <span class="tag EDIT">EDIT</span> changes an existing one; no Beckn file changes behaviour.</p>
+  <div id="ex"></div>
+</div></section>
+
+<section class="band" id="tree"><div class="in">
+  <h2>New service: <code>automation-fd-service</code></h2>
+  <p>A new submodule next to the others, built the way <code>automation-mock-playground-service</code> is (Express, a <code>ServiceContainer</code>, Zod, ioredis, pino, <code>IQueueService</code>). Its queue, res-utils and lint rules are <b>copied</b>, not imported, so a change in the Beckn mock cannot break FD. One folder per component; unit tests sit beside each file as <code>*.test.ts</code>.</p>
+  <p><span class="tag NEW">NEW</span> we write it · <span class="tag COPY">COPY</span> copied from the Beckn mock or <code>fd-plan/</code> · <span class="tag GEN">GEN</span> generated by a script. Pick a step to see the files it adds.</p>
+  <div class="chips" id="tc"></div>
+  <div class="tree" id="tt"></div>
+</div></section>
+
+<section class="band" id="steps" style="background:var(--pale)"><div class="in">
+  <h2>Ten steps, each one runnable</h2>
+  <p><b>Build and test locally first; go live only at the end.</b> Steps 0–8 run entirely on docker compose, with fakes for the registry, NP Portal and participants, plus the local nginx gateway. Step 9 connects the real ingress, registry and NP Portal once everything passes. Steps 0–2 need nothing from outside and can start now. Two backend developers and one frontend developer can run in parallel lanes:</p>
+  <div class="lane">
+    <div><b>Backend A</b> · 0 → 1 → 4 → 5 → 7</div>
+    <div><b>Backend B</b> · 2 (from day one) → 3 → 8</div>
+    <div><b>Frontend</b> · 3 (against a stub) → 6 → 8's view</div>
+  </div>
+  <p class="muted">Size: S about a week, M two to three, L four or more, for one developer. A rough guide for planning, not an estimate anyone signed.</p>
+  <div class="steps" id="st"></div>
+</div></section>
+
+<section class="band" id="infra"><div class="in">
+  <h2>Config and infrastructure</h2>
+  <div class="two">
+    <div>
+      <h3>fd-service environment (<code>docker-env/fd-service.env</code>)</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Variable</th><th>Value or source</th><th>Read by</th></tr></thead><tbody id="envt"></tbody></table></div>
+    </div>
+    <div>
+      <h3>Redis (DB 2, prefix <code>fd:</code>)</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Key</th><th>Owner</th><th>Lifetime</th></tr></thead><tbody id="redt"></tbody></table></div>
+      <h3>MongoDB, through the DB Service</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Collection</th><th>Written by</th><th>Step</th></tr></thead><tbody id="mont"></tbody></table></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="ingress" style="background:var(--pale)"><div class="in">
+  <h2>Ingress: how participants' servers reach FD Edge</h2>
+  <p>We build and test against the local copy first; the live route is the last thing switched on. The public ingress is the nginx in front of the hosted workbench: the one public address other companies' servers call. Today it sends Beckn calls to the api-service. FD needs one more path on it, <code>/fd/</code> → FD Service, so an investor app's or issuer's server can reach FD Edge (hops 1–3). Only incoming traffic uses it; the mocks' callbacks go out directly to the participant. The live config is not in this repo. This repo has a local copy of the live routing, generated by <code>scripts/build-api-service.sh</code>.</p>
+  <div class="two">
+    <div class="box">
+      <h3>Local: we change it (step 4)</h3>
+      <ol>
+        <li>In <code>scripts/build-api-service.sh</code>, add the block below inside <code>server { … }</code>, above <code>location /</code>. The config is written from a shell heredoc, so every <code>$</code> is written <code>\$</code> there.</li>
+        <li>Run the script again: it rewrites <code>api-service/nginx/default.conf</code> and <code>docker-compose.api.yml</code>.</li>
+        <li><code>docker compose -f docker-compose.yml -f docker-compose.api.yml up -d --build</code>. The gateway listens on <b>3032</b>: <code>POST http://localhost:3032/fd/&lt;sessionId&gt;/v0.1/…</code> reaches FD Edge.</li>
+        <li>Check: the sha256 of the body sent equals the one FD Edge logs.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h3>Live: the deployment team changes it (ask in step 4, live in step 9)</h3>
+      <ol>
+        <li>Find who runs the hosted workbench's nginx (open question below).</li>
+        <li>Ask first whether <code>/fd/</code> is free on the public host. The browser calls the UI Backend's <code>/fd/*</code> at <code>VITE_BACKEND_URL</code>; if that is the same host at the root, the participant route becomes <code>/fd-edge/</code>.</li>
+        <li>Send them the block below with their FD Service address, and the three rules: body untouched, <code>Authorization</code> kept, bodies up to 1 MB.</li>
+        <li>If the same nginx also fronts the UI Backend: buffering off on its events route (<code>/fd/sessions/:id/events</code>), or live progress freezes until the run ends.</li>
+        <li>Check on staging (step 9): a signed request through the ingress passes L0.</li>
+      </ol>
+    </div>
+  </div>
+  <h3>The block</h3>
+  <p><button class="chip" id="cpy" type="button">Copy</button> <span class="muted" id="cpym"></span></p>
+<pre class="box" id="ngx"><code># FD: participants' requests, callbacks and webhooks → FD Edge
+location /fd/ {
+    proxy_pass            http://fd-service:3000;   # no trailing slash: /fd/... passes unchanged
+    proxy_http_version    1.1;
+    proxy_set_header      Host              $host;
+    proxy_set_header      X-Real-IP         $remote_addr;
+    proxy_set_header      X-Forwarded-For   $proxy_add_x_forwarded_for;
+    client_max_body_size  1m;                       # FD Edge's own limit
+}</code></pre>
+  <p class="muted">Why nothing more: nginx passes the request body through as it came. The FD signature covers those exact bytes, so the one thing to avoid is anything that rewrites the body on this path (body filters, Lua, re-encoding).</p>
+</div></section>
+
+<section class="band" id="open"><div class="in">
+  <h2>Open questions, and the step each one blocks</h2>
+  <p>None blocks steps 0–3. Each has a working default so the build doesn't wait; the default is what we build until the answer comes.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Question</th><th>Blocks</th><th>Until answered we</th><th>Who decides</th></tr></thead><tbody id="opt"></tbody></table></div>
+</div></section>
+
+<footer class="band"><div class="in">
+  Source of truth: the FD developer guide (fd-ten-eta.vercel.app/docs) and <code>fd-swagger/swagger.json</code>. Decisions: <code>fd-plan/PLAN.md</code>. This page: <code>fd-plan/scope/index.html</code>.
+</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+/* ---------- steps ---------- */
+// t: places touched [fd-service, ui-backend, ui-frontend, automation-db, infra]; 1 = this repo, 2 = outside team
+const STEPS=[
+ {n:0,g:'Service skeleton',d:'Repo, stack copied from the Beckn mock, runs in compose',sz:'S',t:[1,0,0,0,1],
+  b:['New submodule automation-fd-service','Copy queue/, res-utils, lint rules, logger setup','env.ts (Zod), container.ts, server.ts, /health and /metrics','Redis client on DB 2 with the fd: prefix','RabbitMQ in docker-compose (vhost /fd) and the fd-service entry'],
+  dep:['Nothing'],x:['docker compose up fd-service → GET /health 200','A test job goes through RabbitMQ and through the in-memory queue','lint, type-check and jest pass in CI']},
+ {n:1,g:'Protocol pack and validation library',d:'Pack loader, crypto, L0, L1, L2 and DV checks',sz:'L',t:[1,0,0,0,0],
+  b:['Copy fd-plan/pack → protocol/0.1.2/ with pack.lock','pack/: loader, op index, Ajv compile, self-check','Types generated from openapi.yaml','crypto/: JCS, BLAKE2b-512 digest, ed25519 sign and verify, the Signature header','validation/: L0 (signature, sender, schema, envelope, duplicate), L1, L2 (journey state machine + 9 rules), DV'],
+  dep:['Step 0'],x:['The 0.1.2 pack loads; one changed byte in openapi.yaml is refused','Signature passes the ONDC signing test vectors; JCS passes the RFC 8785 vectors','Every L0, L1, L2 and DV check has one passing and one failing message','All 70 templates validate against their operation','The rule cases already in fd-plan/pack/rules pass when run here']},
+ {n:2,g:'Flow Builder port',d:'build(snapshot, pack) → Flow[]: the generator as a pure function',sz:'M',t:[1,0,0,0,0],
+  b:['Port generate() from fd-plan/flowgen: facts → rules (capability-map.yaml) → skeletons → expand','mock-schemes.ts: M-1, M-2, M-R for an investor app under test','check.ts: every step resolves in the op index','Golden flows and the machine checks C01–C18, S01–S06 as tests'],
+  dep:['Pack files from step 1 (can start on the copied pack the same day)'],x:['Presets give 58/604, 29/302, 35/434 and 24/357 flows/steps','All 207 golden flows come out identical, step for step','Machine checks pass on 5,000 random declarations (seed 7)','Build twice → identical output (no clock, no randomness)']},
+ {n:3,g:'Sessions end to end',d:'Create a session from the UI and see its flows with reasons',sz:'L',t:[1,1,1,1,0],
+  b:['automation-db: FdDeclaration and FdSession models, routes behind x-api-key','intake/: self-declared snapshot (JCS hash, version), DV on it','session/: routes, Zod, service, repo; org scoping','ui-backend: /fd forwarding with owner from resolveSessionOwner()','ui-frontend: Fixed Deposit entry card, new session page, session view with the flow list'],
+  dep:['Steps 1 (DV) and 2 (builder)','Frontend can start on a stub of the FD API'],x:['From the UI: new session → frozen declaration → flow list grouped, each with its reason','Org A cannot read org B\'s session (403)','Owner headers come from the login, never the body','Same declaration twice → same hash, same version']},
+ {n:4,g:'One message in, one reply out',d:'FD Edge + mock issuer state + Message Recorder',sz:'L',t:[1,0,0,1,0],
+  b:['edge/: raw body, router from the op index, L0 then L1, ACK/NACK, errors map, duplicate replay','mock/: state with the per-transaction lock, render from templates, mock issuer discovery and quote','recorder/: every message with raw bytes and each layer\'s result; FdMessage model','clients/registry.ts: participant key lookup, cached in fd:key; against a fake registry','Local nginx gateway: the /fd/ route in scripts/build-api-service.sh (see Ingress)'],
+  dep:['Step 1','Ask the deployment team now whether /fd/ is free on the public host: the answer fixes FD Edge\'s route prefix. Send the ingress request at the same time, so it is ready for step 9'],x:['A request through the local nginx (port 3032) reaches FD Edge with the body unchanged: same sha256 on both sides','Each L0 failure NACKs with its own finding','A duplicate replays the stored reply; a different body with the same id NACKs','An L1 failure still ACKs and carries the finding','A stored message re-verifies against its stored signature','Two messages of one transaction at once are handled one after the other']},
+ {n:5,g:'Whole flows, mock against mock',d:'Flow Runner, Outbound Worker, timers, full mock issuer',sz:'L',t:[1,0,0,1,0],
+  b:['runner/: run state, L3, timers (fd:timers), queue jobs, progress events, FdFlowRun model','outbound/: SEND_FD_MESSAGE handler, sign, send, check the reply; 5 attempts, 2 s backoff, DLQ','mock/issuer: application, KYC, payment, servicing; faults for refusal flows','test/e2e: an investor-app driver against the mock issuer'],
+  dep:['Step 4'],x:['M-1/booking/A passes end to end, every golden investor-app flow passes','Refusal flows get the right error code in the callback','Timeouts fire with a fake clock','Restart mid-run: the run continues from Redis; a pending send survives a RabbitMQ restart','A send to a fake server that fails 3 times then ACKs succeeds']},
+ {n:6,g:'Live progress in the browser',d:'SSE from the runner to the run view',sz:'M',t:[1,1,1,0,0],
+  b:['session/sse.ts: subscribe fd:events:{sessionId}, write SSE frames','ui-backend services/fdStream.ts: unbuffered pass-through, abort on disconnect','ui-frontend: start a run, RunView timeline with L0–L3 marks, useFdEvents hook'],
+  dep:['Steps 3 and 5'],x:['Events arrive one by one, not when the stream closes (through the local stack; again through the live proxies in step 9)','An event published on instance 1 reaches a browser connected to instance 2','Reload resumes the run view from the stored run']},
+ {n:7,g:'Issuer under test',d:'Mock investor app and the issuer-side flows',sz:'M',t:[1,0,0,0,0],
+  b:['mock/investor/: requests within the issuer\'s declared schemes, synthetic investor','edge: /fd/mock-investor/v0.1/:action, session from fd:txn','Test keys for both mocks; both entered in the fake registry','Mock issuer used as the participant in e2e'],
+  dep:['Step 5'],x:['Every golden issuer flow passes with the mock issuer as the participant under test','Callbacks and webhooks find their session through fd:txn','Both mocks resolve through the fake registry with the same lookup code that will call the real one']},
+ {n:8,g:'Certification',d:'Certification run, signed certificate, public verify',sz:'M',t:[1,1,1,1,0],
+  b:['cert/: start the run (every flow once), evaluate, certificate (JCS + ed25519), verify, supersede','FdCertificate model; status changes only','ui-backend: public GET /fd/certificates/:id; ui-frontend CertificateView','clients/np-portal.ts: read declaration and push status, against a fake NP Portal on the agreed (or proposed) API'],
+  dep:['Step 5 (runs), step 3 (snapshot)','The NP Portal API shape, to build the client and its fake'],x:['All passed → VALID and the signature verifies','One failure, one recording gap or a self-declared snapshot → no certificate','A changed byte in a stored certificate → verify says invalid']},
+ {n:9,g:'Go live on staging',d:'Everything tested locally now connects to the real systems',sz:'M',t:[1,0,0,0,2],
+  b:['Public ingress: the /fd/ route goes live (deployment team, requested in step 4)','ONDC staging registry: register mock-issuer and mock-investor; real keys in the secrets store','NP Portal: connect the real read and status push in place of the fake','Staging deploy: RabbitMQ vhost /fd, Redis DB 2, env, secrets','Metrics: messages by layer result, queue depth, run duration; load test, 50 concurrent runs on two instances','Runbook and README; PLAN.md updated'],
+  dep:['Steps 0–8 pass locally','The three outside teams: ingress, registry, NP Portal'],x:['A signed request through the live ingress passes L0: the body arrives byte for byte','Both mocks resolve through the real staging registry','Live progress arrives event by event through the live proxies','A whole certification run on staging against a real test participant','No lost or doubled messages under load','Dashboards show each layer\'s pass and fail counts']}
+];
+const COLS=['FD service','UI backend','UI frontend','DB service','Infra'];
+$('gt').innerHTML='<div></div>'+COLS.map(c=>`<div class="gh">${c}</div>`).join('')+
+ STEPS.map(s=>`<button class="gs" data-go="${s.n}">${s.n} · ${esc(s.g)}</button>`+s.t.map((v,i)=>`<div class="gc ${v==1?'on':v==2?'ext':''}" title="${v?COLS[i]:''}"></div>`).join('')).join('');
+
+function FILES_COUNT(n){return TREE.filter(f=>f.s===n&&!f.dir).length}
+
+/* ---------- new service tree: [path, kind, step, what] ; dir rows have no kind ---------- */
+var TREE=[];
+const D=(p,w)=>TREE.push({p,dir:1,w}), F=(p,k,s,w)=>TREE.push({p,k,s,w});
+D('automation-fd-service/','new submodule');
+F('  package.json','NEW',0,'Deps as the Beckn mock (express, ioredis, amqplib, zod, pino, axios, prom-client) plus ajv, ajv-formats, yaml');
+F('  tsconfig.json · jest.config.js · nodemon.json','COPY',0,'From automation-mock-playground-service');
+F('  eslint.config.mjs · eslint-rules/','COPY',0,'Same lint rules as the Beckn mock');
+F('  dockerfile','NEW',0,'Multi-stage Node build; copies protocol/ into the image');
+F('  docker-compose.yml','NEW',0,'Local: service + Redis + RabbitMQ');
+F('  README.md · CLAUDE.md','NEW',0,'How to run, test and change the pack');
+D('  scripts/','');
+F('    gen-types.ts','NEW',1,'openapi.yaml → src/shared/fd-types.ts');
+F('    sync-pack.sh','NEW',1,'Copies fd-plan/pack into protocol/0.1.2 and checks pack.lock');
+D('  protocol/0.1.2/','the protocol pack, read at start-up');
+F('    openapi.yaml','COPY',1,'The FD spec, unedited; sha256 in pack.lock');
+F('    pack.lock','COPY',1,'Version, sha256 of every file, packSha256');
+F('    supported-values.yaml','COPY',1,'L1: values accepted in this release');
+F('    journey.yaml','COPY',1,'L2: states, allowed actions, timers');
+F('    errors.yaml','COPY',1,'Finding → code, class, retryable, HTTP status');
+F('    rules/*.ts · rules/declaration/*.ts','COPY',1,'9 L2 rules and 3 DV rules, each with its cases');
+F('    capability-map.yaml · skeletons.yaml · blocks/','COPY',1,'Flow Builder inputs: R01–R55, skeletons, blocks');
+F('    templates/','COPY',1,'70 message bodies the mocks send');
+D('  src/','');
+F('    index.ts','NEW',0,'Starts tracing, then the server');
+F('    otel.ts','COPY',0,'OpenTelemetry to Jaeger (as automation-db\'s otelConfig)');
+F('    env.ts','NEW',0,'Environment checked with Zod; fails fast');
+F('    container.ts','NEW',0,'ServiceContainer: builds every module once, lazily');
+F('    server.ts','NEW',0,'Express: control routes, edge routes, health; starts the queue consumer and timer poller');
+F('    health.ts','NEW',0,'/health (Redis, RabbitMQ, DB Service) and /metrics');
+D('    shared/','');
+F('      fd-types.ts','GEN',1,'Types of every spec schema');
+F('      redis.ts','NEW',0,'ioredis on DB 2; key builders for fd:sess, fd:txn, fd:run …');
+F('      res-utils.ts','COPY',0,'Uniform JSON replies for the control API');
+F('      logger.ts','NEW',0,'@ondc/automation-logger with sessionId and transactionId');
+F('      clock.ts','NEW',0,'now(); a fake clock in tests');
+F('      ids.ts','NEW',3,'sessionId, runId, messageId');
+D('    queue/','');
+F('      IQueueService.ts · RabbitMQ.ts · InMemoryQueue.ts','COPY',0,'From the Beckn mock; RabbitMQ when RABBITMQ_URL is set');
+D('    pack/','Protocol Pack loader');
+F('      loader.ts','NEW',1,'load(version): read, hash check, deref, index, compile, self-check, freeze');
+F('      op-index.ts','NEW',1,'Operations by (method, path) and by action; sender, mode, callback');
+F('      compile.ts','NEW',1,'Ajv (JSON Schema 2020-12) + ajv-formats');
+F('      self-check.ts','NEW',1,'Pack checks, at start-up and in CI');
+F('      types.ts','NEW',1,'Pack, Operation, Rule');
+D('    crypto/','');
+F('      jcs.ts','NEW',1,'RFC 8785 canonical JSON');
+F('      digest.ts','NEW',1,'BLAKE2b-512 (Node crypto)');
+F('      sign.ts · verify.ts','NEW',1,'ed25519 (Node crypto)');
+F('      auth-header.ts','NEW',1,'Build and parse the Signature header: keyId, created, expires, digest');
+F('      keys.ts','NEW',1,'Loads the mocks\' and the workbench\'s private keys from secrets');
+D('    validation/','one library: Edge, Mock Engine and Intake call it');
+F('      finding.ts','NEW',1,'{layer, check, code?, class?, fieldPath?, message}');
+F('      l0/ signature · sender · schema · envelope · duplicate','NEW',1,'Envelope, signature and shape: a failure is a NACK');
+F('      l1/ supported-values · field-constraints · within-message · scheme-limits','NEW',1,'Message rules: a failure is a typed error, not a NACK');
+F('      l2/ state-machine · version-guard · preconditions · rules','NEW',1,'Session and business rules over journey.yaml and rules/');
+F('      dv/ shape · registry-match · consistency · completeness · supported','NEW',1,'Declaration validation, once per snapshot');
+D('    builder/','Flow Builder: a pure function');
+F('      build.ts','NEW',2,'build(snapshot, pack): Flow[]');
+F('      facts.ts','NEW',2,'Snapshot → facts, participant then per scheme; drops reserved values');
+F('      mock-schemes.ts','NEW',2,'M-1, M-2, M-R for an investor app under test');
+F('      rules.ts','NEW',2,'Evaluates capability-map.yaml (R01–R55)');
+F('      skeletons.ts','NEW',2,'Instantiates a skeleton with a rule\'s values');
+F('      expand.ts','NEW',2,'Blocks → steps; sender, mode, callback from the op index');
+F('      check.ts','NEW',2,'Every step resolves; every declared value covered');
+F('      types.ts','NEW',2,'Flow, Step, Expectation');
+D('    clients/','');
+F('      db-service.ts','NEW',3,'HTTP to automation-db /fd/* with x-api-key');
+F('      registry.ts','NEW',4,'ONDC registry lookup; caches fd:key and fd:reg for 1 h');
+F('      np-portal.ts','NEW',8,'Read a declaration, push certificate status (API to be agreed)');
+D('    intake/','Capability Intake');
+F('      service.ts','NEW',3,'getSnapshot · fromSelfDeclared; runs DV');
+F('      snapshot.ts','NEW',3,'JCS, sha256, next version; frozen');
+F('      self-declared.ts','NEW',3,'Form fallback; marks the snapshot not certifiable');
+F('      repo.ts','NEW',3,'fd_declarations through the DB Service');
+D('    session/','Session Manager');
+F('      routes.ts · controller.ts · schemas.ts','NEW',3,'POST /fd/sessions, GET …/:id, …/flows, POST …/runs, GET …/runs/:runId; Zod bodies');
+F('      service.ts','NEW',3,'createSession · startRun · certify');
+F('      repo.ts','NEW',3,'fd_sessions through the DB Service, fd:sess cache');
+F('      sse.ts','NEW',6,'GET …/events: subscribes fd:events:{sessionId}, writes SSE frames');
+D('    edge/','FD Edge: runs L0 and L1');
+F('      raw-body.ts','NEW',4,'Keeps the exact bytes (limit 1 MB)');
+F('      router.ts','NEW',4,'/fd/:sessionId/v0.1/<spec path>, built from the op index');
+F('      session-resolve.ts','NEW',4,'Session from the path, or from fd:txn');
+F('      handler.ts','NEW',4,'L0 → L1 → reply → hand to the Mock Engine');
+F('      reply.ts · errors-map.ts','NEW',4,'ACK / NACK / 200; finding → Error + HTTP status; stores the reply for duplicates');
+F('      mock-investor-routes.ts','NEW',7,'/fd/mock-investor/v0.1/:action for an issuer under test');
+D('    mock/','Mock Engine: runs L2');
+F('      engine.ts','NEW',4,'receive · receiveReply · render');
+F('      state.ts','NEW',4,'fd:mock under the fd:lock (5 s)');
+F('      render.ts','NEW',4,'Template + state → body; builds fdEnvelope');
+F('      issuer/discovery.ts · quote.ts · schemes.ts','NEW',4,'Mock issuer: discovery, quote; M-1, M-2, M-R and their rate cards');
+F('      issuer/application.ts · kyc.ts · payment.ts · servicing.ts','NEW',5,'The booking chain and servicing');
+F('      faults.ts','NEW',5,'Deliberate faults for refusal flows');
+F('      investor/requests.ts · synthetic.ts','NEW',7,'Mock investor app: requests within the issuer\'s schemes; synthetic investor');
+D('    recorder/','Message Recorder: the single writer');
+F('      recorder.ts · mapper.ts','NEW',4,'Buffer, write, retry; entry → fd_messages, raw bytes as base64');
+F('      trace.ts','NEW',4,'Span per message, transactionId as attribute');
+D('    runner/','Flow Runner: runs L3');
+F('      service.ts','NEW',5,'start · onStepResult · onTimer · advance');
+F('      l3.ts','NEW',5,'Actual outcome vs the step\'s expectation');
+F('      state.ts','NEW',5,'fd:run, fd:txn');
+F('      timers.ts','NEW',5,'Polls fd:timers every second; claims with ZREM');
+F('      jobs.ts','NEW',5,'Enqueues SEND_FD_MESSAGE');
+F('      progress.ts','NEW',5,'Publishes on fd:events:{sessionId}');
+F('      repo.ts','NEW',5,'fd_flow_runs through the DB Service');
+D('    outbound/','Outbound Worker: a queue job handler');
+F('      register.ts · handler.ts','NEW',5,'queue.process(SEND_FD_MESSAGE): render → sign → send → check reply → hand over');
+F('      resolve.ts · send.ts · reply.ts','NEW',5,'Callback or subscriber URL; POST the exact bytes (10 s); L0 on the reply');
+D('    cert/','Certification');
+F('      service.ts · evaluate.ts','NEW',8,'startCertRun · onCertRunEnd; verdict from fd_flow_runs + fd_messages only');
+F('      certificate.ts · verify.ts','NEW',8,'Build, JCS, sign with the workbench key; public verify');
+F('      supersede.ts · repo.ts','NEW',8,'Older certificates of the same subscriber and role; fd_certificates');
+D('  test/','');
+F('    fixtures/golden/ · fixtures/presets/','COPY',2,'The 6 golden declarations and 207 flows from fd-plan/tests/golden');
+F('    builder/golden.test.ts · machine-checks.test.ts','NEW',2,'Port must equal the goldens; C01–C18, S01–S06 on random declarations');
+F('    e2e/investor-booking.test.ts · refusals.test.ts · timeouts.test.ts','NEW',5,'Investor-app driver against the mock issuer');
+F('    e2e/docker-compose.e2e.yml · sse-two-instances.test.ts','NEW',6,'Two instances: an event crosses instances');
+F('    e2e/issuer-flows.test.ts','NEW',7,'Mock investor app against the mock issuer as participant');
+F('    e2e/certify.test.ts','NEW',8,'Certification run, verdicts, tamper check');
+
+$('st').innerHTML=STEPS.map(s=>`<details class="s" id="s${s.n}"><summary><span class="sn">${s.n}</span><span class="sg">${esc(s.g)}<small>${esc(s.d)}</small></span><span class="sz">Size ${s.sz}</span></summary>
+<div class="sb"><div><h4>Builds</h4><ul>${s.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h4>Needs</h4><ul>${s.dep.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+<div><h4>Done when</h4><ul class="exit">${s.x.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h4>Files</h4><p>${FILES_COUNT(s.n)?`<button class="chip" data-files="${s.n}">Show the ${FILES_COUNT(s.n)} files of step ${s.n}</button>`:'No new files: configuration, deploy and the runbook'}</p></div></div></details>`).join('');
+
+let sel=null;
+function drawTree(){
+  $('tc').innerHTML=`<button class="chip" data-st="" aria-pressed="${sel===null}">All</button>`+STEPS.map(s=>`<button class="chip" data-st="${s.n}" aria-pressed="${sel===s.n}">Step ${s.n}</button>`).join('');
+  $('tt').innerHTML=TREE.map(f=>f.dir?`<div class="tr dir"><span class="p">${esc(f.p)}</span><span class="w">${esc(f.w)}</span><span></span></div>`:
+   `<div class="tr${sel!==null&&f.s!==sel?' dim':''}"><span class="p">${esc(f.p)}</span><span class="w">${esc(f.w)}</span><span><span class="tag ${f.k}">${f.k}</span> <span class="st">${f.s}</span></span></div>`).join('');
+}
+drawTree();
+$('tc').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;sel=b.dataset.st===''?null:+b.dataset.st;drawTree()});
+
+/* ---------- existing components ---------- */
+const EX=[
+ {r:'automation-frontend/frontend (UI)',w:'React 19, Vite, RTK Query, react-router 7. A Fixed Deposit section beside the Beckn screens.',f:[
+  ['src/constants/routes.ts','EDIT',3,'ROUTES.FD_TESTING = "/fd-testing" and its nested paths'],
+  ['src/components/Routes/index.tsx','EDIT',3,'Routes for the FD pages, beside FLOW_TESTING and PLAYGROUND'],
+  ['src/pages/home/PickYourPath.tsx','EDIT',3,'A "Fixed Deposit" card: the entry point'],
+  ['src/services/apiRoutes.ts','EDIT',3,'API_ROUTES.FD: SESSIONS, SESSION(id), FLOWS(id), RUNS(id), RUN(id, runId), EVENTS(id), CERTIFY(id), CERTIFICATE(id)'],
+  ['src/store/api/main/endpoints/fd/fd.api.ts','NEW',3,'mainApi.injectEndpoints, the same pattern as session/session.api.ts'],
+  ['src/types/fd.ts','NEW',3,'Session, Flow, Run, Certificate as the FD Service returns them'],
+  ['src/pages/fd-testing/index.tsx','NEW',3,'New session: subscriber id, role, environment'],
+  ['src/pages/fd-testing/SessionView.tsx','NEW',3,'Frozen declaration (read-only), flows grouped with each one\'s reason, connection details'],
+  ['src/pages/fd-testing/RunView.tsx','NEW',6,'Message timeline, L0–L3 marks per message, raw payload in the existing AppJsonViewer'],
+  ['src/hooks/useFdEvents.ts','NEW',6,'EventSource on EVENTS(id) with credentials; updates the run in the RTK cache'],
+  ['src/pages/fd-testing/CertificateView.tsx','NEW',8,'Verdict, certificate, verify link'],
+  ['src/pages/fd-testing/__tests__/','NEW',3,'Page tests with mocked endpoints; the SSE hook with a fake EventSource']]},
+ {r:'automation-frontend/backend (UI Backend)',w:'Holds the login. FD adds one forwarding route and its first SSE stream. No compression middleware today (checked app.ts), so SSE needs no exemption here.',f:[
+  ['src/routes/index.ts','EDIT',3,'router.use("/fd", fdRoutes)'],
+  ['src/routes/fdRoutes.ts','NEW',3,'Every /fd/* route; GET /fd/certificates/:id without login (step 8)'],
+  ['src/controllers/fdController.ts','NEW',3,'Forwards to FD_SERVICE with x-user-id and x-org-id from resolveSessionOwner() (services/sessionOwnerService.ts, unchanged); body and errors pass through'],
+  ['src/services/fdStream.ts','NEW',6,'SSE pass-through: text/event-stream, no-cache, X-Accel-Buffering: no, flush headers, abort upstream on disconnect'],
+  ['src/__tests__/fdRoutes.test.ts','NEW',3,'Owner from login never body; public certificate read; events arrive one by one']]},
+ {r:'automation-db (DB Service)',w:'Mongoose models and routes, behind the existing x-api-key middleware (API_SERVICE_KEY). Same per-entity layout as SessionDetails.',f:[
+  ['src/entity/FdDeclaration.ts · FdSession.ts','NEW',3,'fd_declarations (immutable; {subscriberId, version} unique) and fd_sessions ({sessionId} unique; {orgId, createdAt})'],
+  ['src/entity/FdMessage.ts','NEW',4,'fd_messages: {transactionId, messageId, direction} unique; {sessionId, runId, at}'],
+  ['src/entity/FdFlowRun.ts','NEW',5,'fd_flow_runs: {runId} unique; {sessionId, startedAt}'],
+  ['src/entity/FdCertificate.ts','NEW',8,'fd_certificates: only status changes; {subscriberId, role, status}'],
+  ['src/repositories/Fd*Repository.ts','NEW',3,'One per model, added with its model'],
+  ['src/services/Fd*Service.ts','NEW',3,'One per model, added with its model'],
+  ['src/controllers/FdController.ts','NEW',3,'Handlers for /fd/*; no route updates a declaration or a certificate body'],
+  ['src/routes/FdRoutes.ts','NEW',3,'POST/GET declarations, sessions, flow-runs, messages (+ PATCH …/l3), certificates'],
+  ['src/routes/routes.ts','EDIT',3,'router.use("/fd", FdRoutes)']]},
+ {r:'Framework root (this repo)',w:'Compose, env and submodules.',f:[
+  ['.gitmodules','EDIT',0,'Add automation-fd-service'],
+  ['docker-compose.yml','EDIT',0,'fd-service (proposed 3040:3000) and rabbitmq (5672, management 15672); ui-backend gets FD_SERVICE and depends_on fd-service'],
+  ['docker-env/fd-service.env','NEW',0,'The service\'s own variables (table under Config)'],
+  ['.env','EDIT',0,'FD_SVC=http://fd-service:3000, translated per service in compose like the other *_SVC URLs'],
+  ['scripts/build-api-service.sh','EDIT',4,'Its generated nginx (the local copy of the live routing, port 3032) gets a /fd/ location → fd-service:3000'],
+  ['fd-plan/','EDIT',1,'Stays the design source: changes to the pack land here first, then sync-pack.sh copies them']]},
+ {r:'Outside this repo',w:'Work for other teams, all connected in step 9; until then each has a local stand-in.',f:[
+  ['Public ingress (live nginx)','EXT',9,'One /fd/ location to FD Service, body untouched. Ask and request in step 4, live in step 9; locally the nginx gateway stands in. What to send them: see Ingress'],
+  ['ONDC staging registry','EXT',9,'Entries and keys for mock-issuer.fd.workbench.example and mock-investor.fd.workbench.example (names proposed); a fake registry until then'],
+  ['NP Portal','EXT',9,'Declaration read in spec shapes and certificate status write; until step 9 a fake NP Portal and the self-declared path'],
+  ['Secrets store','EXT',9,'Mock signing keys and the workbench certificate key']]}
+];
+$('ex').innerHTML=EX.map(g=>`<h3>${esc(g.r)}</h3><p class="muted">${esc(g.w)}</p><div class="scroll"><table class="stack"><thead><tr><th>File</th><th>Change</th><th>Step</th><th>What</th></tr></thead><tbody>${g.f.map(f=>`<tr><td><code>${esc(f[0])}</code></td><td>${f[1]==='EXT'?'<span class="tag COPY">OTHER TEAM</span>':`<span class="tag ${f[1]}">${f[1]}</span>`}</td><td><span class="st">${f[2]}</span></td><td>${esc(f[3])}</td></tr>`).join('')}</tbody></table></div>`).join('');
+
+/* ---------- scope lists ---------- */
+$('inl').innerHTML=['automation-fd-service: nine components in one service','The protocol pack (copied from fd-plan/pack) and the L0–L3 + DV validation library','Testing an investor app (mock issuer) and an issuer (mock investor app)','Live run progress and a signed certificate','The UI, UI Backend and DB Service changes listed below']
+ .map(x=>`<li>${esc(x)}</li>`).join('');
+$('outl').innerHTML=['Beckn path: api-service, playground-mock-service, config-service, report services: unchanged','automation-recorder-service: not used (FD has its own recorder that never drops a message)','automation-specifications: Beckn-era, not FD','Reserved values (non-REGULAR products, NRI, AA KYC, lien, loans…): warned, not tested in 0.1.2','NP Portal\'s own changes and the public ingress config: other teams']
+ .map(x=>`<li>${esc(x)}</li>`).join('');
+
+/* ---------- figures ---------- */
+const nf=TREE.filter(f=>!f.dir).length, ne=EX.slice(0,4).reduce((a,g)=>a+g.f.length,0);
+$('figs').innerHTML=[[1,'new service'],[nf,'entries in its file tree'],[ne,'changes in existing repos'],[STEPS.length,'steps, each with exit tests']]
+ .map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+
+/* ---------- config tables ---------- */
+const ENV=[['PORT','3000','server.ts'],['PACK_VERSION','0.1.2','pack/loader.ts'],['REDIS_HOST · REDIS_PORT · REDIS_PASSWORD','infra.env (shared)','shared/redis.ts'],['REDIS_DB','2 (proposed)','shared/redis.ts'],['RABBITMQ_URL','amqp://…/fd (vhost /fd)','queue/'],['DB_SERVICE_URL · API_SERVICE_KEY','${DB_SVC}, ${API_SVC_KEY}','clients/db-service.ts'],['REGISTRY_URL','ONDC staging lookup','clients/registry.ts'],['NP_PORTAL_URL','to be agreed','clients/np-portal.ts'],['PUBLIC_BASE_URL','the /fd/ ingress origin','edge, cert verify links'],['MOCK_ISSUER_ID · MOCK_INVESTOR_ID · *_KEY_ID','registered subscriber ids and key ids','outbound, edge'],['MOCK_*_PRIVATE_KEY · CERT_PRIVATE_KEY','secrets, never in env files','crypto/keys.ts'],['DUP_TTL_SECONDS','86400','validation/l0/duplicate.ts'],['TRACE_URL · LOG_LEVEL','infra.env (shared)','otel.ts, logger']];
+$('envt').innerHTML=ENV.map(r=>`<tr>${r.map((c,i)=>`<td>${i?esc(c):`<code>${esc(c)}</code>`}</td>`).join('')}</tr>`).join('');
+const RED=[['fd:sess:{sessionId}','Session Manager','24 h after last use'],['fd:txn:{transactionId}','Flow Runner','24 h'],['fd:run:{runId}','Flow Runner','24 h'],['fd:timers','Flow Runner','until fired or met'],['fd:mock:{transactionId}','Mock Engine','24 h'],['fd:lock:{transactionId}','Mock Engine','5 s'],['fd:dup:{subscriberId}:{messageId}','FD Edge','24 h'],['fd:key:{subscriberId}|{keyId}','Edge, Outbound','1 h'],['fd:reg:{subscriberId}','Outbound','1 h'],['fd:events:{sessionId}','pub/sub channel','—']];
+$('redt').innerHTML=RED.map(r=>`<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+const MON=[['fd_declarations','Capability Intake',3],['fd_sessions','Session Manager',3],['fd_messages','Message Recorder',4],['fd_flow_runs','Flow Runner',5],['fd_certificates','Certification',8]];
+$('mont').innerHTML=MON.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td><span class="st">${r[2]}</span></td></tr>`).join('');
+
+/* ---------- open questions ---------- */
+const OPQ=[
+ ['Should a participant-level declaration error stop generation entirely? Today only a scheme with errors is skipped.','2, 3','Keep today\'s behaviour: skip the scheme, warn on the participant','Product owner (you)'],
+ ['NP Portal read and status-write API shape (or a pull through ui-backend /v1)','8, 9','Self-declared snapshots, marked not certifiable','NP Portal team'],
+ ['Must synchronous responses and ACKs be signed?','4','Sign them; accept unsigned replies from participants with a warning','FD spec owners'],
+ ['Error codes for L0 refusals (bad signature, schema, ttl, sender, consent, field limit)','1, 4','errors.yaml leaves code empty; L3 compares class and reason','FD spec owners'],
+ ['HTTP status per error (errors.yaml has proposals)','4','Use the proposed statuses','FD spec owners'],
+ ['12 inferred journey transitions (e.g. what enters CONSENT_PENDING, where a failed payment leaves the application)','5','journey.yaml as inferred, marked ASSUMPTION','FD spec owners'],
+ ['Is BOOKED terminal? (state table vs application.cancel)','5','Follow application.cancel: cancel after booking → REFUND_PENDING','FD spec owners'],
+ ['Discovery: issuer or network index?','5, 7','Discovery calls go to the issuer (R01, R16)','ONDC network team + spec owners'],
+ ['Field-limit refusal: NACK or typed error in the callback?','4, 5','Accept either','FD spec owners'],
+ ['Mock subscriber names and staging registration','9','Proposed names with a fake registry in tests','ONDC registry team'],
+ ['Who runs the live ingress, and is /fd/ free on its host? (the UI Backend also has /fd/* routes for the browser; if both share one host at the root they clash)','4, 9','Local nginx gateway on :3032; if /fd/ clashes, participants use /fd-edge/ instead','Deployment team'],
+ ['Recertification grace period after a pack adds flows','8','Old certificates stay valid until superseded','Product + network team']
+];
+$('opt').innerHTML=OPQ.map(r=>`<tr><td>${esc(r[0])}</td><td><span class="st">${esc(r[1])}</span></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+
+/* ---------- copy ---------- */
+$('cpy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ngx').textContent);$('cpym').textContent='Copied';}catch(e){$('cpym').textContent='Copy blocked here: select the block and copy it';}});
+
+/* ---------- navigation ---------- */
+function openStep(n){const d=$('s'+n);if(!d)return;d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
+$('gt').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)openStep(+b.dataset.go)});
+$('st').addEventListener('click',e=>{const b=e.target.closest('[data-files]');if(!b)return;e.preventDefault();sel=+b.dataset.files;drawTree();$('tree').scrollIntoView({block:'start'})});
+}
+</script>
+</body>
+</html>

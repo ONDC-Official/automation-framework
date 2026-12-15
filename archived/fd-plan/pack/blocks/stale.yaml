@@ -1,0 +1,9 @@
+# blocks/stale.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+STALE:
+  title: "Stale version"
+  steps:
+    - action: eligibility.check
+      expect: "FD-PROTOCOL-0011 STALE_APPLICATION_STATE; error.reference carries the current version"
+      label: "old applicationVersion"

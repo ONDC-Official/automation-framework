@@ -1,0 +1,13 @@
+# blocks/not_yet.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+NOT_YET:
+  title: "Scheme not yet effective"
+  steps:
+    - action: quote.request
+      expect: "before effectiveFrom: PRODUCT error, {scheme} is not effective until {from}"
+      expectIsWhole: true
+    - timer: "Test clock moves past effectiveFrom"
+      expect: "scheme becomes effective"
+    - action: quote.request
+      expect: "quote returned"

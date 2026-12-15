@@ -1,0 +1,59 @@
+# errors.yaml: how a validation finding becomes a reply.
+#
+# A finding never decides the reply itself. FD Edge and the Mock Engine look the finding up here.
+#   reply:  NACK      refuse the message (L0); the HTTP status goes back with an ErrorResponse
+#           error     accept the message; the typed Error goes in the callback, or in the response for SYNC actions (L1, L2)
+#           replay    send the original response again (idempotency)
+#   class, reason, retryable: from the spec. class is ErrorClass; reason is RejectionReason.
+#   code:   from the spec's catalogue (Error.x-fd-error-codes). The catalogue has six codes; a finding
+#           with no catalogued code keeps code: null until the spec owners assign one
+#           (PLAN.md › Still open › "Error codes for L0 refusals").
+#   http:   PROPOSED. The spec gives the class, not the HTTP status ("Errors and Action Required": the
+#           status tells a load balancer what happened; the class tells a human who must act).
+#   source: the guide page or spec part the mapping comes from.
+
+catalogue:            # copied from Error.x-fd-error-codes; a test fails if it drifts from the spec
+  FD-PARTICIPANT-0003: { class: PARTICIPANT, reason: SERVICING_ACTION_NOT_DECLARED, retryable: false }
+  FD-PRODUCT-0007:     { class: PRODUCT, reason: QUOTE_EXPIRED, retryable: false }
+  FD-PRODUCT-0011:     { class: PRODUCT, reason: QUOTE_DIGEST_MISMATCH, retryable: false }
+  FD-IDENTITY-0011:    { class: IDENTITY, reason: DATA_MISMATCH_WITHIN_APPLICATION, retryable: false }
+  FD-PROTOCOL-0011:    { class: PROTOCOL, reason: STALE_APPLICATION_STATE, retryable: false }
+  FD-PROTOCOL-0012:    { class: PROTOCOL, reason: DATA_MISMATCH_WITHIN_APPLICATION, retryable: false }
+
+findings:
+  # ---- L0: envelope, signature, schema (FD Edge). Failure is a NACK. ----
+  l0.signature:        { reply: NACK, class: PROTOCOL, code: null, retryable: false, http: 401, source: "Errors and Action Required › PROTOCOL: unsigned" }
+  l0.schema:           { reply: NACK, class: PROTOCOL, code: null, retryable: false, http: 400, source: "Errors and Action Required › PROTOCOL: malformed" }
+  l0.envelope:         { reply: NACK, class: PROTOCOL, code: null, retryable: false, http: 400, source: "Errors and Action Required › PROTOCOL: version-mismatched" }
+  l0.ttl:              { reply: NACK, class: PROTOCOL, code: null, retryable: false, http: 400, source: "Errors and Action Required › PROTOCOL: expired ttl" }
+  l0.sender:           { reply: NACK, class: PARTICIPANT, code: null, retryable: false, http: 403, source: "operation x-fd-caller; Errors and Action Required › PARTICIPANT" }
+  l0.notRegistered:    { reply: NACK, class: PARTICIPANT, code: null, retryable: false, http: 401, source: "Errors and Action Required › PARTICIPANT: not registered" }
+  l0.undeclaredGroup:  { reply: NACK, class: PARTICIPANT, code: FD-PARTICIPANT-0003, reason: SERVICING_ACTION_NOT_DECLARED, retryable: false, http: 403, source: "Capability Declaration › The enforcement rule: an action outside the declaration gets a PARTICIPANT class error" }
+  l0.duplicate:        { reply: replay, source: "Transaction Model: fdEnvelope.messageId is the idempotency key; replay the original response" }
+
+  # ---- L1: message rules (FD Edge). The message is accepted; the error travels in the callback or response. ----
+  l1.unsupportedValue: { reply: error, class: ELIGIBILITY, code: null, retryable: false, source: "Unsupported Values: reject with an ELIGIBILITY or PRODUCT class error" }
+  l1.unsupportedProductValue: { reply: error, class: PRODUCT, code: null, retryable: false, source: "Unsupported Values (ProductClass and other product values)" }
+  l1.fieldConstraint:  { reply: error, class: PROTOCOL, code: null, reason: FIELD_CONSTRAINT_VIOLATED, retryable: false, fieldPath: required, source: "Errors and Action Required › Reject once, never retry" }
+  l1.amountBounds:     { reply: error, class: PRODUCT, code: null, reason: AMOUNT_OUT_OF_BOUNDS, retryable: false, source: "Errors and Action Required › PRODUCT: thresholds unmet" }
+  l1.tenure:           { reply: error, class: PRODUCT, code: null, reason: TENURE_NOT_AVAILABLE, retryable: false, source: "Errors and Action Required › PRODUCT: tenure unavailable" }
+  l1.withinMessage:    { reply: error, class: PROTOCOL, code: null, retryable: false, source: "values that must agree inside one message (plan › L1)" }
+
+  # ---- L2: session and business rules (Mock Engine). ----
+  l2.state:            { reply: error, class: SERVICING, code: null, reason: SERVICING_NOT_PERMITTED_IN_STATE, retryable: false, source: "journey.yaml; Errors and Action Required › SERVICING: not permitted in current state" }
+  l2.versionGuard:     { reply: error, class: PROTOCOL, code: FD-PROTOCOL-0011, reason: STALE_APPLICATION_STATE, retryable: false, source: "x-fd-version-guard; Transaction Model › State and consistency" }
+  l2.precondition:     { reply: error, class: CONSENT, code: null, reason: CONSENT_ABSENT_OR_EXPIRED, retryable: false, source: "x-fd-precondition; Errors and Action Required › CONSENT" }
+  l2.quoteDigest:      { reply: error, class: PRODUCT, code: FD-PRODUCT-0011, reason: QUOTE_DIGEST_MISMATCH, retryable: false, source: "Confirm Application › Digest and version" }
+  l2.quoteExpired:     { reply: error, class: PRODUCT, code: FD-PRODUCT-0007, reason: QUOTE_EXPIRED, retryable: false, source: "Error catalogue FD-PRODUCT-0007" }
+  l2.contradiction:    { reply: error, class: PROTOCOL, code: FD-PROTOCOL-0012, reason: DATA_MISMATCH_WITHIN_APPLICATION, retryable: false, fieldPath: required, source: "Error catalogue FD-PROTOCOL-0012" }
+  l2.identityMismatch: { reply: error, class: IDENTITY, code: FD-IDENTITY-0011, reason: DATA_MISMATCH_WITHIN_APPLICATION, retryable: false, fieldPath: required, source: "Error catalogue FD-IDENTITY-0011" }
+  l2.previewRequired:  { reply: error, class: SERVICING, code: null, retryable: false, source: "Create Servicing Request: PREMATURE_FULL_WITHDRAWAL figures must be disclosed first (servicing.request.preview)" }
+  l2.previewExpired:   { reply: error, class: SERVICING, code: null, retryable: false, source: "Preview Servicing Request: confirming after the preview lapses needs a fresh preview" }
+  l2.servicingUndeclared: { reply: error, class: PARTICIPANT, code: FD-PARTICIPANT-0003, reason: SERVICING_ACTION_NOT_DECLARED, retryable: false, source: "Error catalogue FD-PARTICIPANT-0003" }
+
+  # ---- Issuer under test: checks the mock investor app makes on the issuer's answers (Mock Engine, L2). ----
+  # These fail the step (L3); the mock investor app does not send an error back.
+  l2.bookedRate:       { reply: none, source: "Confirm Application: the confirmed terms must equal the quote" }
+  l2.bookedAmount:     { reply: none, source: "ours (plan › L2: the booked amount equals the amount paid); Errors and Action Required › PAYMENT: amount mismatch" }
+  l2.closureAmount:    { reply: none, source: "ours (tool block SVC_PRECLOSED): the closure pays what the preview promised" }
+  l2.renewalParent:    { reply: none, source: "On Lifecycle Event: RENEWED states the new depositId with parentDepositId set to the matured deposit" }

@@ -1,0 +1,12 @@
+# blocks/cancel.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+CANCEL:
+  title: "Cancel, refund"
+  steps:
+    - action: application.cancel
+      expect: "cancelled before valueDate; ApplicationState REFUND_PENDING"
+    - action: on_refund_status
+      expect: "trigger INVESTOR_CANCELLATION; RefundState COMPLETED"
+    - action: on_application_state_change
+      expect: "ApplicationState REFUNDED"

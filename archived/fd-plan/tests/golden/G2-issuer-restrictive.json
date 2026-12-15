@@ -1,0 +1,5235 @@
+{
+ "id": "G2-issuer-restrictive",
+ "title": "Issuer, booking only, a restrictive scheme",
+ "why": "The other side of the scheme flags: nomination off (declaration path, R28), video KYC before funding, waiver only for existing customers and not on a first deposit, no same-day cancellation, an effectiveTo and a future effectiveFrom, existing-relationship KYC. Discovery, Servicing, Documents and Grievance left out (R16).",
+ "declaration": {
+  "participant": {
+   "role": "DEPOSIT_ISSUER",
+   "actionGroups": [
+    "BOOKING"
+   ],
+   "capabilities": {
+    "etbCheckSupported": true
+   }
+  },
+  "schemes": [
+   {
+    "schemeId": "R-1",
+    "effectiveFrom": "2026-12-01T00:00:00+05:30",
+    "payoutFrequencies": [
+     "CUMULATIVE",
+     "MONTHLY"
+    ],
+    "maturityOptionsSupported": [
+     "CREDIT_TO_LINKED_ACCOUNT"
+    ],
+    "effectiveTo": "2031-12-31T23:59:59+05:30",
+    "capabilities": {
+     "kycMethodsAccepted": [
+      "ISSUER_HOSTED",
+      "EXISTING_RELATIONSHIP"
+     ],
+     "paymentModesAccepted": [
+      "UPI",
+      "IMPS"
+     ],
+     "servicingActionsSupported": [],
+     "vkycSequencing": "BEFORE_FUNDING",
+     "vkycWindow": "P2BD",
+     "kycWaiverRule": {
+      "waiverAvailable": true,
+      "firstDepositExcluded": true,
+      "existingRelationshipRequired": true
+     },
+     "etbCheckSupported": true,
+     "nominationSupported": false,
+     "autoRenewalSupported": false,
+     "sameDayCancellationAfterBooking": {
+      "allowed": false
+     }
+    }
+   },
+   {
+    "schemeId": "R-2",
+    "effectiveFrom": "2030-01-01T00:00:00+05:30",
+    "payoutFrequencies": [
+     "CUMULATIVE"
+    ],
+    "maturityOptionsSupported": [
+     "CREDIT_TO_LINKED_ACCOUNT"
+    ],
+    "capabilities": {
+     "kycMethodsAccepted": [
+      "ISSUER_HOSTED"
+     ],
+     "paymentModesAccepted": [
+      "UPI"
+     ],
+     "servicingActionsSupported": [],
+     "vkycSequencing": "EITHER",
+     "vkycWindow": "P2BD",
+     "etbCheckSupported": false,
+     "nominationSupported": false,
+     "autoRenewalSupported": false,
+     "sameDayCancellationAfterBooking": {
+      "allowed": false
+     }
+    }
+   }
+  ]
+ },
+ "flows": [
+  {
+   "id": "booking/etb",
+   "type": "m",
+   "rule": "R02",
+   "tpl": "booking_etb",
+   "group": "Shared · run once",
+   "name": "Existing customer books (on R-1)",
+   "why": "etbCheckSupported",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_ETB",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome ETB_CONFIRMED, prefillAvailable true: party, KYC and nominee pre-filled for confirmation, not re-collected; the journey skips to step 8",
+     "block": "ELIG_ETB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "fail/quote-expired",
+   "type": "e",
+   "rule": "R03",
+   "tpl": "quote_expired",
+   "group": "Shared · run once",
+   "name": "Quote expires, then a fresh quote",
+   "why": "generic failure path",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "QUOTE_EXPIRED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Quote passes validTill (short test validity)",
+     "mode": "TIMER",
+     "exp": "quote expired",
+     "block": "QUOTE_EXPIRED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: FD-PRODUCT-0007 QUOTE_EXPIRED; the application is retained",
+     "block": "QUOTE_EXPIRED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; new quote carrying previousQuoteId",
+     "block": "QUOTE_EXPIRED"
+    }
+   ]
+  },
+  {
+   "id": "fail/payment",
+   "type": "e",
+   "rule": "R04",
+   "tpl": "pay_failed",
+   "group": "Shared · run once",
+   "name": "Payment fails",
+   "why": "generic failure path",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY_FAILED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI",
+     "block": "PAY_FAILED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "The payment fails at the provider (test)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY_FAILED"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState FAILED",
+     "block": "PAY_FAILED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.read",
+     "mode": "SYNC",
+     "exp": "200; PaymentState FAILED; no refund raised (a failed payment is not a refund trigger)",
+     "block": "PAY_FAILED"
+    }
+   ]
+  },
+  {
+   "id": "fail/deposit-creation",
+   "type": "e",
+   "rule": "R05",
+   "tpl": "deposit_failed",
+   "group": "Shared · run once",
+   "name": "Funds realised, deposit creation fails, refund",
+   "why": "RefundTrigger DEPOSIT_CREATION_FAILED",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "DEPOSIT_FAILED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Deposit creation fails after the funds are realised",
+     "mode": "SETUP",
+     "exp": "your sandbox forces it",
+     "block": "DEPOSIT_FAILED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "DEPOSIT_FAILED"
+    },
+    {
+     "who": "You",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger DEPOSIT_CREATION_FAILED; RefundState COMPLETED, to the source account",
+     "block": "DEPOSIT_FAILED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "DEPOSIT_FAILED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.read",
+     "mode": "SYNC",
+     "exp": "200; the refund is listed against the application",
+     "block": "DEPOSIT_FAILED"
+    }
+   ]
+  },
+  {
+   "id": "fail/resume",
+   "type": "e",
+   "rule": "R06",
+   "tpl": "resume",
+   "group": "Shared · run once",
+   "name": "Investor leaves midway, then resumes",
+   "why": "generic failure path",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "RESUME"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Investor stops; the stall timer passes",
+     "mode": "TIMER",
+     "exp": "application stalls",
+     "block": "RESUME"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.read",
+     "mode": "SYNC",
+     "exp": "200; last state retained",
+     "block": "RESUME"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.resume",
+     "mode": "SYNC",
+     "exp": "200; application continues from its last state",
+     "block": "RESUME"
+    }
+   ]
+  },
+  {
+   "id": "fail/duplicate",
+   "type": "e",
+   "rule": "R07",
+   "tpl": "duplicate",
+   "group": "Shared · run once",
+   "name": "Same message sent five times",
+   "why": "x-fd-idempotency",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "DUPLICATE"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create (×5, same messageId)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: one application; the original response replayed for every repeat (x-fd-idempotency)",
+     "block": "DUPLICATE"
+    }
+   ]
+  },
+  {
+   "id": "fail/consent",
+   "type": "e",
+   "rule": "R08",
+   "tpl": "consent_wd",
+   "group": "Shared · run once",
+   "name": "Consent withdrawn mid-journey",
+   "why": "x-fd-precondition on eligibility.check",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "CONSENT_WD"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.withdraw",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_consent_withdraw: ConsentState WITHDRAWN",
+     "block": "CONSENT_WD"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: CONSENT error, reason CONSENT_ABSENT_OR_EXPIRED (x-fd-precondition)",
+     "block": "CONSENT_WD"
+    }
+   ]
+  },
+  {
+   "id": "refuse/signature",
+   "type": "r",
+   "rule": "R09",
+   "tpl": "sig",
+   "group": "Shared · run once",
+   "name": "Bad signature must be refused",
+   "why": "the issuer verifies signatures",
+   "blocks": [
+    "SIG"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request (signature broken on purpose)",
+     "mode": "SYNC",
+     "exp": "ErrorResponse, class PROTOCOL: the signature does not verify",
+     "block": "SIG"
+    }
+   ]
+  },
+  {
+   "id": "refuse/stale",
+   "type": "r",
+   "rule": "R10",
+   "tpl": "stale",
+   "group": "Shared · run once",
+   "name": "Stale application version must be refused",
+   "why": "x-fd-version-guard",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "STALE"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check (old applicationVersion)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: FD-PROTOCOL-0011 STALE_APPLICATION_STATE; error.reference carries the current version",
+     "block": "STALE"
+    }
+   ]
+  },
+  {
+   "id": "refuse/group",
+   "type": "r",
+   "rule": "R16",
+   "tpl": "group_off",
+   "group": "Shared · run once",
+   "name": "An action from an undeclared group is refused",
+   "why": "Discovery, Servicing, Documents, Grievance not declared",
+   "blocks": [
+    "GROUP_OFF"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "discovery.schemes.query",
+     "mode": "SYNC",
+     "exp": "FD-PARTICIPANT-0003, class PARTICIPANT: DISCOVERY is outside your declared actionGroups",
+     "block": "GROUP_OFF"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "servicing.request.create",
+     "mode": "ASYNC",
+     "exp": "FD-PARTICIPANT-0003, class PARTICIPANT: SERVICING is outside your declared actionGroups",
+     "block": "GROUP_OFF"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "document.list",
+     "mode": "SYNC",
+     "exp": "FD-PARTICIPANT-0003, class PARTICIPANT: DOCUMENTS is outside your declared actionGroups",
+     "block": "GROUP_OFF"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "grievance.raise",
+     "mode": "ASYNC",
+     "exp": "FD-PARTICIPANT-0003, class PARTICIPANT: GRIEVANCE is outside your declared actionGroups",
+     "block": "GROUP_OFF"
+    }
+   ]
+  },
+  {
+   "id": "R-1/booking/A",
+   "type": "m",
+   "rule": "R20",
+   "tpl": "booking",
+   "group": "Scheme R-1",
+   "name": "Booking R-1 / A: Issuer hosted KYC, pays by UPI",
+   "why": "video KYC before funding, credit to account at maturity, resident individual",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1, outside the kycWaiverRule so video KYC applies; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1, maturityInstruction CREDIT_TO_LINKED_ACCOUNT",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "R-1/booking/B",
+   "type": "m",
+   "rule": "R20",
+   "tpl": "booking",
+   "group": "Scheme R-1",
+   "name": "Booking R-1 / B: Existing relationship KYC, pays by IMPS",
+   "why": "video KYC before funding, credit to account at maturity, resident individual",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_EXISTING_RELATIONSHIP",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1, outside the kycWaiverRule so video KYC applies; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1, maturityInstruction CREDIT_TO_LINKED_ACCOUNT",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: method EXISTING_RELATIONSHIP",
+     "block": "KYC_EXISTING_RELATIONSHIP"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED from the existing relationship",
+     "block": "KYC_EXISTING_RELATIONSHIP"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode IMPS; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by IMPS",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "R-2/booking/A",
+   "type": "m",
+   "rule": "R20",
+   "tpl": "booking",
+   "group": "Scheme R-2",
+   "name": "Booking R-2 / A: Issuer hosted KYC, pays by UPI",
+   "why": "video KYC before funding, credit to account at maturity, resident individual",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1, maturityInstruction CREDIT_TO_LINKED_ACCOUNT",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "R-2/booking/B",
+   "type": "m",
+   "rule": "R20",
+   "tpl": "booking",
+   "group": "Scheme R-2",
+   "name": "Booking R-2 / B: Issuer hosted KYC, pays by UPI",
+   "why": "video KYC after funding, credit to account at maturity, resident individual",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "VKYC",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1, maturityInstruction CREDIT_TO_LINKED_ACCOUNT",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "R-1/vkyc-waived",
+   "type": "m",
+   "rule": "R21",
+   "tpl": "waived",
+   "group": "Scheme R-1",
+   "name": "Video KYC waived under the scheme's rule",
+   "why": "kycWaiverRule: not a first deposit, existing customer",
+   "blocks": [
+    "SETUP_NOT_FIRST",
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_ETB",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED",
+    "CHECK_NO_VKYC"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "Investor already holds a deposit from R-1/booking/A",
+     "mode": "SETUP",
+     "exp": "not a first deposit",
+     "block": "SETUP_NOT_FIRST"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1, not a first deposit, existing customer; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome ETB_CONFIRMED, prefillAvailable true: party, KYC and nominee pre-filled for confirmation, not re-collected; the journey skips to step 8",
+     "block": "ELIG_ETB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "eligibility.check returned vkycRequired false, and no on_action_required COMPLETE_VKYC was sent",
+     "mode": "CHECK",
+     "exp": "video KYC waived",
+     "block": "CHECK_NO_VKYC"
+    }
+   ]
+  },
+  {
+   "id": "R-2/vkyc-missed",
+   "type": "e",
+   "rule": "R22",
+   "tpl": "vkyc_missed",
+   "group": "Scheme R-2",
+   "name": "Video KYC window missed, money refunded",
+   "why": "vkycSequencing AFTER_FUNDING; timed by the declared vkycWindow",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "VKYC_MISSED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC_MISSED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "The declared vkycWindow P2BD passes (test value)",
+     "mode": "TIMER",
+     "exp": "no video KYC done",
+     "block": "VKYC_MISSED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "VKYC_MISSED"
+    },
+    {
+     "who": "You",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger VKYC_WINDOW_LAPSED; RefundState COMPLETED",
+     "block": "VKYC_MISSED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "VKYC_MISSED"
+    }
+   ]
+  },
+  {
+   "id": "R-1/cancel-refused",
+   "type": "r",
+   "rule": "R27",
+   "tpl": "cancel_refused",
+   "group": "Scheme R-1",
+   "name": "Cancel after booking must be refused",
+   "why": "sameDayCancellationAfterBooking not allowed",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED",
+    "CANCEL_REFUSED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.cancel",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_cancel: typed error: same-day cancellation is not permitted on R-1",
+     "block": "CANCEL_REFUSED"
+    }
+   ]
+  },
+  {
+   "id": "R-2/cancel-refused",
+   "type": "r",
+   "rule": "R27",
+   "tpl": "cancel_refused",
+   "group": "Scheme R-2",
+   "name": "Cancel after booking must be refused",
+   "why": "sameDayCancellationAfterBooking not allowed",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED",
+    "CANCEL_REFUSED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.cancel",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_cancel: typed error: same-day cancellation is not permitted on R-2",
+     "block": "CANCEL_REFUSED"
+    }
+   ]
+  },
+  {
+   "id": "R-1/nominee-refused",
+   "type": "r",
+   "rule": "R28",
+   "tpl": "nom_refused",
+   "group": "Scheme R-1",
+   "name": "Nominees refused, no-nominee declaration accepted",
+   "why": "nominationSupported is false; nominee-or-declaration is still mandatory",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NOM_REFUSED",
+    "NO_NOMINEE",
+    "CONFIRM"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees sent: typed error, nominationSupported is false on R-1 (the spec names no reason code)",
+     "block": "NOM_REFUSED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    }
+   ]
+  },
+  {
+   "id": "R-2/nominee-refused",
+   "type": "r",
+   "rule": "R28",
+   "tpl": "nom_refused",
+   "group": "Scheme R-2",
+   "name": "Nominees refused, no-nominee declaration accepted",
+   "why": "nominationSupported is false; nominee-or-declaration is still mandatory",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NOM_REFUSED",
+    "NO_NOMINEE",
+    "CONFIRM"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: nominees sent: typed error, nominationSupported is false on R-2 (the spec names no reason code)",
+     "block": "NOM_REFUSED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    }
+   ]
+  },
+  {
+   "id": "R-2/pay-refused-IMPS",
+   "type": "r",
+   "rule": "R29",
+   "tpl": "pay_refused",
+   "group": "Scheme R-2",
+   "name": "IMPS must be refused on R-2",
+   "why": "accepted on another of your schemes, not this one",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY_REFUSED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: PAYMENT error: mode IMPS is not accepted on R-2",
+     "block": "PAY_REFUSED"
+    }
+   ]
+  },
+  {
+   "id": "R-2/kyc-refused-EXISTING_RELATIONSHIP",
+   "type": "r",
+   "rule": "R30",
+   "tpl": "kyc_refused",
+   "group": "Scheme R-2",
+   "name": "Existing relationship KYC must be refused on R-2",
+   "why": "accepted on another of your schemes, not this one",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_REFUSED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: typed error: method EXISTING_RELATIONSHIP is not accepted on R-2",
+     "block": "KYC_REFUSED"
+    }
+   ]
+  },
+  {
+   "id": "R-1/boundary",
+   "type": "b",
+   "rule": "R31",
+   "tpl": "boundary",
+   "group": "Scheme R-1",
+   "name": "Boundary quotes",
+   "why": "amountBounds and tenureOptions",
+   "blocks": [
+    "BOUND_MIN",
+    "BOUND_MAX",
+    "BOUND_MULT",
+    "BOUND_TENURE"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; amountBounds.min: quote returned",
+     "block": "BOUND_MIN"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "just below amountBounds.min: PRODUCT error, reason AMOUNT_OUT_OF_BOUNDS",
+     "block": "BOUND_MIN"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; amountBounds.max: quote returned",
+     "block": "BOUND_MAX"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "just above amountBounds.max: PRODUCT error, reason AMOUNT_OUT_OF_BOUNDS",
+     "block": "BOUND_MAX"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "not a multiple of amountBounds.multiples: PRODUCT error",
+     "block": "BOUND_MULT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "a tenure outside tenureOptions: PRODUCT error, reason TENURE_NOT_AVAILABLE",
+     "block": "BOUND_TENURE"
+    }
+   ]
+  },
+  {
+   "id": "R-2/boundary",
+   "type": "b",
+   "rule": "R31",
+   "tpl": "boundary",
+   "group": "Scheme R-2",
+   "name": "Boundary quotes",
+   "why": "amountBounds and tenureOptions",
+   "blocks": [
+    "BOUND_MIN",
+    "BOUND_MAX",
+    "BOUND_MULT",
+    "BOUND_TENURE"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; amountBounds.min: quote returned",
+     "block": "BOUND_MIN"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "just below amountBounds.min: PRODUCT error, reason AMOUNT_OUT_OF_BOUNDS",
+     "block": "BOUND_MIN"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; amountBounds.max: quote returned",
+     "block": "BOUND_MAX"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "just above amountBounds.max: PRODUCT error, reason AMOUNT_OUT_OF_BOUNDS",
+     "block": "BOUND_MAX"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "not a multiple of amountBounds.multiples: PRODUCT error",
+     "block": "BOUND_MULT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "a tenure outside tenureOptions: PRODUCT error, reason TENURE_NOT_AVAILABLE",
+     "block": "BOUND_TENURE"
+    }
+   ]
+  },
+  {
+   "id": "R-1/arith-CUMULATIVE",
+   "type": "b",
+   "rule": "R32",
+   "tpl": "arith",
+   "group": "Scheme R-1",
+   "name": "Quote arithmetic: Cumulative payout",
+   "why": "payoutFrequencies; compounding read from NP Portal at run time",
+   "blocks": [
+    "ARITH"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; payout CUMULATIVE: interestRate and projectedMaturityAmount equal the workbench's recomputation from the rate card with the declared compounding, day count and rounding",
+     "block": "ARITH"
+    }
+   ]
+  },
+  {
+   "id": "R-1/arith-MONTHLY",
+   "type": "b",
+   "rule": "R32",
+   "tpl": "arith",
+   "group": "Scheme R-1",
+   "name": "Quote arithmetic: Monthly payout",
+   "why": "payoutFrequencies; compounding read from NP Portal at run time",
+   "blocks": [
+    "ARITH"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; payout MONTHLY: interestRate and projectedMaturityAmount equal the workbench's recomputation from the rate card with the declared compounding, day count and rounding",
+     "block": "ARITH"
+    }
+   ]
+  },
+  {
+   "id": "R-2/arith-CUMULATIVE",
+   "type": "b",
+   "rule": "R32",
+   "tpl": "arith",
+   "group": "Scheme R-2",
+   "name": "Quote arithmetic: Cumulative payout",
+   "why": "payoutFrequencies; compounding read from NP Portal at run time",
+   "blocks": [
+    "ARITH"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; payout CUMULATIVE: interestRate and projectedMaturityAmount equal the workbench's recomputation from the rate card with the declared compounding, day count and rounding",
+     "block": "ARITH"
+    }
+   ]
+  },
+  {
+   "id": "R-1/expired",
+   "type": "b",
+   "rule": "R34",
+   "tpl": "expired",
+   "group": "Scheme R-1",
+   "name": "Scheme can't be quoted after effectiveTo",
+   "why": "effectiveTo 2031-12-31T23:59:59+05:30",
+   "blocks": [
+    "EXPIRED"
+   ],
+   "steps": [
+    {
+     "who": "Flow Runner",
+     "msg": "Test clock moves past effectiveTo",
+     "mode": "TIMER",
+     "exp": "scheme no longer effective",
+     "block": "EXPIRED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "PRODUCT error: R-1 is past effectiveTo",
+     "block": "EXPIRED"
+    }
+   ]
+  },
+  {
+   "id": "R-1/waiver-miss-first",
+   "type": "b",
+   "rule": "R38",
+   "tpl": "waiver_miss",
+   "group": "Scheme R-1",
+   "name": "Video KYC still required: the investor's first deposit with you",
+   "why": "kycWaiverRule: the waiver does not cover this case",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED",
+    "CHECK_VKYC_REQ"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1, the investor's first deposit with you, every other waiver condition met; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "eligibility.check returned vkycRequired true, and the video KYC leg ran",
+     "mode": "CHECK",
+     "exp": "The investor's first deposit with you: the waiver does not apply",
+     "block": "CHECK_VKYC_REQ"
+    }
+   ]
+  },
+  {
+   "id": "R-1/waiver-miss-ntb",
+   "type": "b",
+   "rule": "R38",
+   "tpl": "waiver_miss",
+   "group": "Scheme R-1",
+   "name": "Video KYC still required: a new-to-bank investor",
+   "why": "kycWaiverRule: the waiver does not cover this case",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "BOOKED",
+    "CHECK_VKYC_REQ"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1, a new-to-bank investor, every other waiver condition met; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "eligibility.check returned vkycRequired true, and the video KYC leg ran",
+     "mode": "CHECK",
+     "exp": "A new-to-bank investor: the waiver does not apply",
+     "block": "CHECK_VKYC_REQ"
+    }
+   ]
+  },
+  {
+   "id": "R-2/not-yet",
+   "type": "b",
+   "rule": "R40",
+   "tpl": "not_yet",
+   "group": "Scheme R-2",
+   "name": "Scheme can't be quoted before effectiveFrom",
+   "why": "effectiveFrom 2030-01-01T00:00:00+05:30",
+   "blocks": [
+    "NOT_YET"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "before effectiveFrom: PRODUCT error, R-2 is not effective until 2030-01-01T00:00:00+05:30",
+     "block": "NOT_YET"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Test clock moves past effectiveFrom",
+     "mode": "TIMER",
+     "exp": "scheme becomes effective",
+     "block": "NOT_YET"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote returned",
+     "block": "NOT_YET"
+    }
+   ]
+  },
+  {
+   "id": "fail/document-resubmit",
+   "type": "e",
+   "rule": "R41",
+   "tpl": "doc_resubmit",
+   "group": "Shared · run once",
+   "name": "Document rejected, corrected without restarting",
+   "why": "guide Testing: on_action_required RESUBMIT_DOCUMENT, correction without reset; party.submit: re-submitted with corrections without restarting",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "DOC_RESUBMIT",
+    "KYC_ISSUER_HOSTED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit (identity document unreadable)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState ACTION_REQUIRED, naming the unreadable document",
+     "block": "DOC_RESUBMIT"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType RESUBMIT_DOCUMENT, with the obliged party and a deadline",
+     "block": "DOC_RESUBMIT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit (re-submitted with the corrected document)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: corrected document accepted; ApplicationState KYC_PENDING; nothing already collected is lost",
+     "block": "DOC_RESUBMIT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    }
+   ]
+  },
+  {
+   "id": "fail/kyc-redirect-lost",
+   "type": "e",
+   "rule": "R42",
+   "tpl": "kyc_lost",
+   "group": "Shared · run once",
+   "name": "KYC redirect lost, the server leg moves the journey (on R-1)",
+   "why": "dual-callback contract: a browser closed mid-redirect must not strand an application",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_LOST",
+    "ACCOUNT"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_LOST"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC, then close the browser before the redirect returns (leg a lost)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_LOST"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED (leg b alone)",
+     "block": "KYC_LOST"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "The journey moves on the server leg alone",
+     "mode": "CHECK",
+     "exp": "no stranded application",
+     "block": "KYC_LOST"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    }
+   ]
+  },
+  {
+   "id": "refuse/ttl",
+   "type": "r",
+   "rule": "R43",
+   "tpl": "ttl",
+   "group": "Shared · run once",
+   "name": "A message past its ttl must be refused",
+   "why": "FdEnvelope.ttl: arriving after its ttl is rejected with a PROTOCOL class error",
+   "blocks": [
+    "TTL_ISS"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request (ttl already lapsed)",
+     "mode": "SYNC",
+     "exp": "ErrorResponse, class PROTOCOL: received after its ttl, rejected even though it would otherwise succeed",
+     "block": "TTL_ISS"
+    }
+   ]
+  },
+  {
+   "id": "refuse/quote-digest",
+   "type": "r",
+   "rule": "R44",
+   "tpl": "digest",
+   "group": "Shared · run once",
+   "name": "Confirm with terms other than the quote must be refused",
+   "why": "FD-PRODUCT-0011 QUOTE_DIGEST_MISMATCH; guide: booking at a rate other than the quoted one is refused",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "DIGEST",
+    "CONFIRM"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm (quoteDigest of different terms)",
+     "mode": "ASYNC",
+     "exp": "FD-PRODUCT-0011 QUOTE_DIGEST_MISMATCH, class PRODUCT: the terms are not the quoted ones, so nothing is booked",
+     "block": "DIGEST"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    }
+   ]
+  },
+  {
+   "id": "refuse/data-mismatch",
+   "type": "r",
+   "rule": "R45",
+   "tpl": "mismatch",
+   "group": "Shared · run once",
+   "name": "A value contradicting an established one must be refused",
+   "why": "Application: established fields; FD-PROTOCOL-0012 with fieldPath",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "MISMATCH"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit (dateOfBirth differs from the value the completed KYC covers)",
+     "mode": "ASYNC",
+     "exp": "FD-PROTOCOL-0012 DATA_MISMATCH_WITHIN_APPLICATION, class PROTOCOL; fieldPath /message/parties/0/dateOfBirth",
+     "block": "MISMATCH"
+    }
+   ]
+  },
+  {
+   "id": "refuse/reserved-value",
+   "type": "r",
+   "rule": "R46",
+   "tpl": "reserved_val",
+   "group": "Shared · run once",
+   "name": "A reserved value must be rejected, not processed",
+   "why": "guide Unsupported Values: reject with an ELIGIBILITY or PRODUCT class error, never ignore",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "RESV_ISS"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit (entityClass HUF, reserved in this release)",
+     "mode": "ASYNC",
+     "exp": "ELIGIBILITY error, reason ENTITY_CLASS_NOT_SUPPORTED: rejected, not processed",
+     "block": "RESV_ISS"
+    }
+   ]
+  },
+  {
+   "id": "fail/redelivery",
+   "type": "e",
+   "rule": "R47",
+   "tpl": "redeliver",
+   "group": "Shared · run once",
+   "name": "Confirm replayed five times, one deposit",
+   "why": "x-fd-idempotency: a replayed confirm must not create a second deposit",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "CONFIRM_DUP",
+    "PAY",
+    "BOOKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm (×5, same messageId as the confirm above)",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: one confirmation; the original response replayed for every repeat; a replayed confirm must not create a second deposit (x-fd-idempotency)",
+     "block": "CONFIRM_DUP"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_deposit_booked",
+     "mode": "WEBHOOK",
+     "exp": "depositId and receipt; booked at the quoted rate; principal equals the amount paid",
+     "block": "BOOKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState BOOKED",
+     "block": "BOOKED"
+    }
+   ]
+  },
+  {
+   "id": "fail/blocked-relationship_frozen",
+   "type": "e",
+   "rule": "R48",
+   "tpl": "blocked",
+   "group": "Shared · run once",
+   "name": "Eligibility blocked: RELATIONSHIP_FROZEN",
+   "why": "BLOCKED ends the journey at step 5; REJECTED with the matching RejectionReason",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_BLOCKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome BLOCKED, blockReason RELATIONSHIP_FROZEN, with a remedy",
+     "block": "ELIG_BLOCKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REJECTED, reason RELATIONSHIP_FROZEN",
+     "block": "ELIG_BLOCKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "No further journey call is made to this issuer for this application",
+     "mode": "CHECK",
+     "exp": "the journey ends at step 5",
+     "block": "ELIG_BLOCKED"
+    }
+   ]
+  },
+  {
+   "id": "fail/blocked-relationship_dormant",
+   "type": "e",
+   "rule": "R48",
+   "tpl": "blocked",
+   "group": "Shared · run once",
+   "name": "Eligibility blocked: RELATIONSHIP_DORMANT",
+   "why": "BLOCKED ends the journey at step 5; REJECTED with the matching RejectionReason",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_BLOCKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome BLOCKED, blockReason RELATIONSHIP_DORMANT, with a remedy",
+     "block": "ELIG_BLOCKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REJECTED, reason RELATIONSHIP_DORMANT",
+     "block": "ELIG_BLOCKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "No further journey call is made to this issuer for this application",
+     "mode": "CHECK",
+     "exp": "the journey ends at step 5",
+     "block": "ELIG_BLOCKED"
+    }
+   ]
+  },
+  {
+   "id": "fail/blocked-channel_not_permitted",
+   "type": "e",
+   "rule": "R48",
+   "tpl": "blocked",
+   "group": "Shared · run once",
+   "name": "Eligibility blocked: CHANNEL_NOT_PERMITTED",
+   "why": "BLOCKED ends the journey at step 5; REJECTED with the matching RejectionReason",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_BLOCKED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome BLOCKED, blockReason CHANNEL_NOT_PERMITTED, with a remedy",
+     "block": "ELIG_BLOCKED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REJECTED, reason CHANNEL_NOT_PERMITTED",
+     "block": "ELIG_BLOCKED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "No further journey call is made to this issuer for this application",
+     "mode": "CHECK",
+     "exp": "the journey ends at step 5",
+     "block": "ELIG_BLOCKED"
+    }
+   ]
+  },
+  {
+   "id": "kyc/standing",
+   "type": "m",
+   "rule": "R51",
+   "tpl": "kyc_standing",
+   "group": "Shared · run once",
+   "name": "KYC standing read before collecting documents",
+   "why": "kyc.status.read; an undetermined answer is not a negative one",
+   "blocks": [
+    "CONSENT",
+    "KYC_STANDING"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.status.read",
+     "mode": "SYNC",
+     "exp": "200; kycRecord HELD for the returning test investor, with validity and vkycRequired for this amount and tenure",
+     "block": "KYC_STANDING"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.status.read (issuer lookup forced unavailable)",
+     "mode": "SYNC",
+     "exp": "200; kycRecord UNDETERMINED, never NOT_HELD",
+     "block": "KYC_STANDING"
+    }
+   ]
+  },
+  {
+   "id": "refuse/no-consent",
+   "type": "r",
+   "rule": "R52",
+   "tpl": "no_consent",
+   "group": "Shared · run once",
+   "name": "Identity lookups without consent must be refused",
+   "why": "x-fd-precondition: a GRANTED consent naming this issuer; guide: eligibility check with no consent is refused",
+   "blocks": [
+    "QUOTE",
+    "APP_CREATE",
+    "NO_CONSENT"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.status.read",
+     "mode": "SYNC",
+     "exp": "CONSENT error, reason CONSENT_ABSENT_OR_EXPIRED: no GRANTED consent naming this issuer",
+     "block": "NO_CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "CONSENT error, reason CONSENT_ABSENT_OR_EXPIRED: the PAN lookup does not run (x-fd-precondition)",
+     "block": "NO_CONSENT"
+    }
+   ]
+  },
+  {
+   "id": "fail/refund-amount",
+   "type": "e",
+   "rule": "R54",
+   "tpl": "refund_amount",
+   "group": "Shared · run once",
+   "name": "Paid amount differs from the instruction, refund",
+   "why": "RefundTrigger AMOUNT_MISMATCH (guide: payment over-realised)",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY_OVER"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "The investor pays a different amount from the instructed one (test)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; the realised amount differs from the instruction",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "You",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger AMOUNT_MISMATCH; RefundState COMPLETED, to the source account",
+     "block": "PAY_OVER"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "PAY_OVER"
+    }
+   ]
+  },
+  {
+   "id": "fail/refund-eligibility",
+   "type": "e",
+   "rule": "R54",
+   "tpl": "refund_elig",
+   "group": "Shared · run once",
+   "name": "Not eligible after funding, refund",
+   "why": "RefundTrigger ELIGIBILITY_REJECTED_AFTER_FUNDING (guide: issuer rejection after funds moved)",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "VKYC",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "ELIG_AFTER_FUND"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-1; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete video KYC",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED after video KYC",
+     "block": "VKYC"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "After funding, the investor is found not eligible for the quoted customer category (a binding condition fails)",
+     "mode": "SETUP",
+     "exp": "your sandbox forces it",
+     "block": "ELIG_AFTER_FUND"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "ELIG_AFTER_FUND"
+    },
+    {
+     "who": "You",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger ELIGIBILITY_REJECTED_AFTER_FUNDING; RefundState COMPLETED, to the source account",
+     "block": "ELIG_AFTER_FUND"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "ELIG_AFTER_FUND"
+    }
+   ]
+  },
+  {
+   "id": "R-2/vkyc-rejected",
+   "type": "e",
+   "rule": "R55",
+   "tpl": "refund_vkyc",
+   "group": "Scheme R-2",
+   "name": "Video KYC rejected after funding, refund",
+   "why": "RefundTrigger KYC_REJECTED_AFTER_FUNDING",
+   "blocks": [
+    "CONSENT",
+    "QUOTE",
+    "APP_CREATE",
+    "ELIG_NTB",
+    "PARTY",
+    "KYC_ISSUER_HOSTED",
+    "ACCOUNT",
+    "NO_NOMINEE",
+    "CONFIRM",
+    "PAY",
+    "VKYC_REJECTED"
+   ],
+   "steps": [
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "consent.grant",
+     "mode": "SYNC",
+     "exp": "200; ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer",
+     "block": "CONSENT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "quote.request",
+     "mode": "SYNC",
+     "exp": "200; quote on R-2; interestRate equals the rate card",
+     "block": "QUOTE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.create",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_create: ApplicationState QUOTED, version 1",
+     "block": "APP_CREATE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "eligibility.check",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_eligibility_check: EligibilityOutcome NTB_CONFIRMED",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState PARTY_PENDING",
+     "block": "ELIG_NTB"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "party.submit",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_party_submit: ApplicationState KYC_PENDING",
+     "block": "PARTY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "kyc.initiate",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_kyc_initiate: hostedUrl for the issuer-hosted KYC page; redirectUrl sent",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus COMPLETED, the same outcome (leg b)",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Flow Runner",
+     "msg": "Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId",
+     "mode": "CHECK",
+     "exp": "dual-callback contract",
+     "block": "KYC_ISSUER_HOSTED"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "account.link",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_account_link: fundingAccount linked; new application version",
+     "block": "ACCOUNT"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "nominee.register",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_nominee_register: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted",
+     "block": "NO_NOMINEE"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "application.confirm",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_application_confirm: quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING",
+     "block": "CONFIRM"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.instruct",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_instruct: mode UPI; amount equals the quoted principal",
+     "block": "PAY"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Pay by UPI",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "PAY"
+    },
+    {
+     "who": "Mock investor app",
+     "msg": "payment.report",
+     "mode": "ASYNC",
+     "exp": "ACK, then on_payment_report: payment reported",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_payment_status",
+     "mode": "WEBHOOK",
+     "exp": "PaymentState REALISED; ApplicationState FUNDED",
+     "block": "PAY"
+    },
+    {
+     "who": "You",
+     "msg": "on_action_required",
+     "mode": "WEBHOOK",
+     "exp": "actionType COMPLETE_VKYC",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "Your sandbox",
+     "msg": "Video KYC is rejected (test)",
+     "mode": "PAGE",
+     "exp": "the issuer sandbox completes it for test data",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_kyc_status",
+     "mode": "WEBHOOK",
+     "exp": "KycStatus REJECTED after video KYC",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUND_PENDING",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_refund_status",
+     "mode": "WEBHOOK",
+     "exp": "trigger KYC_REJECTED_AFTER_FUNDING; RefundState COMPLETED, to the source account",
+     "block": "VKYC_REJECTED"
+    },
+    {
+     "who": "You",
+     "msg": "on_application_state_change",
+     "mode": "WEBHOOK",
+     "exp": "ApplicationState REFUNDED",
+     "block": "VKYC_REJECTED"
+    }
+   ]
+  }
+ ]
+}

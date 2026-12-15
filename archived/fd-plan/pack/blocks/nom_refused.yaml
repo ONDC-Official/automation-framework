@@ -1,0 +1,8 @@
+# blocks/nom_refused.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+NOM_REFUSED:
+  title: "Nominee refused"
+  steps:
+    - action: nominee.register
+      expect: "nominees sent: typed error, nominationSupported is false on {scheme} (the spec names no reason code)"

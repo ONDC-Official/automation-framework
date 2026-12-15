@@ -1,0 +1,9 @@
+# blocks/bound_mult.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+BOUND_MULT:
+  title: "Amount multiple"
+  steps:
+    - action: quote.request
+      expect: "not a multiple of amountBounds.multiples: PRODUCT error"
+      expectIsWhole: true

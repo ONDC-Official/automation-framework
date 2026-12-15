@@ -1,0 +1,9 @@
+# blocks/confirm_dup.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+CONFIRM_DUP:
+  title: "Replay the confirm"
+  steps:
+    - action: application.confirm
+      expect: "one confirmation; the original response replayed for every repeat; a replayed confirm must not create a second deposit (x-fd-idempotency)"
+      label: "×5, same messageId as the confirm above"

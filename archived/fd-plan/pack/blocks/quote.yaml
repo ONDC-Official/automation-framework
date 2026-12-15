@@ -1,0 +1,8 @@
+# blocks/quote.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+QUOTE:
+  title: "Quote"
+  steps:
+    - action: quote.request
+      expect: "quote on {scheme}{amt}; interestRate equals the rate card"

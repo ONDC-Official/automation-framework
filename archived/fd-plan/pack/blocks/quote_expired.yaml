@@ -1,0 +1,12 @@
+# blocks/quote_expired.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+QUOTE_EXPIRED:
+  title: "Quote expires"
+  steps:
+    - timer: "Quote passes validTill (short test validity)"
+      expect: "quote expired"
+    - action: application.confirm
+      expect: "FD-PRODUCT-0007 QUOTE_EXPIRED; the application is retained"
+    - action: quote.request
+      expect: "new quote carrying previousQuoteId"

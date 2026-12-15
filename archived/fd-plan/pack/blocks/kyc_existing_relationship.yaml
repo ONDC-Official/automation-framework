@@ -1,0 +1,10 @@
+# blocks/kyc_existing_relationship.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+KYC_EXISTING_RELATIONSHIP:
+  title: "KYC, existing relationship"
+  steps:
+    - action: kyc.initiate
+      expect: "method EXISTING_RELATIONSHIP"
+    - action: on_kyc_status
+      expect: "KycStatus COMPLETED from the existing relationship"

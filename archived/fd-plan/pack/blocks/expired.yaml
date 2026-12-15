@@ -1,0 +1,11 @@
+# blocks/expired.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+EXPIRED:
+  title: "Scheme expires"
+  steps:
+    - timer: "Test clock moves past effectiveTo"
+      expect: "scheme no longer effective"
+    - action: quote.request
+      expect: "PRODUCT error: {scheme} is past effectiveTo"
+      expectIsWhole: true

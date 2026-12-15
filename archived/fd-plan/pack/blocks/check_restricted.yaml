@@ -1,0 +1,8 @@
+# blocks/check_restricted.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+CHECK_RESTRICTED:
+  title: "Check: stayed within"
+  steps:
+    - check: "No nominees sent (only the noNomineeDeclaration) and no video KYC on {scheme}"
+      expect: "your app stayed within the scheme"

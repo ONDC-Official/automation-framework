@@ -1,0 +1,10 @@
+# blocks/digest.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+DIGEST:
+  title: "Quote digest mismatch"
+  steps:
+    - action: application.confirm
+      expect: "FD-PRODUCT-0011 QUOTE_DIGEST_MISMATCH, class PRODUCT: the terms are not the quoted ones, so nothing is booked"
+      label: "quoteDigest of different terms"
+      expectIsWhole: true

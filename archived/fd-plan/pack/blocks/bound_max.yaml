@@ -1,0 +1,11 @@
+# blocks/bound_max.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+BOUND_MAX:
+  title: "Maximum amount"
+  steps:
+    - action: quote.request
+      expect: "amountBounds.max: quote returned"
+    - action: quote.request
+      expect: "just above amountBounds.max: PRODUCT error, reason AMOUNT_OUT_OF_BOUNDS"
+      expectIsWhole: true

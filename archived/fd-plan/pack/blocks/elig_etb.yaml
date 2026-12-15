@@ -1,0 +1,8 @@
+# blocks/elig_etb.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+ELIG_ETB:
+  title: "Eligibility, existing customer"
+  steps:
+    - action: eligibility.check
+      expect: "EligibilityOutcome ETB_CONFIRMED, prefillAvailable true: party, KYC and nominee pre-filled for confirmation, not re-collected; the journey skips to step 8"

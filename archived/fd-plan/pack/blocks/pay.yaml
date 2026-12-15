@@ -1,0 +1,13 @@
+# blocks/pay.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+PAY:
+  title: "Pay"
+  steps:
+    - action: payment.instruct
+      expect: "mode {pay}; amount equals the quoted principal{payx}"
+    - tester: "Pay by {payL}"
+    - action: payment.report
+      expect: "payment reported"
+    - action: on_payment_status
+      expect: "PaymentState REALISED; ApplicationState FUNDED"

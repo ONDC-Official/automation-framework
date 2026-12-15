@@ -1,0 +1,12 @@
+# blocks/kyc_ckyc_lookup.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+KYC_CKYC_LOOKUP:
+  title: "KYC, CKYC lookup"
+  steps:
+    - action: kyc.initiate
+      expect: "method CKYC_LOOKUP"
+    - action: kyc.assertion.submit
+      expect: "CKYC identifier accepted"
+    - action: on_kyc_status
+      expect: "KycStatus COMPLETED"

@@ -1,0 +1,9 @@
+# blocks/bound_tenure.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+BOUND_TENURE:
+  title: "Tenure not offered"
+  steps:
+    - action: quote.request
+      expect: "a tenure outside tenureOptions: PRODUCT error, reason TENURE_NOT_AVAILABLE"
+      expectIsWhole: true

@@ -1,0 +1,11 @@
+# blocks/vkyc.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+VKYC:
+  title: "Video KYC"
+  steps:
+    - action: on_action_required
+      expect: "actionType COMPLETE_VKYC"
+    - tester: "Complete video KYC"
+    - action: on_kyc_status
+      expect: "KycStatus COMPLETED after video KYC"

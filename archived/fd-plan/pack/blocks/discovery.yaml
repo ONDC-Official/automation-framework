@@ -1,0 +1,10 @@
+# blocks/discovery.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+DISCOVERY:
+  title: "Discovery"
+  steps:
+    - action: discovery.schemes.query
+      expect: "every declared scheme listed"
+    - action: discovery.capability.read
+      expect: "{capx}"

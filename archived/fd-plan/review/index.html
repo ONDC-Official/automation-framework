@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FD flow generator review</title>
+<meta name="claude:search" content="A sign-off page for reviewing the FD flow generator against the Fixed Deposit protocol. Reviewers approve or flag each rule, flow skeleton, step block, machine check, golden flow and requirement trace, and record decisions on open questions. Four gate tiles at the top show what is signed off. Also called a verification checklist or review board.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sign-off register, calm and exact, like a certification authority's audit sheet.
+   IDEA: the gate board at a station: four gates, each open or closed, with the reason written under it.
+   PICTURE: four compact gate tiles on the green band; below, a review console: the list on the left, the item open on the right.
+   COLOUR and TYPE: deep green ground, white and lime-white, coral only for "needs change"; Inter Tight 700 + Inter.
+   LAYOUT: short band, sticky tabs with progress counts, then list + detail (one column on phones). */
+:root{color-scheme:light dark;--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--bg:light-dark(#ffffff,#0c1613);--ink:light-dark(#0f1f1b,#e6efeb);--mut:light-dark(#566a64,#9bb0a8);--line:light-dark(#dde6e2,#23342f);--card:light-dark(#f5f9f6,#121f1b);--sel:light-dark(#e9f3ec,#16302a);--ok:light-dark(#137a47,#6fd3a0);--chg:light-dark(#c2412d,#ff8c7a);--warn:light-dark(#9a6212,#e6b25c);--code:light-dark(#eef4f0,#0f1a17);--accent:light-dark(#00463c,#e6f5c8);--navh:52px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.1;text-wrap:balance;margin:0}
+a{color:var(--accent)}
+.pad{padding-inline:max(4vw,16px)}
+/* band */
+.top{background:var(--g);color:#fff;padding-block:22px 18px}
+.hrow{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.eyebrow{margin:0 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--lime);opacity:.85}
+.top h1{font-size:clamp(24px,3vw,34px)}
+.sub{color:var(--lime);margin:.35em 0 0;font-size:14px}
+.who{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;color:var(--lime);max-width:520px}
+.who select{font:inherit;font-size:16px;padding:6px 10px;border-radius:8px;border:1px solid var(--lime);background:var(--g);color:#fff;min-height:40px}
+.gates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.gate{background:rgba(255,255,255,.07);border:1px solid rgba(230,245,200,.25);border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.gate .gi{grid-row:span 2;width:26px;height:26px;border-radius:50%;border:2px solid var(--lime);display:grid;place-items:center;font:700 13px/1 "Inter Tight",sans-serif}
+.gate b{font:600 14px/1.2 "Inter Tight",sans-serif}
+.gate .n{font:700 20px/1 "Inter Tight",sans-serif;grid-row:span 2;font-variant-numeric:tabular-nums}
+.gate .st{font-size:12px;color:var(--lime);line-height:1.3}
+.gate .bar{grid-column:1/-1;margin-top:6px}
+.gate.pass{background:var(--lime);color:var(--g);border-color:var(--lime)}.gate.pass .st{color:var(--g)}.gate.pass .gi{background:var(--g);border-color:var(--g);color:var(--lime)}
+.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.bar i{display:block;height:100%;background:var(--lime)}
+.gate.pass .bar{background:rgba(0,70,60,.2)}.gate.pass .bar i{background:var(--g)}
+/* tabs */
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);height:var(--navh)}
+nav .scroll{display:flex;gap:2px;height:100%;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;display:flex;align-items:center;gap:7px;padding:0 12px;color:var(--mut);text-decoration:none;font-weight:600;font-size:15px;border-bottom:3px solid transparent;white-space:nowrap}
+nav a[aria-current=page]{color:var(--ink);border-color:var(--accent)}
+.cnt{font:600 12px/1 Inter,sans-serif;padding:3px 7px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--mut);font-variant-numeric:tabular-nums}
+.cnt.full{color:var(--ok);border-color:currentColor}.cnt.chg{color:var(--chg);border-color:currentColor}
+main{padding-block:20px 48px}
+/* controls */
+button,.btn{font:inherit;font-size:15px;min-height:40px;padding:7px 13px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+button[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+.btn-ok[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#0c1613)}.btn-chg[aria-pressed=true]{background:var(--chg);border-color:var(--chg);color:light-dark(#fff,#0c1613)}
+.primary{background:var(--g);color:#fff;border-color:var(--g)}
+input[type=search]{width:100%;font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:42px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.seg button{font-size:13px;min-height:34px;padding:4px 10px}
+/* master-detail */
+.md{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:24px;align-items:start}
+.list{position:sticky;top:calc(var(--navh) + 12px);max-height:calc(100vh - var(--navh) - 24px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.lhead{padding:12px;border-bottom:1px solid var(--line);background:var(--card)}
+.lcount{font-size:13px;color:var(--mut);margin-top:8px}
+#rows{overflow-y:auto;flex:1;overscroll-behavior:contain}
+.row{display:grid;grid-template-columns:22px auto minmax(0,1fr);gap:2px 10px;align-items:start;padding:10px 12px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;border-left:3px solid transparent}
+.row:hover{background:var(--card)}
+.row[aria-current=true]{background:var(--sel);border-left-color:var(--accent)}
+.row .tt{font-weight:600;font-size:15px;line-height:1.3}
+.row small{grid-column:3;display:block;color:var(--mut);font-size:13px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.row .chips{grid-column:3}
+.id{font:600 13px/1.5 ui-monospace,Menlo,monospace;color:var(--mut);flex:none}
+.ic{width:18px;height:18px;margin-top:2px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:700 11px/1 Inter,sans-serif;color:#fff}
+.ic.ok{background:var(--ok);border-color:var(--ok);color:var(--bg)}.ic.change{background:var(--chg);border-color:var(--chg);color:var(--bg)}
+.ic.half{background:linear-gradient(90deg,var(--ok) 50%,transparent 50%);border-color:var(--ok)}
+.ic.done{border-color:var(--ok)}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+.chip{font-size:12px;line-height:1.5;padding:0 7px;border-radius:99px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.chip.ok,.t-main{color:var(--ok);border-color:currentColor}.chip.chg,.t-failure{color:var(--chg);border-color:currentColor}.chip.old{border-style:dashed}
+.t-refusal{color:var(--warn);border-color:currentColor}.t-check{color:var(--accent);border-color:currentColor}
+.st-covered{color:var(--ok)}.st-partial{color:var(--warn)}.st-gap{color:var(--chg)}
+#detail{min-height:60vh}
+.back{display:none;margin-bottom:12px}
+.dh{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+.dh h2{font-size:clamp(22px,2.4vw,28px);margin:2px 0 8px}
+.kind{margin:6px 0 0;font-size:13px;color:var(--mut)}
+.what{margin:4px 0 10px;padding:10px 14px;border-radius:10px;background:var(--sel);border-left:3px solid var(--accent);max-width:80ch;font-size:16px}.what b{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin-bottom:2px}
+.dh .lead2{color:var(--mut);margin:0;max-width:75ch}
+.need{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-top:10px;color:var(--mut)}
+.need span b{font-weight:600}
+.body{display:grid;gap:14px}
+.kv{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 14px;font-size:15px;margin:0}.kv dt{color:var(--mut)}.kv dd{margin:0}
+pre{background:var(--code);border-radius:8px;padding:10px 12px;margin:8px 0 0;font:13px/1.55 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+code{font:13.5px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details>summary{cursor:pointer}
+blockquote{margin:0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--card);font-size:15px;border-radius:0 6px 6px 0}
+blockquote small{display:block;color:var(--mut);margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:600}
+.ph{background:color-mix(in srgb,var(--lime) 70%,transparent);color:#0f1f1b;border-radius:3px;padding:0 2px}
+.note{font-size:14px;color:var(--mut)}
+/* decision panel, kept in view at the bottom of the detail */
+.dec{position:sticky;bottom:0;z-index:2;margin-top:20px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;display:grid;gap:8px;box-shadow:0 -6px 18px -12px rgba(0,0,0,.35)}
+.dec .rowb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dec .sp{flex:1}
+.dec textarea{font:inherit;font-size:16px;width:100%;min-height:52px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.others{font-size:14px;color:var(--mut);display:grid;gap:4px}
+.keys{font-size:12px;color:var(--mut)}.keys kbd{font:600 11px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--bg)}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:28px;display:grid;gap:12px;justify-items:start}
+.empty h2{font-size:22px}
+/* golden flows as two lanes */
+.flows{display:grid;gap:6px}
+.flow{border:1px solid var(--line);border-radius:10px}
+.flow>summary{padding:9px 12px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;list-style:none}
+.flow>summary::-webkit-details-marker{display:none}
+.flow>summary::before{content:"▸";color:var(--mut)}.flow[open]>summary::before{content:"▾"}
+.flow[open]>summary{border-bottom:1px solid var(--line);background:var(--card);border-radius:10px 10px 0 0}
+.lanes{padding:10px 12px 14px}
+.lanehd{display:grid;grid-template-columns:1fr 1fr;gap:16px;font:600 13px/1.2 Inter,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:0 0 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.lanehd span:last-child{text-align:right}
+.lane{list-style:none;margin:0;padding:0;display:grid;gap:6px;position:relative}
+.lane::before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed var(--line)}
+.lane li{display:grid;grid-template-columns:1fr 1fr;gap:16px;position:relative}
+.bub{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--bg);font-size:14px;line-height:1.4;position:relative;z-index:1}
+.bub .w{display:flex;gap:6px;align-items:baseline;font-size:12px;color:var(--mut)}
+.bub .w .n{font:600 11px ui-monospace,Menlo,monospace}
+.bub code{font-weight:600}
+.bub .x{display:block;color:var(--mut);font-size:13px}
+.lane li.L .bub{grid-column:1;border-right:3px solid var(--accent)}
+.lane li.R .bub{grid-column:2;border-left:3px solid var(--accent)}
+.lane li.L .bub code::after{content:" →";color:var(--mut)}.lane li.R .bub code::before{content:"← ";color:var(--mut)}
+.lane li.C .bub{grid-column:1/-1;justify-self:center;max-width:80%;border-style:dashed;background:var(--card);text-align:center}
+.lane li.C .bub .w{justify-content:center}
+/* overview */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--card)}
+.card h3{font-size:18px;margin-bottom:8px}
+.prog{display:grid;grid-template-columns:8em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.prog .bar{background:var(--line)}.prog .bar i{background:var(--accent)}
+.right{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 20px;padding:14px 16px;border-radius:12px;background:var(--sel)}
+/* how a flow is made */
+.hwhead{max-width:80ch}.hwhead h2{font-size:clamp(22px,2.4vw,28px)}.lead2{margin:6px 0 14px;color:var(--mut)}
+.hwpick{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-bottom:16px;font-size:14px;color:var(--mut)}
+.hwpick label{display:grid;gap:3px}.hwpick select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:42px;max-width:min(92vw,440px)}
+.hwq{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.hwq button{font-size:13px;min-height:34px;padding:4px 10px}
+.pipe{list-style:none;margin:0 0 16px;padding:0;display:flex;align-items:stretch;gap:0;overflow-x:auto;scrollbar-width:thin}
+.pipe li{flex:1 1 0;display:flex}.pipe li.pa{flex:0 0 auto;flex-direction:column;justify-content:center;align-items:center;padding:0 4px;color:var(--mut);font-size:20px;line-height:1}
+.pipe li.pa small{font-size:11px;line-height:1.1;text-align:center;max-width:5.5em;margin-bottom:2px}
+.pipe button{flex:1;display:flex;gap:8px;align-items:flex-start;text-align:left;padding:10px;min-width:118px;border-radius:10px}
+.pipe button b{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--accent);font:700 13px/1 "Inter Tight",sans-serif;color:var(--accent)}
+.pipe button span{font-weight:600;font-size:14px;line-height:1.25}.pipe button small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.pipe button[aria-current=step]{background:var(--g);border-color:var(--g);color:#fff}.pipe button[aria-current=step] b{background:var(--lime);border-color:var(--lime);color:var(--g)}.pipe button[aria-current=step] small{color:var(--lime)}
+.hwstage{border:1px solid var(--line);border-radius:14px;padding:18px clamp(14px,2vw,24px);scroll-margin-top:calc(var(--navh) + 10px)}
+.hwtop h3{font-size:22px;margin:2px 0 8px}.hwx{max-width:80ch;margin:0 0 14px}
+.hwbox{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px;margin:0 0 14px}
+.hwlab{font:600 13px/1.3 Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}.hwlab code{text-transform:none;letter-spacing:0}
+.hwcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.hwbox pre{margin:6px 0 0;padding:10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:12.5px;line-height:1.5;overflow-x:auto;max-height:420px}
+.hwx mark,.hwbox mark{background:light-dark(#fff1b8,#4a4010);color:inherit;border-radius:3px}
+.hwt{border-collapse:collapse;font-size:14px}.hwt td{padding:3px 12px 3px 0;border:0;vertical-align:top}
+.hwmix{display:flex;gap:4px;flex-wrap:wrap}.hwmix .chip{text-align:center;font-size:13px;padding:3px 8px;min-width:max-content}
+.hwchip{font-size:12.5px;min-height:30px;padding:2px 9px;margin:2px 0;font-family:ui-monospace,monospace}.hwchip.on,.hwblk.on{background:var(--g);border-color:var(--g);color:#fff}
+.hwtree{list-style:none;margin:0;padding:0;font-size:14px}
+.hwtree li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:5px 8px 5px calc(8px + var(--d)*22px);border-bottom:1px dashed var(--line)}
+.hwtree li:last-child{border-bottom:0}.hwtree li small{color:var(--mut);font-size:12.5px;text-align:right}
+.hwtree li.s{color:var(--mut)}.hwtree li.s code{text-decoration:line-through}.hwtree li.k small{color:var(--ok)}.hwtree li.k small.al{color:var(--mut)}.hwtree li:first-child small{display:none}
+.hwtree .ic{width:20px;height:20px;font-size:12px}
+.hwchain{display:flex;flex-wrap:wrap;gap:8px 4px;align-items:center}.hwarr{color:var(--mut)}
+.hwblk{display:grid;text-align:left;gap:1px;padding:7px 11px;min-height:0}.hwblk b{font:600 13px/1.2 ui-monospace,monospace}.hwblk small{font-size:12px;color:var(--mut)}
+.hwblk.on small{color:var(--lime)}.hwchain.small{margin:0 0 12px;gap:5px}.hwchain.small .hwblk{padding:4px 9px}
+.hwsteps{margin:6px 0 0;padding-left:1.4em;font-size:14px}.hwsteps li{margin:0 0 8px}.hwsteps li>*{display:block}.hwsteps small{color:var(--mut);font-size:12.5px}
+.hwnav{display:flex;justify-content:space-between;gap:10px;margin-top:4px;flex-wrap:wrap}
+@media(max-width:700px){.pipe{flex-direction:column}.pipe li.pa{flex-direction:row;gap:6px;padding:2px 0 2px 22px;justify-content:flex-start;font-size:16px}.pipe li.pa small{max-width:none;margin:0;order:2}.pipe li.pa{transform:none}.pipe li.pa::before{content:"↓"}.pipe li.pa{font-size:0}.pipe li.pa::before,.pipe li.pa small{font-size:13px}.pipe button{min-width:0;padding:7px 10px;min-height:0}.pipe button small{display:inline;margin-left:6px}.hwtree li small.al{display:none}.hwtree li{grid-template-columns:22px minmax(0,1fr)}.hwtree li small{grid-column:2;text-align:left}}
+/* booking variants (R20) */
+.vnote{max-width:85ch;margin:-6px 0 14px}
+.vpipe li{flex:1 1 0}.vpipe button{min-width:112px}
+.vc{display:inline-flex;flex-direction:column;align-items:flex-start;gap:0;border:1px solid var(--line);border-radius:7px;padding:2px 7px;background:var(--bg);margin:2px 0;vertical-align:top;line-height:1.3}
+.vc code{font-size:12px;font-weight:600;white-space:nowrap;overflow-wrap:normal}.vc small{font-size:11px;color:var(--mut)}
+.vc.on{background:var(--g);border-color:var(--g);color:#fff}.vc.on small{color:var(--lime)}
+.vc.used{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--bg))}.vc.used small{color:var(--ok)}
+.vc.res{border-style:dashed;color:var(--mut)}.vc.res code{text-decoration:line-through}
+.vc.def{border-style:dashed;border-color:var(--accent)}
+.vscroll{overflow-x:auto}
+.vread th,.vread td,.vgrid th,.vgrid td{vertical-align:middle}
+.vread th small{display:block;font-weight:400;color:var(--mut)}.vread th small code{font-size:11.5px}
+.vread .varr{color:var(--mut);font-size:18px;padding-inline:2px}
+.vlen{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.vedit{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.vedit select{font:inherit;font-size:14px;min-height:34px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.vgate{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.vgate li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.vgate li.no{border-color:var(--chg)}.vgate li>div{display:grid;gap:4px}.vgate .ic{width:22px;height:22px}
+.vtog{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}.vtog input{width:18px;height:18px}
+.vres{margin:0;padding:8px 12px;border-radius:8px;font-weight:600}.vres.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}.vres.bad{background:color-mix(in srgb,var(--chg) 14%,transparent);color:var(--chg)}
+.hwbox.bad{border-color:var(--chg)}.hwbox.warnb{border-color:var(--warn)}
+.vstop{margin:0 0 6px;font-weight:600}
+.vbars{display:grid;gap:8px}
+.vbr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2em 4.5em;gap:10px;align-items:center;font-size:14px}
+.vbr>div{height:14px;border-radius:4px;background:var(--line);overflow:hidden}.vbr i{display:block;height:100%;background:var(--mut);border-radius:4px}
+.vbr.top i{background:var(--accent)}.vbr b{font:700 16px/1 "Inter Tight",sans-serif;text-align:right;font-variant-numeric:tabular-nums}.vbr small{color:var(--accent);font-weight:600;font-size:12px}
+.vform{font:600 17px/1.4 ui-monospace,Menlo,monospace;margin:12px 0 6px}
+.vvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.vvs>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);display:grid;gap:2px}.vvs>div.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.vvs span{font-size:14px;line-height:1.35}.vvs small{color:var(--mut);font-size:12px}
+.big{font:700 34px/1 "Inter Tight",sans-serif;color:var(--accent);font-variant-numeric:tabular-nums}.big.mut{color:var(--mut)}
+.vdots{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.vdots i{width:12px;height:12px;border-radius:3px;border:1px solid var(--line);background:var(--bg)}.vdots i.on{background:var(--accent);border-color:var(--accent)}
+.vplay{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}.vnow{font-size:16px;padding:0 6px}.vnow b{font:700 22px/1 "Inter Tight",sans-serif}
+.vgrid th.cur,.vgrid td.cur{background:var(--sel)}.vgrid th.cur{color:var(--ink);box-shadow:inset 0 3px 0 var(--accent)}
+.vgrid td.later,.vgrid th.later{color:var(--mut);opacity:.6;text-align:center}
+.vlist{display:flex;flex-wrap:wrap;gap:6px}
+.vpos{display:inline-flex;align-items:center;gap:3px;border-radius:9px;padding:1px}.vpos>small{font:600 11px ui-monospace,monospace;color:var(--mut);min-width:1.3em;text-align:center}
+.vpos.at{outline:2px solid var(--coral);outline-offset:1px}.vpos.at>small{color:var(--coral)}
+.vmath{display:block;font:12px ui-monospace,Menlo,monospace;color:var(--mut);margin-top:3px}
+.wrap{color:var(--coral);font-weight:700}
+.vbar2{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:8px}.vbar2 i{display:block;height:100%;background:var(--ok)}
+.vcovrow{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:6px;align-items:start;font-size:13px;color:var(--mut);margin:4px 0}.vcovrow>span:first-child{padding-top:5px}
+.vcovrow>div{display:flex;flex-wrap:wrap;gap:4px}
+.vpick{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:10px;font-size:14px;color:var(--mut)}.vpick label{display:grid;gap:3px}
+.vpick select{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-height:38px}
+.vmx th code{font-size:11.5px}.vmx td{text-align:center;color:var(--mut);font-size:13px;border:1px solid var(--line)}.vmx td.hit{background:var(--g);color:#fff;font-weight:600}
+.vwhy{margin:0;padding-left:1.2em;display:grid;gap:5px;font-size:15px}
+.vland td,.vland th{vertical-align:top}
+.vb{display:inline-block;font:600 11px/1.6 ui-monospace,monospace;padding:0 6px;border-radius:5px;background:var(--card);border:1px solid var(--line);color:var(--mut);margin-right:4px}
+.vdiff{table-layout:fixed}.vdiff td{width:50%;font-size:13px}.vdiff td code{display:block;font-weight:600}.vdiff td small{display:block;color:var(--mut)}
+.vdiff tr.same td{text-align:center;color:var(--mut);background:var(--card);font-size:12.5px}
+.vdiff tr.dc td{background:light-dark(#fff6d6,#2e2a12)}.vdiff tr.da td:first-child,.vdiff tr.db td:last-child{background:light-dark(#fff6d6,#2e2a12)}
+.vsum{margin:0;padding-left:1.4em;display:grid;gap:8px}.vsum small{display:block;color:var(--mut)}
+.vsay{font-size:16px;line-height:1.6}
+.vcode{margin:0 0 14px}.vcode>summary{font-size:14px;color:var(--accent);font-weight:600}.vcode pre{max-height:320px}
+@media(max-width:700px){.vbr{grid-template-columns:6em minmax(0,1fr) 1.6em}.vbr small{display:none}.vread thead{display:none}.vread tr{display:grid;padding:8px 0}.vread td,.vread th{border:0;padding:2px 0}.vread .varr{display:none}}
+/* dry run */
+.drscrub{display:grid;gap:4px;margin:0 0 10px}.drscrub input{width:100%;accent-color:var(--accent);margin:0;min-height:28px}
+.drph li{padding:0}.drph li>button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;width:100%;text-align:left;padding:8px 10px;border:1px solid transparent;background:none;min-height:0;border-radius:10px}
+.drph li>button:hover{background:var(--card)}.drph li.cur>button{background:var(--sel);border-color:var(--accent)}
+.drbdh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}.drtabs{margin:0}.drtabs .cnt{margin-left:2px}
+.drwhy{margin:0 0 10px}.drwhy p{margin:0}.drwhy .hwlab{margin-bottom:4px}.drwhy blockquote{margin:6px 0 0}.drseen td:first-child{white-space:nowrap}
+.drfollow{min-height:30px;font-size:13px;padding:2px 10px}
+.drgrp{margin:0 0 12px}.drgh{font:600 13px/1.3 Inter,sans-serif;color:var(--mut);margin:0 0 6px}
+.drtile:not(.wait):not(.next){cursor:pointer}.drtile.wait{cursor:pointer}
+.drtile.warnt{background:color-mix(in srgb,var(--warn) 16%,var(--bg));border-color:var(--warn)}.drtile.warnt i{color:var(--warn)}
+.drtile.errt{background:color-mix(in srgb,var(--chg) 16%,var(--bg));border-color:var(--chg)}.drtile.errt i{color:var(--chg)}
+.drbd .drboard{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.drgrp .drboard{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.drgrp .drtile b{font:600 13px/1.3 Inter,sans-serif;overflow-wrap:anywhere}.drtile b,.drtile small{overflow-wrap:anywhere}
+.drctl{display:flex;flex-wrap:wrap;gap:6px}.drsp{margin-top:0}
+.drprog{display:flex;gap:3px;margin:0 0 10px}.drprog span{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.drprog i{display:block;height:100%;background:var(--accent);transition:width .2s}.drprog span.full i{background:var(--ok)}
+.drcount{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.drcount b{font:700 18px/1 "Inter Tight",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:3px}.drcount .ok b{color:var(--ok)}
+.drmain{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:14px}
+.drph{list-style:none;margin:0;padding:0;display:grid;gap:2px;position:sticky;top:calc(var(--navh) + 12px)}
+.drph li{display:block}
+.drph li b{font-size:14.5px;display:block}.drph li small{font-size:12.5px;color:var(--mut);display:block;line-height:1.35}
+.drdot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font:700 12px/1 "Inter Tight",sans-serif;color:var(--mut)}
+.drph li.run .drdot{border-color:var(--accent);color:var(--accent);animation:drpulse 1.2s ease-in-out infinite}
+.drph li.done .drdot{background:var(--ok);border-color:var(--ok);color:var(--bg)}.drph li.wait{opacity:.6}
+@keyframes drpulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 25%,transparent)}}
+.drnow{min-height:260px}.drk{font:600 13px/1.3 Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+.drbig{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);margin:0 0 10px}
+.drbig>span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 20px/1 "Inter Tight",sans-serif;background:var(--line)}
+.drbig.ok>span{background:var(--ok);color:var(--bg)}.drbig.warn>span{background:var(--warn);color:var(--bg)}.drbig.err>span{background:var(--chg);color:var(--bg)}
+.drbig b{display:block;font-size:16px}.drbig small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.drrule .drrh,.drrh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}.drrh b{font:700 19px/1.2 "Inter Tight",sans-serif}
+.drts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}
+.drt{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}.drt.fire{border-color:var(--ok);box-shadow:inset 3px 0 0 var(--ok)}.drt.skip{border-style:dashed}
+.drth{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}.drfl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+a.hwchip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);background:var(--card)}
+.drboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.drtile{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:0 6px;text-align:left;padding:6px 8px;min-height:54px;border-radius:9px;align-items:start}
+.drtile b{font:700 13px/1.3 ui-monospace,Menlo,monospace}.drtile small{grid-column:1/-1;font-size:11.5px;line-height:1.25;color:var(--mut);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.drtile i{font:700 12px/1.3 Inter,sans-serif;font-style:normal;grid-row:1;grid-column:2}
+.drtile.wait{opacity:.45}
+.drtile.next{opacity:1;border-color:var(--accent);border-style:dashed;animation:drpulse 1.2s ease-in-out infinite}
+.drtile.fire{background:color-mix(in srgb,var(--ok) 16%,var(--bg));border-color:var(--ok)}.drtile.fire i{color:var(--ok)}
+.drtile.skip{background:var(--bg);border-style:dashed}.drtile.skip i{color:var(--mut)}
+.drtile.sel{outline:3px solid var(--accent);outline-offset:1px}
+.drtile.mini{display:inline-block;width:14px;height:14px;min-height:0;padding:0;vertical-align:-2px;border:1px solid var(--line)}
+.drlegend{margin:10px 0 0}.drselbox{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.drfeed{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:12.5px}
+.drfeed li{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;padding:3px 6px;border-radius:5px}.drfeed li:last-child{background:var(--sel)}
+.drfeed li>span{color:var(--mut);font-size:12px}.drfeed code{font-size:12px}
+@media(max-width:860px){.drmain{grid-template-columns:minmax(0,1fr)}.drph{position:static;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.drfeed li{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.drph li.run .drdot,.drtile.next{animation:none}.drprog i{transition:none}}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--g);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#msg.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#msg{transition:none}}
+@media(max-width:1000px){.md{grid-template-columns:minmax(0,1fr)}.list{position:static;max-height:none}#rows{overflow:visible}.md.sel .list{display:none}.md:not(.sel) #detail{display:none}.back{display:inline-flex}.dec{position:static;box-shadow:none}}
+@media(max-width:860px){.gates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.kv{grid-template-columns:1fr}.kv dt{margin-top:6px}.prog{grid-template-columns:6em minmax(0,1fr) 4.5em}.gate .st,.gate .bar{display:none}.gate{padding:8px 10px}.gate b{font-size:13px}.gate .n{font-size:17px}.top{padding-block:16px 14px}
+ .lane::before{display:none}.lane li{grid-template-columns:1fr}.lane li .bub,.lane li.C .bub{grid-column:1;max-width:none}.lane li.L .bub{margin-right:18%}.lane li.R .bub{margin-left:18%}.lanehd{display:none}.keys{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+html{scroll-padding-top:72px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top pad">
+  <div class="hrow">
+    <div><p class="eyebrow">FD flow generator · sign-off</p><h1 id="headline">Flow generator review</h1><p class="sub" id="meta">Loading the review data…</p></div>
+    <div class="who" id="who"><span id="store">Connecting to shared sign-offs…</span></div>
+  </div>
+  <div class="gates" id="gates" aria-live="polite"></div>
+</header>
+<nav aria-label="Sections"><div class="scroll pad" id="tabs"></div></nav>
+<main class="pad" id="main"><p class="note">Loading…</p></main>
+<div id="msg" role="status"></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ph=s=>esc(s).replace(/\{(\w+)\}/g,'<span class="ph">{$1}</span>');
+const toast=t=>{const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>m.classList.remove('on'),2200);};
+const PAGE=s=>s==='overview'||s==='how'||s==='variants'||s==='dryrun';
+const SECTIONS=[['overview','Overview'],['how','How a flow is made'],['dryrun','Dry run'],['variants','Booking variants'],['rules','Rules'],['skeletons','Skeletons'],['blocks','Blocks'],['checks','Checks'],['golden','Golden flows'],['trace','Tracing'],['questions','Open questions']];
+const PFX={rules:'rule',skeletons:'skel',blocks:'block',checks:'check',golden:'golden',trace:'trace',questions:'q'};
+const KEYSEC=Object.fromEntries(Object.entries(PFX).map(([s,p])=>[p,s]));
+const REVIEW=['rules','skeletons','blocks','checks','golden','trace'];
+const ROLE={protocol:'Protocol engineer',business:'Business team',observer:'Observer (no sign-off)'};
+const TYPE={m:'main',r:'refusal',b:'check',e:'failure'};
+let D=null,db=null,user=null,me=null,loaded=false,mine={role:'',items:{},answers:{}},all={},names={},q='',filt='all',saving=Promise.resolve(),cur={sec:'',k:''},ITEMS=null,SKT=null;
+
+/* ---------- which items exist, who must approve them ---------- */
+function items(){if(!D)return [];if(ITEMS)return ITEMS;return ITEMS=[
+ ...D.rules.map(x=>({k:'rule:'+x.id,sec:'rules',x,need:['protocol']})),
+ ...D.skeletons.map(x=>({k:'skel:'+x.id,sec:'skeletons',x,need:['protocol']})),
+ ...D.blocks.map(x=>({k:'block:'+x.id,sec:'blocks',x,need:['protocol']})),
+ ...D.checks.map(x=>({k:'check:'+x.id,sec:'checks',x,need:x.business?['protocol','business']:['protocol']})),
+ ...D.golden.map(x=>({k:'golden:'+x.id,sec:'golden',x,need:['protocol']})),
+ ...D.trace.map(x=>({k:'trace:'+x.id,sec:'trace',x,need:['protocol','business']})),
+ ...D.open.map(x=>({k:'q:'+x.id,sec:'questions',x,need:[]}))];}
+const secItems=s=>items().filter(i=>i.sec===s);
+const byK=k=>items().find(i=>i.k===k);
+/* decisions on an item at its current content (hash); older ones are shown but do not count */
+function decisions(it){return Object.entries(all).map(([uid,d])=>{const e=d&&d.items&&d.items[it.k];return e?{uid,role:d.role,...e,cur:e.h===it.x.h}:null;}).filter(Boolean);}
+function state(it){if(it.sec==='questions')return answered(it.x.id)?'ok':'open';const ds=decisions(it).filter(d=>d.cur);const chg=ds.some(d=>d.s==='change');const done=it.need.every(r=>ds.some(d=>d.s==='ok'&&d.role===r));return chg?'change':done?'ok':ds.some(d=>d.s==='ok')?'half':'open';}
+const answered=id=>Object.values(all).some(d=>d&&d.answers&&d.answers[id]&&d.answers[id].text);
+const pendingForMe=it=>it.sec!=='questions'&&mine.role&&it.need.includes(mine.role)&&!(mine.items[it.k]&&mine.items[it.k].h===it.x.h);
+
+/* ---------- gates ---------- */
+function gates(){const its=items(),parts=its.filter(i=>REVIEW.includes(i.sec)&&i.sec!=='golden'),gold=secItems('golden');
+ const okp=parts.filter(i=>state(i)==='ok').length,okg=gold.filter(i=>state(i)==='ok').length,t=D.tests;
+ const ckOk=!t.checks.failing.length,enOk=t.engine.passing===t.engine.total;
+ const G=[{b:'Parts signed off',n:`${okp}/${parts.length}`,p:okp/parts.length,pass:okp===parts.length,st:'Rules, skeletons, blocks, checks, tracing'},
+  {b:'Machine checks pass',n:ckOk?'Pass':'Fail',p:ckOk?1:0,pass:ckOk,st:`${t.checks.flows.toLocaleString('en-IN')} flows, ${D.checks.length} checks`},
+  {b:'Golden flows signed off',n:`${okg}/${gold.length}`,p:okg/gold.length,pass:okg===gold.length,st:`${t.golden.declarations} declarations, ${t.golden.flows} flows`},
+  {b:'Engine unit tests pass',n:`${t.engine.passing}/${t.engine.total}`,p:t.engine.passing/t.engine.total,pass:enOk,st:'Placeholders, branches, order'}];
+ const np=G.filter(g=>g.pass).length;$('headline').textContent=np===4?'All four gates passed: the flow generator is verified':`${np} of 4 gates passed`;
+ $('gates').innerHTML=G.map((g,i)=>`<div class="gate${g.pass?' pass':''}"><span class="gi" aria-hidden="true">${g.pass?'✓':i+1}</span><b>${esc(g.b)}</b><span class="n">${esc(g.n)}</span><span class="st">${esc(g.st)}</span><div class="bar"><i style="width:${Math.round(g.p*100)}%"></i></div></div>`).join('');}
+
+/* ---------- how each item is named in the list ---------- */
+const skTitle=id=>(SKT||(SKT=new Map(D.skeletons.map(s=>[s.id,s.title])))).get(id)||id;
+const usedBy=id=>D.rules.filter(r=>r.skeleton===id).map(r=>r.id).concat(D.skeletons.filter(s=>s.items.some(i=>i.kind==='skeleton'&&i.ref===id)).map(s=>s.id));
+const SRC={spec:'Spec',mixed:'Spec + ours',ours:'Ours'};
+const NAME={
+ rules:x=>({t:skTitle(x.skeleton),s:x.about||'When '+x.when,c:[[x.type,'t-'+x.type],[x.level]]}),
+ skeletons:x=>({t:x.title,s:x.about||`${x.items.length} items`,c:[]}),
+ blocks:x=>({t:x.title,s:x.about||x.steps.map(s=>s.action||s.kind).join(', '),c:[]}),
+ checks:x=>({t:x.name,s:x.plain,c:[[SRC[x.source],x.source==='spec'?'':'t-refusal'],[x.kind==='flow'?'every flow':'whole set']]}),
+ golden:x=>({t:x.title,s:`${x.flows.length} flows · ${x.flows.reduce((a,f)=>a+f.steps.length,0)} steps`,c:[]}),
+ trace:x=>({t:x.req,s:x.source.replace(/^G /,'Guide › ').replace(/^S /,'Swagger › ').replace(/; G /g,'; guide › ').replace(/; S /g,'; swagger › '),c:[[{covered:'covered',partial:'partly covered',gap:'not covered'}[x.status],'st-'+x.status]]}),
+ questions:x=>({t:x.title,s:'Decides: '+x.owner,c:[]})};
+const KIND={rules:'Rule · decides, from the declaration, whether a test flow is made',skeletons:'Skeleton · the order of blocks one flow runs through',blocks:'Block · a short run of messages and steps that flows share',checks:'Machine check · run automatically on every generated flow',golden:'Golden declaration · a sample participant whose flows are saved and read in full',trace:'Requirement · something the guide or swagger requires, and the rules that test it',questions:'Open question · something the spec and guide do not settle'};
+const WHAT={rules:x=>x.about,skeletons:x=>x.about,blocks:x=>x.about,checks:x=>x.plain,golden:x=>x.why,trace:x=>({covered:'Fully tested by the rules listed below.',partial:'Only partly tested: the note below says what is missing.',gap:'Not tested yet: the note below says why.'}[x.status]+' Check that this requirement is read correctly and that the rules really test it.'),questions:x=>x.text};
+const WHATL={trace:'Status',questions:'The question'};
+const ICON={ok:['ok','✓','signed off'],change:['change','!','needs change'],half:['half','','approved by one role'],open:['','','not reviewed']};
+function rowHtml(it){const n=NAME[it.sec](it.x),st=state(it),m=mine.items[it.k],[cls,sym,lab]=ICON[st];
+ const mineDone=st==='open'&&m&&m.h===it.x.h;
+ const extra=[...(m&&m.h!==it.x.h?[['changed since your decision','old']]:[]),...(decisions(it).filter(d=>d.cur&&d.s==='change').length?[[`${decisions(it).filter(d=>d.cur&&d.s==='change').length} needs change`,'chg']]:[])];
+ return `<a class="row" href="#${it.sec}/${encodeURIComponent(it.x.id)}" data-k="${esc(it.k)}" id="${esc(it.k)}"${it.k===cur.k?' aria-current="true"':''}><span class="ic ${cls}${mineDone?' done':''}" role="img" aria-label="${esc(lab)}">${sym}</span><span class="id">${esc(it.sec==='golden'?it.x.id.split('-')[0]:it.x.id)}</span><span class="tt">${esc(n.t)}</span><small>${esc(n.s)}</small>${n.c.length||extra.length?`<span class="chips">${n.c.filter(c=>c[0]).map(c=>`<span class="chip ${c[1]||''}">${esc(c[0])}</span>`).join('')}${extra.map(c=>`<span class="chip ${c[1]}">${esc(c[0])}</span>`).join('')}</span>`:''}</a>`;}
+
+/* ---------- item bodies ---------- */
+const quote=qt=>`<blockquote>${esc(qt.text)}<small>${qt.missing?'Not found in the spec':'Spec › '+esc(qt.loc)}</small></blockquote>`;
+const kv=rows=>`<dl class="kv">${rows.filter(r=>r[1]!==''&&r[1]!=null).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+const link=k=>{const [p,id]=[k.slice(0,k.indexOf(':')),k.slice(k.indexOf(':')+1)];return `<a href="#${KEYSEC[p]}/${encodeURIComponent(id)}">${esc(id)}</a>`;};
+const goldRef=g=>{const [gid,...f]=g.split(' ');const G=D.golden.find(x=>x.id.startsWith(gid+'-'));return G?`<a href="#golden/${encodeURIComponent(G.id)}">${esc(gid)}</a> <code>${esc(f.join(' '))}</code>`:esc(g);};
+/* sides: the investor app is the left lane, the issuer the right; workbench steps sit in the middle */
+function lanes(f){const iss=f.steps.some(s=>s.who==='Mock investor app');
+ const side=w=>w==='Mock investor app'?'L':w==='Mock issuer'?'R':w==='Your sandbox'?(iss?'R':'L'):'C';
+ return `<div class="lanes"><div class="lanehd"><span>Investor app${iss?' (mock)':' (yours)'}</span><span>Issuer${iss?' (yours)':' (mock)'}</span></div><ol class="lane">${f.steps.map((s,i)=>`<li class="${side(s.who)}"><div class="bub"><span class="w"><span class="n">${i+1}</span>${esc(s.who)} · ${esc(s.mode)}</span><code>${esc(s.msg)}</code>${s.exp?`<span class="x">Expected: ${esc(s.exp)}</span>`:''}</div></li>`).join('')}</ol></div>`;}
+const BODY={
+ rules:x=>(x.id==='R20'?'<p class="cta" style="margin:0"><a class="btn primary" href="#variants">See how R20 picks the values, stage by stage →</a><span class="note">Real examples, the arithmetic, coverage, and what each value changes in the steps.</span></p>':'')+kv([['Fires when',esc(x.when)],['Reads',`<code>${esc(x.reads)}</code>`],['Level',esc(x.level)],['Flow type',esc(x.type)],['Skeleton',link('skel:'+x.skeleton)+' · '+esc(skTitle(x.skeleton))],['In golden flows',x.golden.length?x.golden.slice(0,8).map(goldRef).join('<br>')+(x.golden.length>8?`<br><span class="note">and ${x.golden.length-8} more</span>`:''):'none']])+`<details><summary>Exact logic (the rule's code in the tool)</summary><pre>${esc(x.code)}</pre></details>`,
+ skeletons:x=>`<p class="note">Items run top to bottom; a condition decides whether an item is included.</p><table class="stack"><thead><tr><th>#</th><th>Item</th><th>Included when</th></tr></thead><tbody>${x.items.map((it,i)=>`<tr><td>${i+1}</td><td>${it.kind==='skeleton'?'skeleton ':''}${it.kind==='each'?'once per ':''}<a href="#${it.kind==='skeleton'?'skeletons':'blocks'}/${encodeURIComponent(it.ref)}"><code>${esc(it.ref)}</code></a>${it.kind==='each'?` (${esc(it.over)})`:''}</td><td>${it.cond?esc(it.cond)+(it.code?` <code>${esc(it.code)}</code>`:''):'always'}</td></tr>`).join('')}</tbody></table><p class="note">Used by ${usedBy(x.id).map(id=>/^R\d/.test(id)?link('rule:'+id):link('skel:'+id)).join(', ')||'none'}.</p>`,
+ blocks:x=>`<table class="stack"><thead><tr><th>#</th><th>Step</th><th>Expected</th><th>From the spec</th></tr></thead><tbody>${x.steps.map((s,i)=>s.kind==='message'?`<tr><td>${i+1}</td><td><code>${ph(s.action)}</code>${s.label?`<br><span class="note">${ph(s.label)}</span>`:''}</td><td>${ph(s.expect)}${s.raw?' <span class="note">(shown as written: a refusal)</span>':''}</td><td>${s.spec?esc(`${s.spec.mode}; ${s.spec.caller} → ${s.spec.callee}; group ${s.spec.group}${s.spec.callback?'; callback '+s.spec.callback:''}${s.spec.guard?'; version-guarded':''}${s.spec.pre?'; precondition: '+s.spec.pre:''}`):'Filled at run time'}${s.side?esc(`; sent by the ${s.side==='ISS'?'issuer':'investor app'} side`):''}</td></tr>`:`<tr><td>${i+1}</td><td><span class="chip">${esc(s.kind)}</span> ${ph(s.text)}</td><td>${ph(s.expect)}</td><td>Workbench step, not a message</td></tr>`).join('')}</tbody></table><p class="note">Highlighted words are filled from the declaration.</p>`,
+ checks:x=>kv([['Runs on',x.kind==='flow'?'Every flow':'Each declaration\'s whole set'],['Source',esc(SRC[x.source])+(x.business?' <span class="note">(business team signs too)</span>':'')],['Reads',esc(x.basis)],['Ours',esc(x.ours)],['Result',(()=>{const r=D.tests.checks.list.find(c=>c.id===x.id);return r?(r.fails?`<b class="st-gap">${r.fails} failing</b>`:'<b class="st-covered">passing on every flow</b>'):'';})()]])+x.quotes.map(quote).join('')+`<details><summary>Exact logic (the check's code in the tool)</summary><pre>${esc(x.code)}</pre></details>`,
+ golden:x=>`<details><summary>The declaration</summary><pre>${esc(JSON.stringify(x.declaration,null,1))}</pre></details><div><p class="note">${x.flows.length} flows. Open one to read it as messages between the two sides.</p><div class="flows">${x.flows.map((f,i)=>`<details class="flow" data-gf="${i}"><summary><span class="chip t-${TYPE[f.type]}">${esc(TYPE[f.type])}</span> <span><b>${esc(f.name)}</b> <code class="note">${esc(f.id)}</code></span> <span class="note">· ${link('rule:'+f.rule)} · ${f.steps.length} steps</span></summary></details>`).join('')}</div></div>`,
+ trace:x=>kv([['Status',`<b class="st-${esc(x.status)}">${esc({covered:'Covered',partial:'Partly covered',gap:'Not covered'}[x.status])}</b>`],['Source',esc(NAME.trace(x).s)],['Rules',x.rules.map(r=>link('rule:'+r)).join(', ')||'none'],['Note',esc(x.note)],['Golden flows',x.golden.map(goldRef).join('<br>')||'none']]),
+ questions:x=>`<p class="note">Answers do not change the tool by themselves: each decision is applied, re-tested and shown again for approval.</p>`};
+const LEAD={rules:'Each rule reads declared fields and decides which flows exist. Check the condition, the fields it reads, and that the case is one the spec or guide requires.',skeletons:'A skeleton is a flow\'s chain of blocks. Check the order and each condition.',blocks:'A block is a group of steps. Sender, mode and callback come from the spec; check the expected results.',checks:'Machine checks run on every generated flow. Check that each is a correct reading of the spec. Checks tagged Ours or Spec + ours also need the business team.',golden:'Six declarations chosen so every rule fires and every condition runs both ways. Their flows are saved as files; any later change shows as a diff to approve.',trace:'Each requirement from the developer guide or the swagger, the rules that test it, and whether it is fully covered. Both the protocol engineer and the business team sign this.',questions:'Questions the spec and guide do not settle. Each names who should decide. Write the decision; it is saved with your name.'};
+
+/* ---------- decision panel ---------- */
+const canSign=()=>db&&me&&mine.role&&mine.role!=='observer';
+function needLine(it){if(it.sec==='questions')return '';const ds=decisions(it).filter(d=>d.cur);
+ return `<div class="need">${it.need.map(r=>{const ok=ds.some(d=>d.role===r&&d.s==='ok'),ch=ds.some(d=>d.role===r&&d.s==='change');return `<span>${ok?'<b class="st-covered">✓</b>':ch?'<b class="st-gap">!</b>':'○'} ${esc(ROLE[r])}</span>`;}).join('')}</div>`;}
+function othersHtml(it){const ds=decisions(it).filter(d=>d.uid!==me);
+ return ds.length?`<div class="others">${ds.map(d=>`<div>${esc(names[d.uid]||'Someone')} (${esc(ROLE[d.role]||'no role')}): <b class="${d.s==='ok'?'st-covered':'st-gap'}">${d.s==='ok'?'approved':'needs change'}</b>${d.cur?'':' (on an earlier version)'}${d.c?' · “'+esc(d.c)+'”':''} · ${esc((d.at||'').slice(0,10))}</div>`).join('')}</div>`:'';}
+function navBtns(it){const vis=visible(it.sec),i=vis.findIndex(x=>x.k===it.k),nx=nextToReview(it);
+ return `<span class="sp"></span><button type="button" data-nav="-1"${i<=0?' disabled':''} aria-label="Previous item">← Prev</button><button type="button" data-nav="1"${i<0||i>=vis.length-1?' disabled':''} aria-label="Next item">Next →</button>${nx?`<a class="btn" href="#${nx.sec}/${encodeURIComponent(nx.x.id)}">Next to review</a>`:''}`;}
+function decHtml(it){const m=mine.items[it.k];
+ if(it.sec==='questions'){const a=mine.answers[it.x.id];const others=Object.entries(all).filter(([u,d])=>u!==me&&d.answers&&d.answers[it.x.id]&&d.answers[it.x.id].text);
+  return `<div class="dec" data-q="${esc(it.x.id)}">${canSign()?`<textarea placeholder="Your decision and the reason" aria-label="Decision on ${esc(it.x.id)}">${esc(a&&a.text||'')}</textarea>`:`<p class="note">Choose your role at the top (signed in to claude.ai) to record a decision.</p>`}<div class="rowb">${canSign()?'<button type="button" class="primary" data-save-q>Save decision</button>':''}${navBtns(it)}</div>${others.length?`<div class="others">${others.map(([u,d])=>`<div>${esc(names[u]||'Someone')} (${esc(ROLE[d.role]||'')}): “${esc(d.answers[it.x.id].text)}” · ${esc((d.answers[it.x.id].at||'').slice(0,10))}</div>`).join('')}</div>`:''}</div>`;}
+ return `<div class="dec" data-k="${esc(it.k)}">${canSign()?`${m&&m.h!==it.x.h?'<p class="note st-partial">Your decision was on an earlier version of this item. It has changed since: decide again.</p>':''}<textarea placeholder="Comment: what is wrong, or what to check (required for Needs change)" aria-label="Comment on ${esc(it.k)}">${esc(m&&m.c||'')}</textarea><div class="rowb"><button type="button" class="btn-ok" data-s="ok" aria-pressed="${!!(m&&m.h===it.x.h&&m.s==='ok')}">✓ Approve</button><button type="button" class="btn-chg" data-s="change" aria-pressed="${!!(m&&m.h===it.x.h&&m.s==='change')}">Needs change</button>${m?'<button type="button" data-s="clear">Clear</button>':''}${navBtns(it)}</div><span class="keys"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>a</kbd> approve and go to the next · <kbd>c</kbd> comment · <kbd>/</kbd> search</span>`:`<p class="note">${!db?'Sign-off needs the page opened in claude.ai while signed in.':'Choose your role at the top to approve or flag items.'}</p><div class="rowb">${navBtns(it)}</div>`}${othersHtml(it)}</div>`;}
+
+/* ---------- list and detail ---------- */
+function show(it){if(q&&!JSON.stringify(it.x).toLowerCase().includes(q))return false;const st=state(it);
+ if(filt==='mine')return it.sec==='questions'?!(mine.answers[it.x.id]):pendingForMe(it);if(filt==='change')return st==='change';if(filt==='ok')return st==='ok';return true;}
+const visible=s=>secItems(s).filter(show);
+function nextToReview(from){const its=items().filter(i=>REVIEW.includes(i.sec)),start=from?its.findIndex(i=>i.k===from.k):-1;
+ const test=mine.role&&mine.role!=='observer'?pendingForMe:(i=>state(i)!=='ok');
+ for(let n=1;n<=its.length;n++){const i=its[(start+n+its.length)%its.length];if(i&&i.k!==(from&&from.k)&&test(i))return i;}return null;}
+function drawRows(){const box=$('rows');if(!box)return;const s=cur.sec,its=secItems(s),vis=its.filter(show);
+ box.innerHTML=vis.map(rowHtml).join('')||'<p class="note" style="padding:12px">Nothing matches.</p>';
+ $('lcount').textContent=`${vis.length} of ${its.length} shown · ${its.filter(i=>state(i)==='ok').length} ${s==='questions'?'decided':'signed off'}`;
+ document.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filt));}
+function drawDetail(){const box=$('detail');if(!box)return;const it=cur.k&&byK(cur.k);
+ const a=document.activeElement,keepTa=a&&a.tagName==='TEXTAREA'&&box.contains(a)?{v:a.value,s:a.selectionStart}:null;
+ const openFlows=[...box.querySelectorAll('details.flow[open]')].map(d=>d.dataset.gf),same=box.dataset.k===cur.k;
+ box.dataset.k=cur.k||'';$('md').classList.toggle('sel',!!it);
+ if(!it){const s=cur.sec,its=secItems(s),nx=items().find(i=>i.sec===s&&(mine.role&&mine.role!=='observer'?pendingForMe(i):state(i)!=='ok'))||its[0];
+  box.innerHTML=`<div class="empty"><h2>${esc(SECTIONS.find(x=>x[0]===s)[1])}</h2><p class="note" style="margin:0;max-width:70ch">${esc(LEAD[s])}</p>${['rules','skeletons','blocks','golden'].includes(s)?'<p style="margin:0"><a href="#how">See how rules, skeletons and blocks make a flow, step by step →</a></p>':''}<p style="margin:0">${its.length} items · ${its.filter(i=>state(i)==='ok').length} ${s==='questions'?'decided':'signed off'}.</p>${nx?`<a class="btn primary" href="#${s}/${encodeURIComponent(nx.x.id)}">Start with ${esc(nx.x.id)} →</a>`:''}</div>`;return;}
+ const n=NAME[it.sec](it.x),st=state(it);
+ box.innerHTML=`<a class="btn back" href="#${it.sec}">← All ${esc(SECTIONS.find(x=>x[0]===it.sec)[1].toLowerCase())}</a><div class="dh"><span class="id">${esc(it.x.id)}</span> <span class="chip ${st==='ok'?'ok':st==='change'?'chg':''}">${esc(it.sec==='questions'?(st==='ok'?'decision recorded':'no decision yet'):ICON[st][2])}</span><p class="kind">${esc(KIND[it.sec])}</p><h2>${esc(n.t)}</h2>${WHAT[it.sec](it.x)?`<p class="what"><b>${esc(WHATL[it.sec]||'What it does')}</b>${esc(WHAT[it.sec](it.x))}</p>`:''}${it.sec==='trace'?`<p class="lead2">Source: ${esc(n.s)}</p>`:''}${n.c.length?`<div class="chips">${n.c.filter(c=>c[0]).map(c=>`<span class="chip ${c[1]||''}">${esc(c[0])}</span>`).join('')}</div>`:''}${needLine(it)}</div><div class="body">${BODY[it.sec](it.x)}</div>${decHtml(it)}`;
+ if(same)openFlows.forEach(i=>{const d=box.querySelector(`details.flow[data-gf="${i}"]`);if(d)d.open=true;});
+ if(keepTa){const t=box.querySelector('.dec textarea');if(t){t.value=keepTa.v;t.focus();t.setSelectionRange(keepTa.s,keepTa.s);}}}
+function markRow(){document.querySelectorAll('#rows .row').forEach(r=>r.toggleAttribute('aria-current',false));const r=cur.k&&document.getElementById(cur.k);if(r){r.setAttribute('aria-current','true');const box=$('rows'),rb=r.getBoundingClientRect(),bb=box.getBoundingClientRect();if(rb.top<bb.top||rb.bottom>bb.bottom)r.scrollIntoView({block:'nearest'});}}
+function drawTabs(){const v=cur.sec;$('tabs').innerHTML=SECTIONS.map(([k,t])=>{let c='';if(!PAGE(k)){const its=secItems(k),ok=its.filter(i=>state(i)==='ok').length,ch=its.some(i=>state(i)==='change');c=` <span class="cnt${ch?' chg':ok===its.length?' full':''}">${ok}/${its.length}</span>`;}return `<a href="#${k}"${k===v?' aria-current="page"':''}>${esc(t)}${c}</a>`;}).join('');}
+
+/* ---------- overview ---------- */
+function overview(){const its=items(),t=D.tests,by=s=>its.filter(i=>i.sec===s);
+ const prog=s=>{const a=by(s),ok=a.filter(i=>state(i)==='ok').length;return `<div class="prog"><a href="#${s}">${esc(SECTIONS.find(x=>x[0]===s)[1])}</a><div class="bar"><i style="width:${a.length?Math.round(ok/a.length*100):0}%"></i></div><span class="right">${ok} / ${a.length}</span></div>`;};
+ const tr=D.trace,cnt=s=>tr.filter(x=>x.status===s).length,ans=D.open.filter(o=>answered(o.id)).length,nx=nextToReview(null);
+ const left=mine.role&&mine.role!=='observer'?items().filter(pendingForMe).length:null;
+ return `<div class="cta">${nx?`<a class="btn primary" href="#${nx.sec}/${encodeURIComponent(nx.x.id)}">${left!=null?'Continue my review':'Start reviewing'} →</a>`:''}<span>${left!=null?`${left} item${left===1?'':'s'} left for you as ${esc(ROLE[mine.role])}.`:db&&!canSign()?'Choose your role at the top, then start.':'Open any section to read the items.'}</span><span style="margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 16px"><a href="#how">New here? See how a flow is made, step by step →</a><a href="#dryrun">Watch a dry run of the generator →</a><a href="#variants">How booking variants are chosen →</a></span></div>
+ <div class="grid2"><div class="card"><h3>What you are signing</h3><p>That the flow generator turns any valid FD declaration into the right certification flows. You review the parts once, not every flow: if the rules, skeletons, blocks and checks are right, the machine checks pass on thousands of declarations and the golden flows read correctly, then every declaration's flows are right.</p><p class="note">Version under review: ${esc(D.meta.tool)} <code>${esc(D.meta.toolVersion)}</code>, against ${esc(D.meta.spec)} and the FD developer guide. An approval holds only while the item is unchanged.</p></div>
+ <div class="card"><h3>How to review</h3><ol><li>Choose your role at the top.</li><li>Open an item, read it against the spec or guide quote, then Approve or mark Needs change with a comment.</li><li>"Next to review" and the <kbd>a</kbd> key take you through what is left for your role.</li><li>Answer the open questions that name you.</li></ol></div>
+ <div class="card"><h3>Progress</h3>${REVIEW.map(prog).join('')}<p class="note">${ans} of ${D.open.length} open questions have a recorded decision.</p></div>
+ <div class="card"><h3>Coverage of requirements</h3><p><b class="st-covered">${cnt('covered')}</b> covered · <b class="st-partial">${cnt('partial')}</b> partly · <b class="st-gap">${cnt('gap')}</b> not covered, of ${tr.length} requirements traced from the guide and the swagger.</p><p class="note">Partial and missing ones are listed under <a href="#trace">Tracing</a> with the reason.</p></div></div>
+ <h2 style="font-size:22px;margin:28px 0 10px">Machine check results</h2><p class="note">${t.checks.flows.toLocaleString('en-IN')} flows generated from ${t.checks.declarations.toLocaleString('en-IN')} declarations (${t.checks.valid.toLocaleString('en-IN')} valid; seed ${t.checks.seed}). Every check ran on every flow.</p><div style="overflow-x:auto"><table><thead><tr><th>Check</th><th>Name</th><th class="right">Failures</th></tr></thead><tbody>${D.checks.map(c=>{const r=t.checks.list.find(x=>x.id===c.id)||{};return `<tr><td>${link('check:'+c.id)}</td><td>${esc(c.name)}</td><td class="right ${r.fails?'st-gap':'st-covered'}">${r.fails??'–'}</td></tr>`;}).join('')}</tbody></table></div>
+ <h2 style="font-size:22px;margin:28px 0 10px">Engine unit tests</h2><ul>${t.engine.list.map(e=>`<li class="${e.pass?'':'st-gap'}">${e.pass?'Pass':'Fail'}: ${esc(e.name)}</li>`).join('')}</ul>`;}
+
+/* ---------- how a flow is made: a walkthrough on any golden flow, from the generator's own output ---------- */
+let HW={g:0,f:-1,s:0,b:0};
+const STAGES=[['Declaration','what was declared','fields read'],['Rule fires','why this flow exists','names a'],['Skeleton','the outline, items kept or skipped','leaves a'],['Blocks','reusable pieces, in order','expand into'],['Steps','filled with the declaration\'s values','make'],['The flow','who sends what, checked','']];
+const TYPEN={m:'booking or main path',r:'refusal',b:'check',e:'failure'};
+const hwG=()=>D.golden[HW.g];
+function hwF(){const g=hwG();if(HW.f<0||!g.flows[HW.f])HW.f=Math.max(0,g.flows.findIndex(f=>f.type==='m'&&/booking\/A$/.test(f.id)));return g.flows[HW.f];}
+const schemeOf=(g,f)=>{const m=/^Scheme ([^ ·]+)/.exec(f.group||'');if(!m)return null;return (g.declaration.schemes||[]).find(s=>s.schemeId===m[1])||{mock:m[1]};};
+const readsOf=r=>[...String(r.reads).matchAll(/\b(ParticipantCapabilities|Participant|SchemeCapabilities|Scheme)\.(\w+)/g)].map(m=>[m[1],m[2]]);
+function valueOf(g,sc,[o,k]){const p=g.declaration.participant,pc=p.capabilities||{};
+ if(o==='Participant')return p[k]!==undefined?p[k]:pc[k];if(o==='ParticipantCapabilities')return pc[k];
+ if(!sc||sc.mock)return undefined;return o==='Scheme'?sc[k]:(sc.capabilities||{})[k];}
+const pretty=o=>JSON.stringify(o,null,2).replace(/\[\s*\n\s*((?:"[^"\n]*"|-?[\d.]+|true|false)(?:,\s*\n\s*(?:"[^"\n]*"|-?[\d.]+|true|false))*)\s*\n\s*\]/g,(m,a)=>'['+a.replace(/,\s*\n\s*/g,', ')+']').replace(/\{\s*\n\s*((?:"[^"\n]*": (?:"[^"\n]*"|-?[\d.]+|true|false))(?:,\s*\n\s*"[^"\n]*": (?:"[^"\n]*"|-?[\d.]+|true|false)){0,3})\s*\n\s*\}/g,(m,a)=>a.length<80?'{ '+a.replace(/,\s*\n\s*/g,', ')+' }':m);
+const marked=(o,keys)=>esc(pretty(o)).split('\n').map(l=>keys.some(k=>l.includes('&quot;'+k+'&quot;:'))?`<mark>${l}</mark>`:l).join('\n');
+/* which skeleton items this flow kept: match its real block list against the skeleton, trying both ways where an item is conditional */
+function unfold(f){const bl=f.blocks,skI=id=>(D.skeletons.find(s=>s.id===id)||{items:[]}).items;
+ function* seq(items,i,p,d){if(i>=items.length){yield {p,rows:[]};return;}const it=items[i],opt=!!it.cond;
+  if(it.kind==='skeleton'){for(const sub of seq(skI(it.ref),0,p,d+1))if(sub.p>p||!opt)for(const rest of seq(items,i+1,sub.p,d))yield {p:rest.p,rows:[{d,kind:'skeleton',ref:it.ref,cond:it.cond,kept:true},...sub.rows,...rest.rows]};
+   if(opt)for(const rest of seq(items,i+1,p,d))yield {p:rest.p,rows:[{d,kind:'skeleton',ref:it.ref,cond:it.cond,kept:false},...rest.rows]};return;}
+  const re=new RegExp('^'+it.ref.replace(/[.*+?^$()|[\]\\]/g,'\\$&').replace(/\\?\{\w+\\?\}/g,'[A-Z_]+').replace(/\{\w+\}/g,'[A-Z_]+')+'$');
+  let n=0;const max=it.kind==='each'?bl.length:1;
+  const takes=[];while(n<max&&p+n<bl.length&&re.test(bl[p+n])){n++;takes.push(n);}
+  for(const k of takes.reverse())for(const rest of seq(items,i+1,p+k,d))yield {p:rest.p,rows:[{d,kind:it.kind,ref:it.ref,as:bl[p+k-1],n:k,cond:it.cond,over:it.over,kept:true},...rest.rows]};
+  if(opt||!takes.length&&false)for(const rest of seq(items,i+1,p,d))yield {p:rest.p,rows:[{d,kind:it.kind,ref:it.ref,cond:it.cond,over:it.over,kept:false},...rest.rows]};}
+ for(const r of seq([{kind:'skeleton',ref:f.tpl,cond:''}],0,0,0))if(r.p===bl.length)return {ok:true,rows:r.rows};return {ok:false,rows:[]};}
+/* the chain: each block with the steps it produced */
+function chain(f){let i=0;return f.blocks.map((b,j)=>{const t=(D.blocks.find(x=>x.id===b)||{steps:[]}).steps.length,next=f.blocks[j+1];const st=[];
+ while(i<f.steps.length&&f.steps[i].block===b&&!(next===b&&st.length>=t))st.push(f.steps[i++]);return {b,st};});}
+function stageHtml(){const g=hwG(),f=hwF(),r=D.rules.find(x=>x.id===f.rule)||{},sc=schemeOf(g,f),reads=readsOf(r),iss=g.declaration.participant.role==='DEPOSIT_ISSUER';
+ const keys=reads.map(x=>x[1]),go=(k,t)=>`<a href="#${k}">${t}</a>`;
+ const box=(t,h)=>`<div class="hwbox"><div class="hwlab">${t}</div>${h}</div>`;
+ const S=[
+ ()=>`<p class="hwx">Everything starts from what the participant declared in NP Portal: its role, the action groups it built and, for an issuer, each scheme's capabilities. The generator reads nothing else. <mark>Highlighted</mark> are the fields the rule in the next stage reads.</p>
+  ${box('In this example: '+esc(g.title),`<div class="hwcols"><div><b>Participant</b><pre>${marked({role:g.declaration.participant.role,actionGroups:g.declaration.participant.actionGroups,capabilities:g.declaration.participant.capabilities},keys)}</pre></div>
+  <div><b>${sc?(sc.mock?'Scheme '+esc(sc.mock)+' (built by the mock issuer)':'Scheme '+esc(sc.schemeId)):'No scheme'}</b>${sc&&!sc.mock?`<pre>${marked(sc,keys)}</pre>`:`<p class="note">${sc?'An investor app declares no schemes. The mock issuer builds M-1, M-2 and M-R from the app\'s KYC methods and payment modes, so every timing and option is covered.':'This flow comes from a participant-level rule, so no scheme is involved.'}</p>`}</div></div>`)}`,
+ ()=>`<p class="hwx">The generator runs all ${D.rules.length} rules against the declaration. A rule reads a few fields and, when they say so, creates one or more flows. This declaration fired ${new Set(g.flows.map(x=>x.rule)).size} rules, making ${g.flows.length} flows; here is the one behind the flow you picked.</p>
+  ${box(`Rule ${esc(r.id)} · ${esc(skTitle(r.skeleton))}`,`<p class="what" style="margin:0 0 10px"><b>What it does</b>${esc(r.about||'')}</p><dl class="kv"><dt>Fires when</dt><dd>${esc(r.when)}</dd>
+   <dt>Reads, with this declaration's values</dt><dd>${reads.length?`<table class="hwt"><tbody>${reads.map(x=>{const v=valueOf(g,sc,x);return `<tr><td><code>${esc(x.join('.'))}</code></td><td>${v===undefined?`<span class="note">${sc&&sc.mock?'from the mock scheme':'not declared'}</span>`:`<code>${esc(JSON.stringify(v))}</code>`}</td></tr>`;}).join('')}</tbody></table>`:esc(r.reads)}</dd>
+   <dt>Why this flow</dt><dd>${esc(f.why)}</dd><dt>Flow made</dt><dd><b>${esc(f.name)}</b> <code class="note">${esc(f.id)}</code></dd></dl>${r.id==='R20'?'<p style="margin:10px 0 0"><a href="#variants">How R20 chooses which values go into each booking flow, stage by stage →</a></p>':''}`)}
+  ${box(`All ${g.flows.length} flows from this declaration`,`<div class="hwmix">${['m','r','b','e'].map(t=>{const n=g.flows.filter(x=>x.type===t).length;return n?`<span class="chip t-${TYPE[t]}" style="flex:${n}">${n} ${esc(TYPE[t])}</span>`:'';}).join('')}</div><p class="note" style="margin:8px 0 4px">Made by ${esc(r.id)}: ${g.flows.map((x,i)=>x.rule===r.id?`<button type="button" class="hwchip${i===HW.f?' on':''}" data-hf="${i}">${esc(x.id)}</button>`:'').join(' ')}</p>`)}`,
+ ()=>{const u=unfold(f);return `<p class="hwx">The rule names a <b>skeleton</b>: the outline of the flow as an ordered list. Some items are other skeletons (shared starts such as "up to confirm"), and some have a condition. The declaration decides which items stay.</p>
+  ${box(`Skeleton <code>${esc(f.tpl)}</code> · ${esc(skTitle(f.tpl))}`,u.ok?`<ol class="hwtree">${u.rows.map(x=>`<li class="${x.kept?'k':'s'}" style="--d:${x.d}"><span class="ic ${x.kept?'ok':''}" aria-hidden="true">${x.kept?'✓':''}</span><span>${x.kind==='skeleton'?'skeleton ':''}<code>${esc(x.ref)}</code>${x.as&&x.as!==x.ref?` → <code>${esc(x.as)}</code>`:''}${x.n>1?` ×${x.n}`:''}${x.kind==='skeleton'?` <span class="note">${esc(skTitle(x.ref))}</span>`:''}</span><small${x.kept&&!x.cond?' class="al"':''}>${x.kept?(x.cond?'kept: '+esc(x.cond):x.d===0?'':'always'):'skipped: '+esc(x.cond||'')}</small></li>`).join('')}</ol>`:'<p class="st-gap">This flow\'s blocks could not be matched to its skeleton.</p>')}`;},
+ ()=>{const c=chain(f);return `<p class="hwx">What remains is a chain of <b>blocks</b>. A block is a short, reusable run of steps (Quote, Pay, Video KYC…) shared by every flow that needs it, so each is reviewed once, not once per flow. Click a block to see its steps.</p>
+  ${box(`${c.length} blocks, ${f.steps.length} steps`,`<div class="hwchain">${c.map((x,i)=>`${i?'<span class="hwarr" aria-hidden="true">→</span>':''}<button type="button" class="hwblk" data-hb="${i}"><b>${esc(x.b)}</b><small>${esc((D.blocks.find(y=>y.id===x.b)||{}).title||'')} · ${x.st.length} step${x.st.length===1?'':'s'}</small></button>`).join('')}</div>`)}`;},
+ ()=>{const c=chain(f),cur2=c[Math.min(HW.b,c.length-1)],bt=D.blocks.find(y=>y.id===cur2.b)||{steps:[]};
+  return `<p class="hwx">Each block becomes concrete <b>steps</b>. The block says which spec action to send and what must come back. Who sends it and how (sync, or an ACK then a callback) come from the spec. Words in <span class="ph">{braces}</span> are filled from the declaration. The side under test is played by the participant, the other side by the workbench's mock.</p>
+  <div class="hwchain small">${c.map((x,i)=>`<button type="button" class="hwblk${i===HW.b?' on':''}" data-hb="${i}"><b>${esc(x.b)}</b></button>`).join('')}</div>
+  ${box(`Block <code>${esc(cur2.b)}</code> · ${esc(bt.title||'')}`,`<div class="hwcols"><div><b>The block (template)</b><ol class="hwsteps">${bt.steps.map(s=>`<li>${s.kind==='message'?`<code>${ph(s.action)}</code>${s.spec?`<small>${esc(s.spec.caller)} → ${esc(s.spec.callee)} · ${esc(s.spec.mode)}</small>`:''}<span>${ph(s.expect)}</span>`:`<span class="chip">${esc(s.kind)}</span> ${ph(s.text)}`}</li>`).join('')}</ol></div>
+   <div><b>In this flow (filled)</b><ol class="hwsteps">${cur2.st.map(s=>`<li><code>${esc(s.msg)}</code><small>${esc(s.who)} · ${esc(s.mode)}</small><span>${esc(s.exp)}</span></li>`).join('')}</ol></div></div>
+   <p class="note" style="margin:8px 0 0">${iss?'The issuer is under test, so investor-side steps are sent by the mock investor app and the issuer\'s answers are what is tested.':'The investor app is under test, so its steps are labelled "Your sandbox"/"You" and the mock issuer answers.'} ${go('blocks/'+encodeURIComponent(cur2.b),'Review this block →')}</p>`)}`;},
+ ()=>`<p class="hwx">The result: every step in order between the investor app and the issuer, with workbench steps (timers, pages, checks) in the middle. Before any flow is used, the ${D.checks.length} machine checks run on it (spec actions only, the right sender and mode, real enum values and error codes, the journey order…). This golden flow is also saved, so any later change shows up as a diff to approve.</p>
+  ${box(`${esc(f.name)} · ${f.steps.length} steps`,`<div class="flow" style="border:0">${lanes(f)}</div>`)}
+  <p class="note">Review the parts: ${go('rules/'+encodeURIComponent(r.id),'rule '+esc(r.id))} · ${go('skeletons/'+encodeURIComponent(f.tpl),'skeleton '+esc(f.tpl))} · ${go('golden/'+encodeURIComponent(g.id),'golden declaration '+esc(g.id.split('-')[0]))} · ${go('checks','the machine checks')}</p>`];
+ return S[HW.s]();}
+function how(){const g=hwG(),f=hwF();
+ const opts=['m','r','b','e'].map(t=>{const fs=g.flows.map((x,i)=>[x,i]).filter(([x])=>x.type===t);return fs.length?`<optgroup label="${esc(TYPEN[t])} (${fs.length})">${fs.map(([x,i])=>`<option value="${i}"${i===HW.f?' selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`:'';}).join('');
+ return `<div class="hwhead"><h2>How a flow is made</h2><p class="lead2">Six stages turn a participant's declaration into a test flow. Pick any of the ${D.golden.reduce((a,x)=>a+x.flows.length,0)} golden flows and step through; everything shown is the flow generator's real output.</p></div>
+ <div class="hwpick"><label>Declaration <select id="hwG">${D.golden.map((x,i)=>`<option value="${i}"${i===HW.g?' selected':''}>${esc(x.id.split('-')[0])} · ${esc(x.title)}</option>`).join('')}</select></label>
+  <label>Flow <select id="hwF">${opts}</select></label>
+  <span class="hwq">Try: ${['m','r','e','b'].map(t=>`<button type="button" data-hq="${t}">a ${esc(TYPE[t])} flow</button>`).join('')}</span></div>
+ <ol class="pipe" aria-label="Stages">${STAGES.map(([t,d,a],i)=>`<li><button type="button" data-hs="${i}"${i===HW.s?' aria-current="step"':''}><b>${i+1}</b><span>${esc(t)}<small>${esc(d)}</small></span></button></li>${a?`<li class="pa" aria-hidden="true"><small>${esc(a)}</small>→</li>`:''}`).join('')}</ol>
+ <section class="hwstage" aria-live="polite"><div class="hwtop"><span class="note">Stage ${HW.s+1} of ${STAGES.length}</span><h3>${esc(STAGES[HW.s][0])}</h3></div>${stageHtml()}
+ <div class="hwnav"><button type="button" data-hn="-1"${HW.s?'':' disabled'}>← ${HW.s?esc(STAGES[HW.s-1][0]):'Back'}</button><button type="button" class="primary" data-hn="1"${HW.s<STAGES.length-1?'':' disabled'}>${HW.s<STAGES.length-1?esc(STAGES[HW.s+1][0])+' →':'Done'}</button></div></section>`;}
+const drawHow=()=>{$('main').innerHTML=how();};
+/* ---------- booking variants (R20): how "each value once" picks the booking flows, stage by stage ---------- */
+/* r20plan: the R20 arithmetic as the generator does it. tests/r20-walkthrough.test.js runs this copy against the engine. */
+const AX=['KYC','Payment','Video KYC','Maturity','Entity'],AXDEF={Maturity:'CREDIT_TO_LINKED_ACCOUNT',Entity:'INDIVIDUAL_RESIDENT'};
+function r20plan(s,B){if(!B)return {stop:'booking'};if(s.restricted)return {stop:'restricted'};if(!s.kyc.length||!s.pay.length)return {stop:'empty'};
+ const lists={KYC:s.kyc,Payment:s.pay,'Video KYC':s.vk,Maturity:s.mo,Entity:s.ec};
+ const ax=AX.map(k=>{const own=lists[k]||[];return {k,vals:own.length?own:[AXDEF[k]],def:!own.length};});
+ const longest=Math.max(...ax.map(a=>a.vals.length)),one=!!s.gen&&s.id!=='M-1',n=one?1:longest,seen={},flows=[],covs=[];
+ for(let i=0;i<n;i++){const L=String.fromCharCode(65+i),id=s.id+'/booking/'+L,picks={};
+  ax.forEach(a=>{const j=i%a.vals.length,v=a.vals[j];picks[a.k]={v,j,wrap:i>=a.vals.length};if(!seen[a.k+v]){seen[a.k+v]=1;covs.push([a.k,v,id]);}});
+  flows.push({L,id,picks});}
+ return {ax,n,longest,one,flows,covs,product:ax.reduce((p,a)=>p*a.vals.length,1)};}
+/* end r20plan */
+const vks2=v=>v==='EITHER'?['BEFORE_FUNDING','AFTER_FUNDING']:[v||'NOT_REQUIRED'];
+const FIELD={KYC:'kycMethodsAccepted',Payment:'paymentModesAccepted','Video KYC':'vkycSequencing',Maturity:'maturityOptionsSupported',Entity:'entityClassesAccepted'};
+const OWNER={KYC:'SchemeCapabilities',Payment:'SchemeCapabilities','Video KYC':'SchemeCapabilities',Maturity:'Scheme',Entity:'SchemeCapabilities'};
+const VSTAGES=[['Does R20 run?','the two gates'],['Read five lists','from the declaration'],['How many flows','n = longest list'],['Build each flow','value i of every list'],['Every value used?','coverage, check S02'],['Against every combination','what is and is not tested'],['What changes in the steps','A and B side by side'],['Summary','the flows, the limits']];
+let VW={x:0,sc:0,s:0,i:0,a1:'KYC',a2:'Payment',fa:0,fb:1,fl:0,t:0,own:{B:true,restricted:false,gen:false,kyc:['ISSUER_HOSTED','CKYC_LOOKUP','EXISTING_RELATIONSHIP'],pay:['UPI','NET_BANKING'],vk:'EITHER',mo:['AUTO_RENEW_PRINCIPAL','CREDIT_TO_LINKED_ACCOUNT'],ec:[]}};
+const lab=v=>D.r20.labels[v]||v;
+const resvOf=k=>new Set(D.r20.enums[k].reserved);
+function vwCur(){const R=D.r20;
+ if(VW.x<0){const o=VW.own,s={id:'X-1',kyc:o.kyc.filter(v=>!resvOf('KYC').has(v)),pay:o.pay.slice(),vk:vks2(o.vk),mo:o.mo.slice(),ec:o.ec.filter(v=>!resvOf('Entity').has(v)),gen:false,restricted:o.restricted};
+  return {own:true,ex:{id:'own',title:'Your own lists',note:'Change the lists below and watch every stage recompute. This uses the page\'s copy of the R20 arithmetic, which is tested against the generator; the steps of a flow (stage 7) need the generator itself, so pick a real example for those.',role:'DEPOSIT_ISSUER',groups:o.B?['BOOKING']:[],B:o.B},
+   sc:{id:'X-1',raw:{from:'Your own lists',kycMethodsAccepted:o.kyc,paymentModesAccepted:o.pay,vkycSequencing:o.vk,maturityOptionsSupported:o.mo,entityClassesAccepted:o.ec},s,flows:[],covs:[],log:''},plan:r20plan(s,o.B)};}
+ const ex=R.examples[VW.x],sc=ex.schemes[Math.min(VW.sc,ex.schemes.length-1)];
+ return {own:false,ex,sc,plan:sc.s?r20plan(sc.s,ex.B):{stop:'invalid'}};}
+const vc=(v,cls='',sub='')=>`<span class="vc ${cls}"><code>${esc(v)}</code>${sub?`<small>${sub}</small>`:''}</span>`;
+function r20snip(re){const r=D.rules.find(x=>x.id==='R20');const m=r&&re.exec(r.code);return m?m[0]:'';}
+const SNIP=[/if\(!x\.B\|\|s\.restricted\)return \[\];/,/const ax=\[[\s\S]*?\]\]\];?/,/const n=\(s\.gen[^,]*/,/pk=Object\.fromEntries\(ax\.map\(\(\[k,a\]\)=>\[k,a\[i%a\.length\]\]\)\)/,/ax\.forEach\(\(\[k\]\)=>\{const v=pk\[k\];[\s\S]*?\}\}\);/,null,/p:x\.base\(s,\{[\s\S]*?\}\)/,null];
+const codeBox=i=>{const re=SNIP[i],t=re?r20snip(re):'';return t?`<details class="vcode"><summary>The generator's code for this stage</summary><pre>${esc(t)}</pre><p class="note">From rule R20's code, as hashed for review. <a href="#rules/R20">Review rule R20 →</a></p></details>`:'';};
+function vwStage(){const c=vwCur(),{ex,sc,plan}=c,s=sc.s,iss=ex.role==='DEPOSIT_ISSUER',raw=sc.raw||{},box=(t,h,cls='')=>`<div class="hwbox ${cls}"><div class="hwlab">${t}</div>${h}</div>`;
+ const stopped=!!plan.stop,stopMsg={booking:'BOOKING is not in actionGroups, so the participant has no booking journey to test. R20 makes no flow; rule R16 instead checks that booking actions are refused.',restricted:'M-R is the restricted mock scheme. It exists to check that the investor app stays within a scheme\'s limits, which rule R25 tests. R20 skips it.',empty:'The scheme accepts no KYC method or no payment mode, so no booking is possible. The generator skips it.',invalid:'The scheme has declaration validation errors; no flows until they are fixed.'}[plan.stop];
+ const stopBox=()=>box('R20 stops here',`<p class="vstop">${esc(stopMsg)}</p><p class="note" style="margin:0">Pick another scheme or example above to follow the rest of the stages.</p>`,'bad');
+ const S=[
+ ()=>{const gB=ex.B,gR=!(s&&s.restricted);
+  return `<p class="hwx">R20 runs once for every scheme. Before it reads any list it asks two questions. If either answer is no, it makes no flow for that scheme.</p>
+  ${box('The two gates for '+esc(sc.id),`<ol class="vgate"><li class="${gB?'ok':'no'}"><span class="ic ${gB?'ok':'change'}" aria-hidden="true">${gB?'✓':'✗'}</span><div><b>Is BOOKING declared?</b><span>Participant.actionGroups = ${(ex.groups||[]).map(g=>vc(g,g==='BOOKING'?'on':'')).join(' ')||'<span class="note">none</span>'}</span>${c.own?`<label class="vtog"><input type="checkbox" data-vo="B"${VW.own.B?' checked':''}> BOOKING declared</label>`:''}</div></li>
+   <li class="${gR?'ok':'no'}"><span class="ic ${gR?'ok':'change'}" aria-hidden="true">${gR?'✓':'✗'}</span><div><b>Is it an ordinary scheme, not the restricted one?</b><span>${iss&&!c.own?'An issuer\'s own schemes are never restricted.':c.own?'Only the mock issuer\'s M-R is restricted.':`Scheme ${esc(sc.id)} ${s&&s.restricted?'is M-R, the restricted mock scheme':'is not restricted'}.`}</span>${c.own?`<label class="vtog"><input type="checkbox" data-vo="restricted"${VW.own.restricted?' checked':''}> Treat as the restricted scheme</label>`:''}</div></li></ol>
+   <p class="vres ${stopped?'bad':'ok'}">${stopped?'Result: no booking flows for '+esc(sc.id)+'.':'Result: R20 goes on to read '+esc(sc.id)+'\'s lists.'}</p>${stopped?`<p class="note" style="margin:0">${esc(stopMsg)}</p>`:''}`)}
+  ${iss?'':`<p class="note">An investor app declares no schemes. The mock issuer builds three for it: M-1 (the full set), M-2 (video KYC before funding) and M-R (restricted). Use the Scheme menu above to look at each.</p>`}${codeBox(0)}`;},
+ ()=>{if(stopped&&plan.stop!=='empty')return stopBox();const ax=plan.ax||AX.map(k=>({k,vals:[],def:false}));
+  const rows=ax.map(a=>{const k=a.k,f=FIELD[k],rv=raw[f],mock=!iss&&!c.own&&(k==='Video KYC'||k==='Maturity'),R=k==='KYC'||k==='Entity'?resvOf(k):new Set();
+   const rawList=rv==null?[]:Array.isArray(rv)?rv:[rv];
+   const rawHtml=mock?`<span class="note">set by the mock issuer for ${esc(sc.id)}</span>`:rawList.length?rawList.map(v=>vc(v,R.has(v)?'res':'')).join(' '):'<span class="note">not declared</span>';
+   const why=[];if(mock)why.push(k==='Video KYC'?'M-1 after funding, M-2 before funding, M-R not required':'M-1 offers renewal and credit; M-2 and M-R credit only');
+   rawList.filter(v=>R.has(v)).forEach(v=>why.push(`${v} is reserved in 0.1.2 (x-fd-reserved-values), so it is dropped`));
+   if(k==='Video KYC'&&rawList[0]==='EITHER')why.push('EITHER means the issuer may run it before or after funding, so both orders become values');
+   if(k==='Video KYC'&&!rawList.length&&!mock)why.push('not declared counts as NOT_REQUIRED');
+   if(a.def)why.push(`empty, so the generator uses the default ${AXDEF[k]}`);
+   const edit=c.own?`<div class="vedit">${k==='Video KYC'?`<label>vkycSequencing <select data-vk>${D.r20.enums[k].all.map(v=>`<option${VW.own.vk===v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`:D.r20.enums[k].all.map(v=>{const on=VW.own[{KYC:'kyc',Payment:'pay',Maturity:'mo',Entity:'ec'}[k]].includes(v);return `<button type="button" class="hwchip${on?' on':''}" data-vt="${esc(k)}|${esc(v)}" aria-pressed="${on}">${esc(v)}${resvOf(k).has(v)?' (reserved)':''}</button>`;}).join('')}</div>`:'';
+   return `<tr><th scope="row">${esc(k)}<small><code>${esc((iss||c.own?OWNER[k]:k==='Maturity'||k==='Video KYC'?'mock':'ParticipantCapabilities')+'.'+f)}</code></small></th><td>${rawHtml}${edit}</td><td class="varr" aria-hidden="true">→</td><td>${a.vals.map(v=>vc(v,a.def?'def':'on')).join(' ')}<small class="vlen">${a.vals.length} value${a.vals.length===1?'':'s'}</small></td><td class="note">${why.map(esc).join('; ')||'used as declared'}</td></tr>`;}).join('');
+  return `<p class="hwx">R20 lines up five lists for the scheme. Each list is one <b>axis</b>: a choice the investor or the issuer makes during booking. The generator first cleans each list: reserved values are removed, <code>EITHER</code> becomes two values, and an empty list gets its default. ${c.own?'<b>Click values to change the lists.</b>':''}</p>
+  ${box(`${esc(sc.id)}: declared → the lists R20 uses`,`<div class="vscroll"><table class="vread"><thead><tr><th>Axis</th><th>Declared (${esc(raw.from||'')})</th><th></th><th>List R20 uses</th><th>Why it changed</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
+  ${c.own?'':`<details class="vcode"><summary>The declaration these come from (${esc(raw.from||'')})</summary><pre>${marked(Object.fromEntries(Object.entries(raw).filter(([k,v])=>k!=='from'&&v!==undefined)),Object.values(FIELD))}</pre></details>`}
+  ${codeBox(1)}`;},
+ ()=>{if(stopped)return stopBox();const {ax,n,longest,one,product}=plan,max=Math.max(...ax.map(a=>a.vals.length));
+  const dots=Math.min(product,240);
+  return `<p class="hwx">The number of booking flows is the length of the <b>longest</b> list. That is the fewest flows in which every value can appear once: a list of 3 needs 3 flows, and the shorter lists fit inside them.${one?` <b>Exception:</b> ${esc(sc.id)} is an extra mock scheme. M-1 has already run every value, so it gets one flow.`:''}</p>
+  ${box('Length of each list',`<div class="vbars">${ax.map(a=>`<div class="vbr${a.vals.length===longest?' top':''}"><span>${esc(a.k)}</span><div><i style="width:${a.vals.length/max*100}%"></i></div><b>${a.vals.length}</b>${a.vals.length===longest?'<small>longest</small>':''}</div>`).join('')}</div>
+   <p class="vform">n = max(${ax.map(a=>a.vals.length).join(', ')}) = <b>${longest}</b>${one?` → <b>1</b> <span class="note">(extra mock scheme)</span>`:''}</p>
+   ${sc.log?`<p class="note" style="margin:0">The generator's own log: <code>${esc(sc.log)}</code></p>`:''}`)}
+  ${box('Compared with testing every combination',`<div class="vvs"><div><b class="big">${n}</b><span>flow${n===1?'':'s'}: each value once</span></div><div><b class="big mut">${product}</b><span>flows: every combination (${ax.map(a=>a.vals.length).join(' × ')})</span></div></div>
+   <div class="vdots" role="img" aria-label="${n} of ${product} combinations are run">${Array.from({length:dots},(_,i)=>`<i${i<n?' class="on"':''}></i>`).join('')}${product>dots?`<span class="note"> +${product-dots} more</span>`:''}</div>
+   <p class="note" style="margin:8px 0 0">Each dot is one combination; the filled ones are the flows R20 makes. Stage 6 shows why the empty ones are not needed.</p>`)}
+  ${codeBox(2)}`;},
+ ()=>{if(stopped)return stopBox();const {ax,n,flows}=plan,i=Math.min(VW.i,n-1),f=flows[i],eng=sc.flows[i];
+  const used={};flows.slice(0,i+1).forEach(fl=>AX.forEach(k=>{const v=fl.picks[k].v;if(!used[k+v])used[k+v]=fl.L;}));
+  const tot=ax.reduce((a,x)=>a+x.vals.length,0),got=Object.keys(used).length;
+  return `<p class="hwx">Now the flows are built one at a time. Flow number <i>i</i> (A = 0, B = 1, …) takes from every list the value at position <code>i mod length</code>. When a list is shorter than <i>i</i>, the count <b>wraps round</b> to its start (marked ↺). That is how short lists fill every flow without new values being invented.</p>
+  <div class="vplay"><button type="button" data-vi="-1"${i?'':' disabled'}>${i?'← Flow '+String.fromCharCode(64+i):'First flow'}</button><span class="vnow">Flow <b>${f.L}</b> <span class="note">(i = ${i}) · ${i+1} of ${n}</span></span><button type="button" class="primary" data-vi="1"${i<n-1?'':' disabled'}>${i<n-1?'Flow '+String.fromCharCode(66+i)+' →':'Last flow'}</button><button type="button" data-vplay>${VW.t?'❚❚ Pause':'▶ Play all'}</button></div>
+  ${box(`Building ${esc(f.id)}`,`<div class="vscroll"><table class="vgrid"><thead><tr><th>Axis</th><th>The list (position: value)</th>${flows.map((x,j)=>`<th class="${j===i?'cur':j>i?'later':''}">Flow ${x.L}</th>`).join('')}</tr></thead><tbody>
+   ${ax.map(a=>{const p=f.picks[a.k];return `<tr><th scope="row">${esc(a.k)}</th><td><div class="vlist">${a.vals.map((v,j)=>`<span class="vpos${j===p.j?' at':''}"><small>${j}</small>${vc(v,used[a.k+v]?'used':'')}</span>`).join('')}</div></td>
+    ${flows.map((x,j)=>{const q=x.picks[a.k];return j>i?'<td class="later">·</td>':`<td class="${j===i?'cur':''}">${vc(q.v,j===i?'on':'')}${j===i?`<small class="vmath">${i} mod ${a.vals.length} = ${q.j}${q.wrap?' <b class="wrap">↺ wrapped</b>':''}</small>`:q.wrap?'<small class="wrap">↺</small>':''}</td>`;}).join('')}</tr>`;}).join('')}</tbody></table></div>`)}
+  <div class="hwcols">${box('The flow this makes',`${eng?`<p style="margin:0 0 4px"><b>${esc(eng.name)}</b></p><p class="note" style="margin:0 0 6px">${esc(eng.why)}</p><code class="note">${esc(eng.id)}</code>`:`<p style="margin:0"><code>${esc(f.id)}</code></p><p class="note" style="margin:4px 0 0">${AX.map(k=>esc(lab(f.picks[k].v))).join(' · ')}</p>`}`)}
+   ${box(`Values used so far: ${got} of ${tot}`,`<div class="vbar2"><i style="width:${got/tot*100}%"></i></div>${ax.map(a=>`<div class="vcovrow"><span>${esc(a.k)}</span><div>${a.vals.map(v=>vc(v,used[a.k+v]?'used':'',used[a.k+v]?'first in '+used[a.k+v]:'not yet')).join(' ')}</div></div>`).join('')}`)}</div>
+  ${codeBox(3)}`;},
+ ()=>{if(stopped)return stopBox();const {ax,covs}=plan,eng=sc.flows.length?sc.covs.map(r=>[r[1],r[2],r[3]]):null;
+  const same=eng&&eng.length===covs.length&&covs.every((r,j)=>eng[j][0]===r[0]&&eng[j][1]===lab(r[1])&&eng[j][2]===r[2]);
+  const ck=D.checks.find(x=>x.id==='S02');
+  const miss=ax.filter(a=>a.k==='KYC'||a.k==='Payment').flatMap(a=>a.vals.filter(v=>!covs.some(r=>r[0]===a.k&&r[1]===v)).map(v=>a.k+' '+v));
+  return `<p class="hwx">While building, the generator records the <b>first</b> flow that uses each value: one <b>coverage row</b> per value. These rows prove that nothing declared was left out. Machine check <a href="#checks/S02">S02</a> reads them on every declaration and fails if a declared KYC method or payment mode has no flow.</p>
+  ${box(`Coverage rows for ${esc(sc.id)}: ${covs.length}`,`<div class="vscroll"><table class="vcov"><thead><tr><th>Axis</th><th>Value</th><th>First used in</th></tr></thead><tbody>${covs.map(r=>`<tr><td>${esc(r[0])}</td><td>${vc(r[1],'used')} <span class="note">${esc(lab(r[1]))}</span></td><td><code>${esc(r[2])}</code></td></tr>`).join('')}</tbody></table></div>
+   <p class="vres ${miss.length?'bad':'ok'}">${miss.length?'Missing: '+esc(miss.join(', ')):`Every value of all ${ax.length} lists appears in a flow (${covs.length} of ${ax.reduce((a,x)=>a+x.vals.length,0)}).`}</p>
+   ${eng?`<p class="note" style="margin:6px 0 0">${same?'✓ These rows are identical to the ones the generator wrote for this declaration.':'⚠ The generator\'s rows differ from this page\'s arithmetic: report this.'}</p>`:''}`)}
+  ${ck?box('Check S02 · '+esc(ck.name),`<p style="margin:0">${esc(ck.plain)}</p><p class="note" style="margin:6px 0 0">Result on ${D.tests.checks.flows.toLocaleString('en-IN')} generated flows: ${(D.tests.checks.list.find(x=>x.id==='S02')||{}).fails?'failing':'passing every time'}.</p>`):''}
+  ${codeBox(4)}`;},
+ ()=>{if(stopped)return stopBox();const {ax,n,flows,product}=plan,multi=ax.filter(a=>a.vals.length>1).map(a=>a.k),L=ax.map(a=>a.vals.length).sort((a,b)=>b-a),pairs=L[0]*(L[1]||1);
+  const a1=ax.find(a=>a.k===VW.a1)||ax[0],a2=ax.find(a=>a.k===VW.a2&&a.k!==a1.k)||ax.find(a=>a.k!==a1.k);
+  const cell=(u,v)=>flows.filter(f=>f.picks[a1.k].v===u&&f.picks[a2.k].v===v).map(f=>f.L);
+  const nCov=a1.vals.reduce((t,u)=>t+a2.vals.filter(v=>cell(u,v).length).length,0);
+  const sel=(id,cur,other)=>`<select id="${id}">${AX.filter(k=>k!==other).map(k=>`<option${k===cur?' selected':''}>${esc(k)}</option>`).join('')}</select>`;
+  const why=[['KYC','picks the KYC block: KYC_ISSUER_HOSTED, KYC_CKYC_LOOKUP or KYC_EXISTING_RELATIONSHIP'],['Payment','fills the mode in PAY (payment.instruct and the payment page)'],['Video KYC','places the VKYC block: before ACCOUNT, after PAY, or not at all'],['Maturity','sets maturityInstruction in application.create'],['Entity','names the investor type; in 0.1.2 only INDIVIDUAL_RESIDENT is active, and no step changes with it']];
+  const ded=['R21','R29','R27','R26','R32'].map(id=>D.rules.find(r=>r.id===id)).filter(Boolean);
+  return `<p class="hwx">Here is the trade-off. R20 guarantees every <b>value</b> runs in a full booking. It does not guarantee every <b>pair</b> of values runs together. Pick two lists to see which pairs the flows hit.</p>
+  <div class="hwcols">${box('Three ways to choose flows',`<div class="vvs three"><div class="on"><b class="big">${n}</b><span>each value once<br><small>what R20 does</small></span></div><div><b class="big mut">≥ ${pairs}</b><span>every pair together<br><small>at least the two longest lists multiplied</small></span></div><div><b class="big mut">${product}</b><span>every combination<br><small>all lists multiplied</small></span></div></div>`)}
+   ${box('Which pairs run together',`<div class="vpick"><label>Rows ${sel('vwA1',a1.k,a2.k)}</label><label>Columns ${sel('vwA2',a2.k,a1.k)}</label></div>
+   <div class="vscroll"><table class="vmx"><thead><tr><th></th>${a2.vals.map(v=>`<th><code>${esc(v)}</code></th>`).join('')}</tr></thead><tbody>${a1.vals.map(u=>`<tr><th scope="row"><code>${esc(u)}</code></th>${a2.vals.map(v=>{const h=cell(u,v);return `<td class="${h.length?'hit':''}">${h.length?'Flow '+h.join(', '):'not together'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div>
+   <p class="note" style="margin:8px 0 0">${nCov} of ${a1.vals.length*a2.vals.length} pairs run together. ${multi.length<2?'Only one list here has more than one value, so every pair is covered.':''}</p>`)}</div>
+  ${box('Why each value once is enough',`<p style="margin:0 0 8px">Each list changes a <b>different part</b> of the flow, and none changes how another works:</p><ul class="vwhy">${why.map(([k,t])=>`<li><b>${esc(k)}</b> ${esc(t)}</li>`).join('')}</ul>
+   <p style="margin:10px 0 6px">So UPI is tested once inside a full booking; running UPI again with a different KYC method would repeat the same PAY steps. Where values <b>do</b> interact, a separate rule has its own flow instead of a combination:</p>
+   <ul class="vwhy">${ded.map(r=>`<li><a href="#rules/${esc(r.id)}">${esc(r.id)}</a> ${esc(r.about)}</li>`).join('')}</ul>`)}
+  ${box('What this does not catch','<p style="margin:0">A bug that appears only for one <b>pair</b>, for example only when CKYC_LOOKUP <i>and</i> NET_BANKING are used together, is missed if no flow has that pair. Covering every pair would need at least '+pairs+' flows here instead of '+n+'. Payout frequency is not one of the lists: rule R32 checks the interest for each frequency, but bookings do not vary it (Tracing T03, partly covered).</p>','warnb')}`;},
+ ()=>{if(stopped)return stopBox();const fs=sc.flows;
+  if(c.own||!fs.length)return box('Needs a real example',`<p style="margin:0">The steps come from the generator itself, which this page does not run. Pick one of the examples above (for example W · W-1) to see the steps.</p>`);
+  const fa=fs[Math.min(VW.fa,fs.length-1)],fb=fs[Math.min(VW.fb,fs.length-1)],f=fs[Math.min(VW.fl,fs.length-1)];
+  const lands=k=>{const p=plan.flows[fs.indexOf(f)].picks[k].v;
+   if(k==='KYC')return [p,f.steps.filter(s=>s.block==='KYC_'+p)];
+   if(k==='Payment')return [p,f.steps.filter(s=>s.block==='PAY'&&(s.exp+s.msg).includes(lab(p))||s.block==='PAY'&&(s.exp+s.msg).includes(p))];
+   if(k==='Video KYC'){const b=f.blocks,iv=b.indexOf('VKYC');return [p,iv<0?[]:f.steps.filter(s=>s.block==='VKYC').slice(0,1),iv<0?'no VKYC block':iv<b.indexOf('PAY')?'VKYC before PAY':'VKYC after PAY'];}
+   if(k==='Maturity')return [p,f.steps.filter(s=>(s.exp||'').includes('maturityInstruction '+p))];
+   return [p,f.steps.filter(s=>(s.exp+s.msg).includes(p))];};
+  const key=s=>s.who+'|'+s.msg+'|'+s.exp,A=fa.steps,Bs=fb.steps,T=Array.from({length:A.length+1},()=>Array(Bs.length+1).fill(0));
+  for(let x=A.length-1;x>=0;x--)for(let y=Bs.length-1;y>=0;y--)T[x][y]=key(A[x])===key(Bs[y])?T[x+1][y+1]+1:Math.max(T[x+1][y],T[x][y+1]);
+  const rows=[];let x=0,y=0;while(x<A.length||y<Bs.length){if(x<A.length&&y<Bs.length&&key(A[x])===key(Bs[y])){rows.push(['=',A[x],Bs[y]]);x++;y++;}else if(x<A.length&&(y>=Bs.length||T[x+1][y]>=T[x][y+1])){rows.push(['-',A[x],null]);x++;}else{rows.push(['+',null,Bs[y]]);y++;}}
+  const pair=[];for(let j=0;j<rows.length;j++){const r=rows[j];const nx=rows[j+1];if(nx&&(r[0]==='-'&&nx[0]==='+'||r[0]==='+'&&nx[0]==='-')&&(r[1]||r[2]).block===(nx[1]||nx[2]).block){pair.push(['~',r[1]||nx[1],r[2]||nx[2]]);j++;}else pair.push(r);}
+  const blocks=[...new Set(pair.filter(r=>r[0]!=='=').map(r=>(r[1]||r[2]).block))];
+  const stp=s=>s?`<span class="vb">${esc(s.block)}</span><code>${esc(s.msg)}</code><small>${esc(s.exp)}</small>`:'<span class="note">(no step)</span>';
+  const fsel=(id,v)=>`<select id="${id}">${fs.map((q,j)=>`<option value="${j}"${j===v?' selected':''}>${esc(q.id)}</option>`).join('')}</select>`;
+  let eq=0;const out=[];pair.forEach((r,j)=>{if(r[0]==='='){eq++;if(j===pair.length-1||pair[j+1][0]!=='=')out.push(`<tr class="same"><td colspan="2">${eq} identical step${eq===1?'':'s'}${(()=>{const bl=[...new Set(pair.slice(j-eq+1,j+1).map(q=>q[1].block))];return ' · '+esc(bl.join(', '));})()}</td></tr>`),eq=0;}else out.push(`<tr class="d${r[0]==='~'?'c':r[0]==='+'?'b':'a'}"><td>${stp(r[1])}</td><td>${stp(r[2])}</td></tr>`);});
+  return `<p class="hwx">Each set of picked values is filled into the same <a href="#skeletons/booking">booking skeleton</a>. The values change only the blocks they belong to; every other step is the same in every booking flow.</p>
+  ${box('Where each picked value lands',`<div class="vpick"><label>Flow ${fsel('vwFl',fs.indexOf(f))}</label></div><div class="vscroll"><table class="vland"><thead><tr><th>Axis</th><th>Value in this flow</th><th>Lands in</th></tr></thead><tbody>${AX.map(k=>{const [v,st,extra]=lands(k);return `<tr><th scope="row">${esc(k)}</th><td>${vc(v,'on')}</td><td>${extra?`<b>${esc(extra)}</b><br>`:''}${st.length?st.slice(0,2).map(s=>`<span class="vb">${esc(s.block)}</span> <code>${esc(s.msg)}</code> <small class="note">${esc(s.exp)}</small>`).join('<br>'):extra?'':'<span class="note">No step: in 0.1.2 this value only names the flow.</span>'}</td></tr>`;}).join('')}</tbody></table></div>
+   ${f.p.amt?`<p class="note" style="margin:8px 0 0">Also: the scheme has a video KYC waiver, so the quote amount is set${esc(f.p.amt.replace(/^,/,''))}. The waived booking is rule <a href="#rules/R21">R21</a>.</p>`:''}
+   <div class="hwchain small" style="margin-top:12px">${f.blocks.map(b=>{const hit=/^KYC_|^PAY$|^VKYC$|^APP_CREATE$/.test(b);return `<span class="hwblk${hit?' on':''}"><b>${esc(b)}</b></span>`;}).join('<span class="hwarr" aria-hidden="true">→</span>')}</div><p class="note" style="margin:4px 0 0">Dark blocks are the ones the picked values change.</p>`)}
+  ${fs.length>1?box('Two flows side by side',`<div class="vpick"><label>Left ${fsel('vwFa',fs.indexOf(fa))}</label><label>Right ${fsel('vwFb',fs.indexOf(fb))}</label></div>
+   <p style="margin:6px 0 10px">${fa===fb?'Pick two different flows.':`<b>${pair.filter(r=>r[0]==='=').length}</b> of ${A.length} steps are identical; the differences are all in ${esc(blocks.join(', '))}.`}</p>
+   <div class="vscroll"><table class="vdiff"><thead><tr><th>${esc(fa.id)}</th><th>${esc(fb.id)}</th></tr></thead><tbody>${out.join('')}</tbody></table></div>`):''}
+  ${codeBox(6)}`;},
+ ()=>{if(stopped)return stopBox();const {ax,n,product}=plan,fs=sc.flows,gold=!c.own&&/^G\d$/.test(ex.id)?D.golden.find(g=>g.id.startsWith(ex.id+'-')):null;
+  return `<p class="hwx">Putting it together for ${esc(sc.id)}: ${ax.length} lists, the longest has ${plan.longest} value${plan.longest===1?'':'s'}, so R20 makes <b>${n}</b> booking flow${n===1?'':'s'} where every combination would be ${product}.</p>
+  ${box(c.own?'The flows (page arithmetic)':'The flows the generator made',`<ol class="vsum">${(fs.length?fs.map(f=>`<li><b>${esc(f.name)}</b><small>${esc(f.why)} · <code>${esc(f.id)}</code>${gold?` · <a href="#golden/${encodeURIComponent(gold.id)}">read it in golden ${esc(ex.id)}</a>`:''}</small></li>`):plan.flows.map(f=>`<li><b><code>${esc(f.id)}</code></b><small>${AX.map(k=>esc(k+': '+f.picks[k].v)).join(' · ')}</small></li>`)).join('')}</ol>`)}
+  ${box('Say it in thirty seconds',`<blockquote class="vsay">For each scheme we line up its option lists: KYC methods, payment modes, video KYC timing, maturity options and entity classes. We make as many booking flows as the longest list. Flow A takes the first value of every list, flow B the second, and so on; a shorter list starts again from the top. So every declared value runs in at least one full booking, and machine check S02 fails if one is missed. We do not test every combination, because each option changes a different part of the flow. Where options do interact (the waiver, refusals, servicing, the interest arithmetic) there is a dedicated flow.</blockquote>`)}
+  ${box('Review points for the protocol engineer',`<ul class="vwhy"><li>Are these five lists the right ones? Payout frequency is not one of them.</li><li>Is "each value once" enough, or should some pairs be required together (for example, a KYC method with a payment mode)?</li><li>Is the default for an empty list right (maturity: credit to account; entity: resident individual)?</li><li>Should the extra mock scheme M-2 keep a single flow?</li></ul><p style="margin:8px 0 0"><a class="btn primary" href="#rules/R20">Review and sign off rule R20 →</a></p>`)}`;}];
+ return S[VW.s]();}
+function variants(){const R=D.r20,c=vwCur(),{ex,sc}=c;
+ const opts=R.examples.map((e,i)=>`<option value="${i}"${i===VW.x?' selected':''}>${esc(e.id)} · ${esc(e.title)}</option>`).join('')+`<option value="-1"${VW.x<0?' selected':''}>Your own lists (edit them)</option>`;
+ const sopt=c.own?'':`<label>Scheme <select id="vwS">${ex.schemes.map((s,i)=>`<option value="${i}"${s===sc?' selected':''}>${esc(s.id)}${s.flows.length?` · ${s.flows.length} flow${s.flows.length===1?'':'s'}`:' · no flows'}</option>`).join('')}</select></label>`;
+ return `<div class="hwhead"><h2>Booking variants: each value once</h2><p class="lead2">How rule R20 decides which booking flows to make: enough flows that every declared KYC method, payment mode, video KYC timing, maturity option and entity class runs once, not one flow for every combination. Pick an example and go through the eight stages; the flows, coverage rows and steps shown are the generator's real output.</p></div>
+ <div class="hwpick"><label>Example <select id="vwX">${opts}</select></label>${sopt}</div>
+ <p class="note vnote">${esc(ex.note)}</p>
+ <ol class="pipe vpipe" aria-label="Stages">${VSTAGES.map(([t,d],i)=>`<li><button type="button" data-vs="${i}"${i===VW.s?' aria-current="step"':''}><b>${i+1}</b><span>${esc(t)}<small>${esc(d)}</small></span></button></li>`).join('')}</ol>
+ <section class="hwstage" aria-live="polite"><div class="hwtop"><span class="note">Stage ${VW.s+1} of ${VSTAGES.length} · scheme ${esc(sc.id)}</span><h3>${esc(VSTAGES[VW.s][0])}</h3></div>${vwStage()}
+ <div class="hwnav"><button type="button" data-vn="-1"${VW.s?'':' disabled'}>← ${VW.s?esc(VSTAGES[VW.s-1][0]):'Back'}</button><button type="button" class="primary" data-vn="1"${VW.s<VSTAGES.length-1?'':' disabled'}>${VW.s<VSTAGES.length-1?esc(VSTAGES[VW.s+1][0])+' →':'Done'}</button></div></section>`;}
+const drawVar=()=>{$('main').innerHTML=variants();};
+/* ---------- dry run: the generator's trace for a golden declaration, replayed event by event ---------- */
+const DPH=[['Read declaration','what the participant declared'],['Load spec','FD 0.1.2 operations and schemas'],['Validate declaration','declaration checks'],['Flatten facts','the values rules read'],['Run rules','every rule, one by one'],['Build flows','skeleton → blocks → steps'],['Machine checks','every check on every flow'],['Done','the flow list']];
+let DR={g:0,e:0,t:0,sp:1,bd:''};const DSP=[['Slow',1100],['Normal',500],['Fast',140]];
+const drX=()=>D.dry[DR.g],drG=()=>{const x=drX();return x.golden?D.golden.find(q=>q.id===x.id):x;};
+const drEvs=(()=>{const c={};return ()=>{const k=DR.g;if(c[k])return c[k];const x=drX(),lg=s=>x.log.find(l=>l.st===s)||{t:''};
+ return c[k]=[{ph:0,k:'log',t:lg('snapshot').t},{ph:1,k:'log',t:lg('spec').t},...x.validate.map(v=>({ph:2,k:'val',v})),{ph:2,k:'log',t:lg('validate').t},...x.facts.map(f=>({ph:3,k:'fact',f})),
+  ...x.rules.map(r=>({ph:4,k:'rule',r})),...x.trace.map(f=>({ph:5,k:'flow',f})),...x.checks.map(ck=>({ph:6,k:'ck',ck})),{ph:7,k:'done'}];};})();
+const drFlow=id=>drG().flows.find(f=>f.id===id);
+const drRule=id=>D.rules.find(r=>r.id===id)||{};
+const drFired=r=>r.targets.reduce((a,t)=>a+t.flows.length,0);
+const VST={ok:['✓','ok'],w:['!','warn'],e:['✗','err'],na:['–','na']};
+function drLine(ev){if(ev.k==='log')return ev.t;if(ev.k==='val')return `${VST[ev.v.st][0]} ${ev.v.scope}: ${ev.v.name}${ev.v.msg?' ('+ev.v.msg+')':''}`;if(ev.k==='fact')return `${ev.f.scope}.${ev.f.field} = ${JSON.stringify(ev.f.val)}${ev.f.drop.length?' (reserved dropped: '+ev.f.drop.join(', ')+')':''}`;
+ if(ev.k==='rule'){const n=drFired(ev.r);return n?(ev.r.log||`${ev.r.id} fired ${n}×`):`${ev.r.id} not fired: condition false (${drRule(ev.r.id).when})`;}
+ if(ev.k==='flow')return ev.f.log||`${ev.f.id}: ${ev.f.n} steps`;if(ev.k==='ck')return `${ev.ck.id} ${ev.ck.fails?'FAILED '+ev.ck.fails+'×':'passed'} on ${ev.ck.ran} flows`;return `Done: ${drX().totals.flows} flows, ${drX().totals.steps} steps`;}
+function drRuleBox(id){const g=drG(),x=drX(),r=x.rules.find(q=>q.id===id),m=drRule(id),reads=readsOf(m),n=drFired(r);
+ const sc=t=>t?((g.declaration.schemes||[]).find(s=>s.schemeId===t)||{mock:t}):null;
+ const tgt=r.targets.map(t=>{const s=sc(t.t);return `<div class="drt ${t.flows.length?'fire':'skip'}"><div class="drth"><b>${t.t?'Scheme '+esc(t.t)+(s&&s.mock?' (mock)':''):'Participant'}</b><span class="chip ${t.flows.length?'ok':''}">${t.flows.length?'fires ×'+t.flows.length:'skipped'}</span></div>
+  ${reads.length?`<table class="hwt"><tbody>${reads.map(q=>{const v=valueOf(g,s,q);return `<tr><td><code>${esc(q.join('.'))}</code></td><td>${v===undefined?`<span class="note">${s&&s.mock?'set by the mock issuer':'not declared'}</span>`:`<code>${esc(JSON.stringify(v))}</code>`}</td></tr>`;}).join('')}</tbody></table>`:''}
+  ${t.flows.length?`<div class="drfl">${t.flows.map(fid=>(x.golden?`<a class="hwchip" href="#golden/${encodeURIComponent(g.id)}">${esc(fid)}</a>`:`<span class="hwchip">${esc(fid)}</span>`)).join('')}</div>`:''}</div>`;}).join('');
+ return `<div class="drrule"><div class="drrh"><span class="id">${esc(id)}</span><b>${esc(skTitle(m.skeleton))}</b><span class="chip t-${esc(m.type)}">${esc(m.type)}</span><span class="chip">${esc(m.level)} level</span></div>
+  <p class="what" style="margin:6px 0 10px"><b>What it does</b>${esc(m.about||'')}</p>
+  <dl class="kv"><dt>Fires when</dt><dd>${esc(m.when)}</dd><dt>Verdict</dt><dd>${n?`<b class="st-covered">Fires: ${n} flow${n===1?'':'s'}</b> on skeleton <a href="#skeletons/${encodeURIComponent(m.skeleton)}"><code>${esc(m.skeleton)}</code></a>`:`<b>Skipped</b>: the condition is false for this declaration${r.targets.length?'':' (no scheme to run on)'}`}</dd>${r.log?`<dt>Engine log</dt><dd><code>${esc(r.log)}</code></dd>`:''}</dl>
+  ${r.targets.length?`<p class="hwlab" style="margin:12px 0 6px">Checked ${r.targets.length===1&&!r.targets[0].t?'once, for the participant':'once per scheme ('+r.targets.length+')'}</p><div class="drts">${tgt}</div>`:''}
+  <p class="note" style="margin:8px 0 0"><a href="#rules/${encodeURIComponent(id)}">Review rule ${esc(id)} →</a>${id==='R20'?' · <a href="#variants">How R20 picks the values →</a>':''}</p></div>`;}
+function drNow(ev){const g=drG(),x=drX();if(!ev)return `<p class="hwx" style="margin:0">Press <b>▶ Run</b> to start the generator on <b>${esc(g.title)}</b>, or <b>Step</b> to go one event at a time. Everything replayed is the generator's real trace for this declaration.</p>`;
+ if(ev.k==='log'&&ev.ph===0){const p=g.declaration.participant;return `<p class="drk">Read the declaration</p><p class="hwx">The only input. Role <code>${esc(p.role)}</code>, action groups ${(p.actionGroups||[]).map(a=>`<code>${esc(a)}</code>`).join(' ')}, ${p.role==='DEPOSIT_ISSUER'?(g.declaration.schemes||[]).length+' scheme(s): '+(g.declaration.schemes||[]).map(s=>`<code>${esc(s.schemeId)}</code>`).join(' '):'no schemes (an investor app); the mock issuer will build M-1, M-2 and M-R'}.</p><details class="vcode"><summary>The declaration</summary><pre>${esc(pretty(g.declaration))}</pre></details>`;}
+ if(ev.k==='log'&&ev.ph===1)return `<p class="drk">Load the spec</p><p class="hwx">${esc(ev.t)}. Every message's sender, mode (sync or ACK + callback) and callback name will come from here, not from the generator.</p>`;
+ if(ev.k==='log'&&ev.ph===2){const e=x.findings.filter(f=>f.l==='e').length,w=x.findings.length-e;return `<p class="drk">Validation result</p><p class="vres ${e?'bad':'ok'}">${esc(ev.t)}</p><p class="hwx">${e?'Schemes with errors get no flows until fixed.':'Nothing blocks generation.'}${w?' Warnings are shown but do not stop it.':''}</p>`;}
+ if(ev.k==='val'){const v=ev.v,[ic,cl]=VST[v.st],msg=v.msg||(x.findings.find(f=>f.scope===v.scope&&f.l===v.st)||{}).msg||'';
+  const verdict={ok:`<b class="st-covered">Passed.</b> The declared value${v.seen.length>1?'s':''} below meet${v.seen.length>1?'':'s'} the condition “${esc(v.name)}”.`,w:`<b class="st-partial">Warning:</b> ${esc(msg)}. The participant is told; generation continues.`,e:`<b class="st-gap">Failed:</b> ${esc(msg)}. ${v.scope==='Participant'?'Reported as an error to fix. A participant-level error does not stop generation; only a scheme with errors is skipped.':esc(v.scope)+' is skipped: it gets no flows until this is fixed.'}`,na:`<b>Does not apply:</b> ${esc(msg)}, so there is nothing to check.`}[v.st];
+  return `<p class="drk">Validate the declaration</p><div class="drbig ${cl}"><span>${ic}</span><div><b>${esc(v.name)}</b><small>${esc(v.scope)}</small></div></div>
+  <div class="drwhy"><div class="hwlab">Why</div><p>${verdict}</p></div>
+  <div class="drwhy"><div class="hwlab">What it looked at</div><table class="hwt drseen"><tbody>${v.seen.map(q=>`<tr><td><code>${esc(q.path)}</code></td><td>${q.declared?`<code>${esc(JSON.stringify(q.val))}</code>`:'<span class="note">not declared</span>'}</td></tr>`).join('')}</tbody></table></div>
+  ${v.seen.some(q=>q.spec)?`<div class="drwhy"><div class="hwlab">What the spec says about ${v.seen.filter(q=>q.spec).length>1?'these fields':'this field'}</div>${[...new Map(v.seen.filter(q=>q.spec).map(q=>[q.spec.loc,q.spec])).values()].map(q=>`<blockquote>${esc(q.text)}<small>Spec › ${esc(q.loc)}</small></blockquote>`).join('')}</div>`:''}`;}
+ if(ev.k==='fact'){const by=D.rules.filter(r=>new RegExp('\\b'+ev.f.field+'\\b').test(r.reads)).map(r=>r.id);
+  return `<p class="drk">Flatten a fact</p><div class="drbig ok"><span>≡</span><div><b><code>${esc(ev.f.scope)}.${esc(ev.f.field)}</code></b><small><code>${esc(JSON.stringify(ev.f.val))}</code></small></div></div>
+  <div class="drwhy"><div class="hwlab">Why</div><p>${ev.f.drop.length?`Taken from the declaration with the reserved value${ev.f.drop.length>1?'s':''} ${ev.f.drop.map(q=>`<code>${esc(q)}</code>`).join(' ')} removed: reserved values are not active in 0.1.2, so no flow uses them.`:'Taken from the declaration as it is. Rules read facts, never the raw declaration, so a value that is not a fact cannot make a flow.'}</p></div>
+  <div class="drwhy"><div class="hwlab">Read by ${by.length} rule${by.length===1?'':'s'}</div><p>${by.length?by.map(id=>`<a href="#rules/${id}">${id}</a>`).join(' · '):'No rule reads this field directly.'}</p></div>`;}
+ if(ev.k==='rule')return `<p class="drk">Run a rule</p>${drRuleBox(ev.r.id)}`;
+ if(ev.k==='flow'){const f=drFlow(ev.f.id);return `<p class="drk">Build a flow</p><div class="drrh"><span class="chip t-${TYPE[f.type]}">${esc(TYPE[f.type])}</span><b>${esc(f.name)}</b></div><p class="note" style="margin:4px 0 8px"><code>${esc(f.id)}</code> · made by <a href="#rules/${esc(f.rule)}">${esc(f.rule)}</a> · ${esc(f.why)}</p>
+  <div class="hwlab">Skeleton <code>${esc(f.tpl)}</code> → ${f.blocks.length} blocks → ${f.steps.length} steps</div><div class="hwchain small">${f.blocks.map(b=>`<span class="hwblk"><b>${esc(b)}</b></span>`).join('<span class="hwarr" aria-hidden="true">→</span>')}</div>
+  <details class="vcode"><summary>Open its ${f.steps.length} steps</summary><div class="flow" style="border:0">${lanes(f)}</div></details>`;}
+ if(ev.k==='ck'){const c=D.checks.find(q=>q.id===ev.ck.id)||{},qt=(c.quotes||[])[0];return `<p class="drk">Run a machine check</p><div class="drbig ${ev.ck.fails?'err':'ok'}"><span>${ev.ck.fails?'✗':'✓'}</span><div><b>${esc(c.id)} · ${esc(c.name)}</b><small>${ev.ck.kind==='flow'?`run on each of the ${ev.ck.ran} flows`:'run once on the whole set of flows'}</small></div></div>
+  <div class="drwhy"><div class="hwlab">Why</div><p>${ev.ck.fails?`<b class="st-gap">Failed ${ev.ck.fails}×.</b> First problem: ${esc(ev.ck.ex)}`:`<b class="st-covered">Passed.</b> ${ev.ck.kind==='flow'?`None of the ${ev.ck.ran} flows breaks it.`:'The set of flows as a whole keeps it.'}`}</p><p style="margin:6px 0 0">${esc(c.plain||'')}</p></div>
+  <div class="drwhy"><div class="hwlab">What it is based on</div><p>${esc(c.basis||'')}${c.ours?` <span class="note">Our decision: ${esc(c.ours)}</span>`:''}</p>${qt&&!qt.missing?`<blockquote>${esc(qt.text)}<small>Spec › ${esc(qt.loc)}</small></blockquote>`:''}</div><p class="note"><a href="#checks/${esc(c.id)}">Review check ${esc(c.id)} →</a></p>`;}
+ const fs=g.flows,t=x.totals;return `<p class="drk">Done</p><div class="vvs"><div class="on"><b class="big">${t.flows}</b><span>flows</span></div><div><b class="big mut">${t.steps}</b><span>steps</span></div>${['m','r','b','e'].map(k=>`<div><b class="big mut">${fs.filter(f=>f.type===k).length}</b><span>${esc(TYPE[k])}</span></div>`).join('')}</div>
+  ${x.golden?`<p class="hwx">Identical to the saved golden flows for ${esc(g.id.split('-')[0])}, so a reviewer signing the golden flows signs exactly this output. In the workbench, this list is what a new session gets for the declaration.</p><p class="note"><a href="#golden/${encodeURIComponent(g.id)}">Read all ${t.flows} flows in golden ${esc(g.id.split('-')[0])} →</a></p>`:`<p class="hwx">${x.skip.map(esc).join('. ')}. ${esc(g.why)}</p>`}`;}
+const DBD=[['val','Validation'],['fact','Facts'],['rule','Rules'],['flow','Flows'],['ck','Checks']];
+const bdOf=ph=>ph<=2?'val':ph===3?'fact':ph===4?'rule':ph===5?'flow':'ck';
+function drBoard(E,curPh){const bd=DR.bd||bdOf(curPh<0?0:curPh),curI=DR.e-1,its=E.map((ev,i)=>[ev,i]).filter(([ev])=>ev.k===bd);
+ const tabs=DBD.map(([k,t])=>{const n=E.filter(e=>e.k===k).length,d=E.slice(0,DR.e).filter(e=>e.k===k).length;return `<button type="button" data-dbd="${k}" aria-pressed="${k===bd}">${t} <span class="cnt">${d}/${n}</span></button>`;}).join('');
+ const tile=([ev,i])=>{const done=i<DR.e;let cls=done?'fire':i===DR.e?'next':'wait',b='',sm='',ic='';
+  if(ev.k==='val'){b=ev.v.name;sm=ev.v.msg;ic=done?VST[ev.v.st][0]:'';if(done)cls={ok:'fire',w:'warnt',e:'errt',na:'skip'}[ev.v.st];}
+  else if(ev.k==='fact'){b=ev.f.field;sm=Array.isArray(ev.f.val)?ev.f.val.join(', '):String(ev.f.val);ic=done?'≡':'';}
+  else if(ev.k==='rule'){const n=drFired(ev.r);b=ev.r.id;sm=skTitle(drRule(ev.r.id).skeleton);ic=done?(n?'×'+n:'skip'):'';if(done&&!n)cls='skip';}
+  else if(ev.k==='flow'){const f=drFlow(ev.f.id);b=ev.f.id;sm=f?f.name:'';ic=done?ev.f.n+' steps':'';}
+  else if(ev.k==='ck'){const c=D.checks.find(q=>q.id===ev.ck.id)||{};b=ev.ck.id;sm=c.name||'';ic=done?(ev.ck.fails?'✗':'✓'):'';if(done&&ev.ck.fails)cls='errt';}
+  return `<button type="button" class="drtile ${cls}${i===curI?' sel':''}" data-de="${i}" aria-label="${esc(b)}: ${done?esc(ic||'done'):'not run yet'}. Go to this step"><b>${esc(b)}</b><small>${esc(sm)}</small><i>${esc(ic)}</i></button>`;};
+ const grouped=bd==='val'||bd==='fact'?[...new Set(its.map(([ev])=>(ev.v||ev.f).scope))].map(sc=>`<div class="drgrp"><div class="drgh">${esc(sc)}</div><div class="drboard">${its.filter(([ev])=>(ev.v||ev.f).scope===sc).map(tile).join('')}</div></div>`).join(''):`<div class="drboard">${its.map(tile).join('')}</div>`;
+ const legend={val:'<span class="drtile fire mini"></span> passed · <span class="drtile warnt mini"></span> warning · <span class="drtile errt mini"></span> error · <span class="drtile skip mini"></span> does not apply · <span class="drtile wait mini"></span> not run yet',rule:'<span class="drtile fire mini"></span> fired · <span class="drtile skip mini"></span> skipped (condition false) · <span class="drtile wait mini"></span> not run yet',fact:'<span class="drtile fire mini"></span> flattened · <span class="drtile wait mini"></span> not yet',flow:'<span class="drtile fire mini"></span> built · <span class="drtile wait mini"></span> not yet',ck:'<span class="drtile fire mini"></span> passed · <span class="drtile errt mini"></span> failed · <span class="drtile wait mini"></span> not run yet'}[bd];
+ return `<div class="hwbox drbd"><div class="drbdh"><div class="seg drtabs" role="group" aria-label="Board">${tabs}</div><span class="note">${DR.bd?'<button type="button" class="drfollow" data-dbd="">Follow the run</button>':'Follows the run'} · click any item to go to that step</span></div>${grouped}<p class="note drlegend">${legend}</p></div>`;}
+function dryrun(){const g=drG(),x=drX(),E=drEvs(),done=E.slice(0,DR.e),ev=done[done.length-1],cur=ev?ev.ph:-1,fin=DR.e>=E.length;
+ const phN=DPH.map((_,i)=>E.filter(e=>e.ph===i).length),phD=DPH.map((_,i)=>done.filter(e=>e.ph===i).length),phStart=DPH.map((_,i)=>E.findIndex(e=>e.ph===i));
+ const rulesDone=done.filter(e=>e.k==='rule'),firedN=rulesDone.filter(e=>drFired(e.r)).length,flowsDone=done.filter(e=>e.k==='flow'),ckDone=done.filter(e=>e.k==='ck');
+ const steps=flowsDone.reduce((a,e)=>a+e.f.n,0),valDone=done.filter(e=>e.k==='val');
+ const phaseRow=(p,i)=>{const st=phD[i]===phN[i]&&phN[i]?'done':i===cur||phD[i]?'run':'wait';
+  const sub=i===2?`${valDone.filter(e=>e.v.st==='ok').length} passed · ${valDone.filter(e=>e.v.st==='w').length} warnings · ${valDone.filter(e=>e.v.st==='e').length} errors · ${valDone.filter(e=>e.v.st==='na').length} n/a`:i===4?`${rulesDone.length}/${x.rules.length} tried · ${firedN} fired`:i===5?`${flowsDone.length}/${x.trace.length} flows · ${steps} steps`:i===6?`${ckDone.filter(e=>!e.ck.fails).length}/${x.checks.length} passed`:`${phD[i]}/${phN[i]}`;
+  return `<li class="${st}${i===cur?' cur':''}"><button type="button" data-dph="${phStart[i]}"><span class="drdot" aria-hidden="true">${st==='done'?'✓':i+1}</span><span><b>${esc(p[0])}</b><small>${st==='wait'?esc(p[1]):esc(sub)}</small></span></button></li>`;};
+ const feed=done.slice(-9).map(e=>`<li class="ph${e.ph}"><span>${esc(DPH[e.ph][0])}</span><code>${esc(drLine(e))}</code></li>`).join('');
+ return `<div class="hwhead"><h2>Dry run: watch the generator work</h2><p class="lead2">Replays the flow generator on a declaration (the six golden ones, plus one with deliberate mistakes), one event at a time, and says why each check passed or failed: validation, facts, then each of the ${D.rules.length} rules is tried and either <b class="st-covered">fires</b> (making flows) or is <b>skipped</b>, then every flow is built and every machine check runs. Go back or forward to any step with Back, the timeline, the ← → keys, a stage name or any item on the board. This is the generator's real trace, recorded from tool ${esc(D.meta.toolVersion)}.</p></div>
+ <div class="hwpick"><label>Declaration <select id="drG">${D.dry.map((q,i)=>`<option value="${i}"${i===DR.g?' selected':''}>${esc(q.id.split('-')[0])} · ${esc(q.golden?D.golden.find(z=>z.id===q.id).title:q.title)}</option>`).join('')}</select></label>
+  <div class="drctl" role="group" aria-label="Run controls"><button type="button" data-dr="restart" aria-label="Restart">↺</button><button type="button" data-dr="back"${DR.e?'':' disabled'}>‹ Back</button><button type="button" class="primary" data-dr="play">${DR.t?'❚❚ Pause':fin?'↺ Run again':DR.e?'▶ Resume':'▶ Run'}</button><button type="button" data-dr="step"${fin?' disabled':''}>Step ›</button><button type="button" data-dr="phase"${fin?' disabled':''}>Next stage ⇥</button><button type="button" data-dr="end"${fin?' disabled':''}>Run to end ⏭</button></div>
+  <div class="seg drsp" role="group" aria-label="Speed">${DSP.map(([t],i)=>`<button type="button" data-dsp="${i}" aria-pressed="${i===DR.sp}">${t}</button>`).join('')}</div></div>
+ <div class="drscrub"><input type="range" id="drR" min="0" max="${E.length}" value="${DR.e}" aria-label="Timeline: event ${DR.e} of ${E.length}"><div class="drprog" aria-hidden="true">${DPH.map((p,i)=>`<span style="flex:${Math.max(phN[i],2)}" class="${phD[i]===phN[i]?'full':''}"><i style="width:${phN[i]?phD[i]/phN[i]*100:0}%"></i></span>`).join('')}</div></div>
+ <div class="drcount"><span><b>${valDone.length}</b>/${x.validate.length} validation checks</span><span><b>${done.filter(e=>e.k==='fact').length}</b>/${x.facts.length} facts</span><span><b>${rulesDone.length}</b>/${x.rules.length} rules tried</span><span class="ok"><b>${firedN}</b> fired</span><span><b>${rulesDone.length-firedN}</b> skipped</span><span><b>${flowsDone.length}</b> flows</span><span><b>${steps}</b> steps</span><span><b>${ckDone.length}</b>/${x.checks.length} checks</span></div>
+ <div class="drmain"><ol class="drph" aria-label="Stages: click one to go to its start">${DPH.map(phaseRow).join('')}</ol>
+  <section class="hwstage drnow" aria-live="polite"><div class="hwtop"><span class="note">${ev?`Event ${DR.e} of ${E.length} · ${esc(DPH[ev.ph][0])}`:'Ready'}</span></div>${drNow(ev)}</section></div>
+ ${drBoard(E,cur)}
+ <div class="hwbox"><div class="hwlab">Engine log (latest ${Math.min(9,done.length)} of ${done.length})</div><ol class="drfeed">${feed||'<li class="note">Nothing yet.</li>'}</ol></div>`;}
+const drawDry=()=>{$('main').innerHTML=dryrun();};
+function drStop(){if(DR.t){clearTimeout(DR.t);DR.t=0;}}
+function drGo(o,keep){if(!keep)drStop();Object.assign(DR,o);const y=scrollY;drawDry();scrollTo(0,y);if(o.focus){const b=$('main').querySelector(o.focus);if(b)b.focus();}}
+function drTick(){const E=drEvs();if(cur.sec!=='dryrun'||DR.e>=E.length){drStop();if(cur.sec==='dryrun')drGo({},true);return;}
+ const ev=E[DR.e];DR.e++;if(DR.e>=E.length){DR.t=0;drGo({},true);return;}drGo({},true);const base=DSP[DR.sp][1],nx=E[DR.e];DR.t=setTimeout(drTick,nx&&(nx.k==='val'||nx.k==='fact')?base/3:base);}
+function vwStop(){if(VW.t){clearInterval(VW.t);VW.t=0;}}
+function vwGo(o,keep){if(!keep)vwStop();Object.assign(VW,o);const y=scrollY;drawVar();scrollTo(0,y);if(o.focus){const b=$('main').querySelector(o.focus);if(b)b.focus();}}
+
+/* ---------- routing: #section or #section/itemId ---------- */
+function route(){const h=decodeURIComponent(location.hash.slice(1)),i=h.indexOf('/'),s=i<0?h:h.slice(0,i),id=i<0?'':h.slice(i+1);
+ const sec=SECTIONS.some(x=>x[0]===s)?s:'overview';return {sec,k:id&&!PAGE(sec)&&byK(PFX[sec]+':'+id)?PFX[sec]+':'+id:''};}
+function render(){if(!D)return;vwStop();drStop();gates();const r=route(),secChanged=r.sec!==cur.sec;cur=r;drawTabs();
+ if(cur.sec==='overview'){$('main').innerHTML=overview();return;}
+ if(cur.sec==='how'){drawHow();return;}
+ if(cur.sec==='variants'){drawVar();return;}
+ if(cur.sec==='dryrun'){drawDry();return;}
+ if(secChanged||!$('md')){$('main').innerHTML=`<div class="md" id="md"><div class="list"><div class="lhead"><input type="search" id="q" placeholder="Search ${esc(SECTIONS.find(x=>x[0]===cur.sec)[1].toLowerCase())}" value="${esc(q)}" aria-label="Search"><div class="seg" role="group" aria-label="Filter">${[['all','All'],['mine',cur.sec==='questions'?'Not answered by me':'Needs my review'],['change','Needs change'],['ok',cur.sec==='questions'?'Decided':'Signed off']].map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${filt===k}">${t}</button>`).join('')}</div><div class="lcount" id="lcount"></div></div><div id="rows"></div></div><section id="detail" aria-live="polite"></section></div>`;}
+ drawRows();drawDetail();markRow();}
+/* after a decision or new data: redraw what may have changed, keep the place */
+function refresh(sel){gates();drawTabs();if(cur.sec==='overview'){$('main').innerHTML=overview();return;}if(cur.sec==='how'||cur.sec==='variants'||cur.sec==='dryrun')return;const st=$('rows')?$('rows').scrollTop:0;drawRows();if($('rows'))$('rows').scrollTop=st;markRow();drawDetail();const f=sel&&$('detail').querySelector(sel);if(f)f.focus();}
+addEventListener('hashchange',()=>{const was=cur.sec;render();const narrow=!!(window.matchMedia&&matchMedia('(max-width:1000px)').matches),d=$('detail');
+ if(cur.sec!==was)scrollTo(0,0);else if(d&&(narrow||d.getBoundingClientRect().top<0))scrollTo(0,Math.max(0,$('main').offsetTop-56));});
+$('main').addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value.trim().toLowerCase();drawRows();markRow();}});
+document.addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.flow')&&d.open&&!d.dataset.done){const g=byK($('detail').dataset.k);d.insertAdjacentHTML('beforeend',lanes(g.x.flows[+d.dataset.gf]));d.dataset.done=1;}},true);
+function decide(s,it,box){const ta=box.querySelector('textarea'),c=ta?ta.value.trim():'';
+ if(s==='clear')delete mine.items[it.k];else{if(s==='change'&&!c){toast('Say what needs to change in the comment first');ta.focus();return false;}mine.items[it.k]={s,c,h:it.x.h,at:new Date().toISOString()};}
+ save();all[me]={role:mine.role,items:mine.items,answers:mine.answers};return true;}
+/* dry run controls */
+$('main').addEventListener('change',e=>{if(cur.sec==='dryrun'&&e.target.id==='drG')drGo({g:+e.target.value,e:0,bd:''});});
+$('main').addEventListener('input',e=>{if(cur.sec==='dryrun'&&e.target.id==='drR')drGo({e:+e.target.value,focus:'#drR'});});
+document.addEventListener('keydown',e=>{if(cur.sec!=='dryrun'||e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t.id!=='drR')return;if(t&&t.id==='drR')return;
+ const E=drEvs();if(e.key==='ArrowRight'){e.preventDefault();drGo({e:Math.min(E.length,DR.e+1)});}else if(e.key==='ArrowLeft'){e.preventDefault();drGo({e:Math.max(0,DR.e-1)});}});
+document.addEventListener('click',e=>{if(cur.sec!=='dryrun')return;const t=e.target.closest('[data-dr],[data-dsp],[data-de],[data-dph],[data-dbd]');if(!t)return;const d=t.dataset,E=drEvs();
+ if(d.dsp){drGo({sp:+d.dsp,focus:`[data-dsp="${d.dsp}"]`},true);return;}
+ if(d.de!==undefined){const i=+d.de,ev=E[i];drGo({e:i+1,bd:bdOf(ev.ph),focus:`[data-de="${i}"]`});const n=$('main').querySelector('.drnow');if(n&&n.getBoundingClientRect().top<0)n.scrollIntoView();return;}
+ if(d.dph!==undefined){drGo({e:+d.dph+1,bd:'',focus:`[data-dph="${d.dph}"]`});return;}
+ if(d.dbd!==undefined){drGo({bd:d.dbd,focus:d.dbd?`[data-dbd="${d.dbd}"]`:'[data-dbd]'},true);return;}
+ const a=d.dr;
+ if(a==='restart')drGo({e:0,bd:'',focus:'[data-dr=play]'});
+ else if(a==='back')drGo({e:Math.max(0,DR.e-1),bd:'',focus:'[data-dr=back]:not([disabled])'});
+ else if(a==='play'){if(DR.t){drGo({focus:'[data-dr=play]'});return;}if(DR.e>=E.length)DR.e=0;DR.bd='';DR.t=setTimeout(drTick,60);drGo({focus:'[data-dr=play]'},true);}
+ else if(a==='step')drGo({e:Math.min(E.length,DR.e+1),bd:'',focus:'[data-dr=step]:not([disabled])'});
+ else if(a==='phase'){const cp=DR.e?E[DR.e-1].ph:-1;let j=DR.e;while(j<E.length&&E[j].ph<=cp)j++;drGo({e:Math.min(E.length,j+1),bd:'',focus:'[data-dr=phase]:not([disabled])'});}
+ else if(a==='end')drGo({e:E.length,bd:'',focus:'[data-dr=play]'});});
+/* booking variants controls */
+$('main').addEventListener('change',e=>{if(cur.sec!=='variants')return;const t=e.target,v=t.value;
+ if(t.id==='vwX')vwGo({x:+v,sc:0,i:0,fa:0,fb:1,fl:0});else if(t.id==='vwS')vwGo({sc:+v,i:0,fa:0,fb:1,fl:0});
+ else if(t.id==='vwA1')vwGo({a1:v});else if(t.id==='vwA2')vwGo({a2:v});
+ else if(t.id==='vwFa')vwGo({fa:+v});else if(t.id==='vwFb')vwGo({fb:+v});else if(t.id==='vwFl')vwGo({fl:+v});
+ else if(t.matches('[data-vk]')){VW.own.vk=v;vwGo({i:0},false);}
+ else if(t.matches('[data-vo]')){VW.own[t.dataset.vo]=t.checked;vwGo({i:0,focus:`[data-vo="${t.dataset.vo}"]`});}});
+document.addEventListener('click',e=>{if(cur.sec!=='variants')return;const t=e.target.closest('[data-vs],[data-vn],[data-vi],[data-vplay],[data-vt]');if(!t)return;const d=t.dataset;
+ if(d.vs)vwGo({s:+d.vs,focus:`[data-vs="${d.vs}"]`});
+ else if(d.vn){vwGo({s:Math.max(0,Math.min(VSTAGES.length-1,VW.s+ +d.vn))});const st=$('main').querySelector('.hwstage');if(st&&st.getBoundingClientRect().top<0)st.scrollIntoView();}
+ else if(d.vi){const n=vwCur().plan.n||1;vwGo({i:Math.max(0,Math.min(n-1,VW.i+ +d.vi)),focus:`[data-vi="${d.vi}"]:not([disabled])`});}
+ else if(t.hasAttribute('data-vplay')){if(VW.t){vwGo({},false);return;}const n=vwCur().plan.n||1;if(VW.i>=n-1)VW.i=0;
+  VW.t=setInterval(()=>{if(cur.sec!=='variants'){vwStop();return;}const m=vwCur().plan.n||1,ni=Math.min(m-1,VW.i+1);if(ni>=m-1)vwStop();vwGo({i:ni},true);},1400);vwGo({},true);}
+ else if(d.vt){const [k,v]=d.vt.split('|'),key={KYC:'kyc',Payment:'pay',Maturity:'mo',Entity:'ec'}[k],L=VW.own[key];
+  if(L.includes(v)){if(L.length===1&&k!=='Entity'){toast(`A scheme needs at least one ${k==='KYC'?'KYC method':k==='Payment'?'payment mode':'maturity option'}`);return;}VW.own[key]=L.filter(x=>x!==v);}
+  else VW.own[key]=D.r20.enums[k].all.filter(x=>L.includes(x)||x===v);
+  vwGo({i:0,focus:`[data-vt="${d.vt}"]`});}});
+function step(d){const vis=visible(cur.sec);if(!vis.length)return;const i=vis.findIndex(x=>x.k===cur.k),n=vis[Math.max(0,Math.min(vis.length-1,i<0?0:i+d))];location.hash=`${cur.sec}/${encodeURIComponent(n.x.id)}`;}
+/* walkthrough controls */
+function hwGo(o){Object.assign(HW,o);const y=scrollY;drawHow();scrollTo(0,y);if(o.focus){const b=$('main').querySelector(o.focus);if(b)b.focus();}}
+$('main').addEventListener('change',e=>{if(e.target.id==='hwG')hwGo({g:+e.target.value,f:-1,b:0});else if(e.target.id==='hwF')hwGo({f:+e.target.value,b:0});});
+document.addEventListener('click',e=>{if(cur.sec!=='how')return;const t=e.target.closest('[data-hs],[data-hn],[data-hf],[data-hb],[data-hq]');if(!t)return;const d=t.dataset;
+ if(d.hs)hwGo({s:+d.hs,focus:`[data-hs="${d.hs}"]`});
+ else if(d.hn){const s=Math.max(0,Math.min(STAGES.length-1,HW.s+ +d.hn));hwGo({s});const st=$('main').querySelector('.hwstage');if(st&&st.getBoundingClientRect().top<0)st.scrollIntoView();}
+ else if(d.hf)hwGo({f:+d.hf,b:0});
+ else if(d.hb)hwGo({b:+d.hb,s:4,focus:`.hwchain.small [data-hb="${d.hb}"]`});
+ else if(d.hq){const fs=hwG().flows,i=fs.findIndex((x,j)=>x.type===d.hq&&j!==HW.f);if(i>=0)hwGo({f:i,b:0});}});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){filt=f.dataset.f;drawRows();markRow();return;}
+ const nv=e.target.closest('[data-nav]');if(nv){step(+nv.dataset.nav);return;}
+ const b=e.target.closest('.dec [data-s]');if(b){const box=b.closest('.dec'),it=byK(box.dataset.k);if(decide(b.dataset.s,it,box))refresh(b.dataset.s==='clear'?'[data-s=ok]':`[data-s=${b.dataset.s}]`);return;}
+ if(e.target.closest('[data-save-q]')){const box=e.target.closest('.dec'),id=box.dataset.q,t=box.querySelector('textarea').value.trim();if(t)mine.answers[id]={text:t,at:new Date().toISOString()};else delete mine.answers[id];save();all[me]={role:mine.role,items:mine.items,answers:mine.answers};refresh('[data-save-q]');}});
+document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||!D||PAGE(cur.sec))return;const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)){if(e.key==='Escape')t.blur();return;}
+ if(e.key==='j'||e.key==='ArrowDown'&&e.target===document.body){e.preventDefault();step(1);}else if(e.key==='k'||e.key==='ArrowUp'&&e.target===document.body){e.preventDefault();step(-1);}
+ else if(e.key==='/'){e.preventDefault();$('q')&&$('q').focus();}
+ else if(e.key==='c'){const ta=$('detail')&&$('detail').querySelector('.dec textarea');if(ta){e.preventDefault();ta.focus();}}
+ else if(e.key==='a'&&canSign()&&cur.k&&cur.sec!=='questions'){const it=byK(cur.k),box=$('detail').querySelector('.dec[data-k]');if(box&&decide('ok',it,box)){const nx=nextToReview(it);toast(`Approved ${it.x.id}`);if(nx)location.hash=`${nx.sec}/${encodeURIComponent(nx.x.id)}`;else refresh();}}});
+document.addEventListener('focusout',e=>{const t=e.target;if(t.matches&&t.matches('.dec[data-k] textarea')){const k=t.closest('.dec').dataset.k,m=mine.items[k];if(m&&m.c!==t.value.trim()){m.c=t.value.trim();save();}}});
+
+/* ---------- shared sign-offs: one document per reviewer, written only by that reviewer ---------- */
+function save(){if(!db||!me)return;const doc={role:mine.role,items:mine.items,answers:mine.answers,toolVersion:D.meta.toolVersion};
+ saving=saving.then(()=>db.doc('signoffs/'+me).set(doc)).then(()=>toast('Saved')).catch(()=>toast('Not saved: you may not have permission to sign. Ask the owner to share it with you as a contributor.'));}
+function drawWho(){const box=$('who');if(!db){box.innerHTML='<span>Read-only: open this page in claude.ai, signed in, to sign off.</span>';return;}
+ const n=Object.values(all).filter(d=>d&&d.role&&d.role!=='observer').length;
+ box.innerHTML=`<label>Signing as <b>${esc(names[me]||'you')}</b> · <select id="role" aria-label="Your role">${['','protocol','business','observer'].map(r=>`<option value="${r}"${mine.role===r?' selected':''}>${r?esc(ROLE[r]):'Choose your role…'}</option>`).join('')}</select></label><span>${n} reviewer${n===1?'':'s'} so far; everyone sees who decided what.</span>`;
+ $('role').onchange=e=>{mine.role=e.target.value;save();all[me]={role:mine.role,items:mine.items,answers:mine.answers};refresh();};}
+async function connect(){try{
+ db=await claude.use('db');user=await claude.use('user');}catch(e){db=null;}
+ if(!db||!user){db=null;drawWho();return;}
+ me=await user.id();const timer=setTimeout(()=>{$('store').textContent='Sign-offs are taking long to load…';},10000);
+ db.collection('signoffs').onSnapshot(async snap=>{clearTimeout(timer);all={};snap.docs.forEach(d=>{all[d.id]=d.data();});
+  if(!loaded&&!(snap.metadata&&snap.metadata.fromCache)){loaded=true;const m=all[me];if(m)mine={role:m.role||mine.role,items:{...(m.items||{}),...mine.items},answers:{...(m.answers||{}),...mine.answers}};}
+  all[me]={role:mine.role,items:mine.items,answers:mine.answers};
+  try{const ps=await user.profiles(Object.keys(all).concat(me));Object.entries(ps||{}).forEach(([k,p])=>names[k]=p&&p.name||'');}catch(e){}
+  drawWho();refresh();},()=>{clearTimeout(timer);$('store').textContent='Could not load the shared sign-offs.';});}
+
+/* ---------- load the review data (built from the flow generator) ---------- */
+(async()=>{try{const r=await fetch('review-data.json');if(!r.ok)throw new Error(r.status);const rd=r.body&&r.body.getReader?r.body.getReader():null;let txt='';
+ if(rd){const dec=new TextDecoder();let n=0;for(;;){const {done,value}=await rd.read();if(done)break;n+=value.length;txt+=dec.decode(value,{stream:true});$('meta').textContent=`Loading the review data… ${Math.round(n/1024)} KB`;}txt+=dec.decode();}else txt=await r.text();
+ D=JSON.parse(txt);const c=D.meta.counts;
+ $('meta').textContent=`${D.meta.tool} ${D.meta.toolVersion} · ${D.meta.spec} · ${c.rules} rules, ${c.skeletons} skeletons, ${c.blocks} blocks, ${c.checks} checks, ${c.golden} golden declarations · built ${D.meta.built}`;
+ render();connect();}catch(e){$('main').innerHTML='<p class="note">The review data could not be loaded.</p>';$('meta').textContent='';console.error(e);}})();
+}
+</script>
+</body>
+</html>

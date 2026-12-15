@@ -1,0 +1,8 @@
+# blocks/setup_fresh.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+SETUP_FRESH:
+  title: "A fresh deposit"
+  steps:
+    - setup: "A deposit on {scheme} booked today, inside the {hold} minimum holding period"
+      expect: "{forcer}"

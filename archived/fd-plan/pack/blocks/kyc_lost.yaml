@@ -1,0 +1,13 @@
+# blocks/kyc_lost.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+KYC_LOST:
+  title: "KYC redirect lost"
+  steps:
+    - action: kyc.initiate
+      expect: "hostedUrl for the issuer-hosted KYC page; redirectUrl sent"
+    - tester: "Complete KYC, then close the browser before the redirect returns (leg a lost)"
+    - action: on_kyc_status
+      expect: "KycStatus COMPLETED (leg b alone)"
+    - check: "The journey moves on the server leg alone"
+      expect: "no stranded application"

@@ -1,0 +1,8 @@
+# blocks/confirm.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+CONFIRM:
+  title: "Confirm"
+  steps:
+    - action: application.confirm
+      expect: "quoteDigest current and quote within validTill; ApplicationState FUNDING_PENDING"

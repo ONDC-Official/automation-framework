@@ -1,0 +1,10 @@
+# blocks/resv_inv.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+RESV_INV:
+  title: "Reserved value"
+  steps:
+    - action: on_action_required
+      expect: "your app rejects it with an ELIGIBILITY or PRODUCT class error and does not act on it"
+      label: "actionType PARTY_ACTION_PENDING, reserved in this release"
+      expectIsWhole: true

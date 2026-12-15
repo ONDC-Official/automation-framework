@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FD Service: inside each component</title>
+<meta name="claude:search" content="Component-by-component build guide for the FD Service on the ONDC Protocol Workbench. One tab per component (Protocol Pack and validation library, Session Manager, Capability Intake, Flow Builder, Flow Runner, FD Edge, Mock Engine, Outbound Worker, Message Recorder, Certification), each with its folder structure, interfaces in and out, one request traced step by step with real example data from the FD spec v0.1.2, the Redis keys and collections it uses, failure handling, tests and build order.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a build guide for engineers who will write the FD Service
+   IDEA the plan's datasheet look, one component per tab, one request followed through all of them
+   COLOUR white ground, black ink, cobalt for FD; night navy
+   TYPE Space Grotesk 600 titles + Inter text, monospace for trees and payloads */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d12,#e8ecf8);--mute:light-dark(#566078,#9ba5bf);--cob:light-dark(#1240e0,#7d97ff);--pale:light-dark(#eef2ff,#131a35);--rule:light-dark(#d6dbe8,#283050);--card:light-dark(#fff,#0f1427);--ok:light-dark(#0a7a45,#4fd394);--bad:light-dark(#b42318,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.6vw,46px)}
+h2{font-size:clamp(23px,2.8vw,29px);margin-bottom:8px}
+h3{font-size:18px;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:80ch}
+a{color:var(--cob)}
+code{font:13.5px/1.4 ui-monospace,Menlo,monospace;background:var(--pale);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{margin:0;padding:14px 16px;background:var(--pale);border-radius:8px;overflow-x:auto;font:12.8px/1.55 ui-monospace,Menlo,monospace}
+pre code{background:none;padding:0;overflow-wrap:normal}
+pre .c{color:var(--mute)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--cob);color:#fff;padding:clamp(28px,4vw,52px) max(4vw,16px)}
+.strip p{color:#e6ebff;font-size:17.5px;max-width:86ch;margin-top:14px}
+.strip a{color:#fff}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);position:sticky;top:0;z-index:5}
+.tabs button{flex:none;font:500 14px Inter,sans-serif;color:var(--ink);background:none;padding:8px 12px;border-radius:6px;border:1px solid var(--rule);cursor:pointer}
+.tabs button:hover,.tabs button:focus-visible{border-color:var(--cob);color:var(--cob)}
+.tabs button[aria-selected=true]{background:var(--cob);border-color:var(--cob);color:#fff}
+.tabs button small{opacity:.75;margin-left:4px}
+.tabs .sep{flex:none;align-self:center;font:600 11.5px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:0 2px 0 8px}
+section.tab{padding:clamp(24px,3.5vw,44px) max(4vw,16px)}
+section.tab[hidden]{display:none}
+.kick{font:600 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--cob);margin-bottom:6px}
+.lead{font-size:17px;max-width:86ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin:16px 0 4px}
+.facts div{background:var(--card);padding:10px 14px;font-size:14.5px}
+.facts b{display:block;font:600 12px Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;font-size:13px;color:var(--mute);border-bottom:1.5px solid var(--ink)}
+td code{white-space:nowrap}
+ol.steps{list-style:none;counter-reset:s;margin:8px 0 0;padding:0}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 18px 46px;border-left:2px solid var(--rule);margin-left:15px}
+ol.steps>li:last-child{border-left-color:transparent}
+ol.steps>li::before{content:counter(s);position:absolute;left:-16px;top:-2px;width:30px;height:30px;border-radius:50%;background:var(--cob);color:#fff;font:600 14px "Space Grotesk",sans-serif;display:grid;place-items:center}
+ol.steps>li>b:first-child{display:block;margin-bottom:2px}
+ol.steps>li p{margin-bottom:8px}
+ol.steps pre{margin:6px 0 4px}
+.who{display:inline-block;font:600 11.5px Inter,sans-serif;padding:1px 7px;border-radius:9px;border:1px solid var(--cob);color:var(--cob);margin-left:6px;vertical-align:2px}
+.note{font-size:14.5px;color:var(--mute)}
+.fail{color:var(--bad)}
+.ok{color:var(--ok)}
+ul.plain{margin:6px 0 0;padding-left:20px}ul.plain li{margin-bottom:4px}
+.hop{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 5px;border-radius:11px;background:var(--pale);color:var(--cob);font:600 12.5px "Space Grotesk",sans-serif;border:1px solid var(--cob)}
+.callout{border-left:3px solid var(--cob);background:var(--pale);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;max-width:96ch}
+.callout p:last-child{margin:0}
+footer{padding:26px max(4vw,16px) 40px;border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+@media print{.tabs{display:none}section.tab[hidden]{display:block}}
+/* EXAMPLES */
+details.ex{margin:8px 0 4px;border:1px solid var(--rule);border-radius:8px;background:var(--card)}
+details.ex>summary{cursor:pointer;list-style:none;padding:8px 12px;color:var(--cob);font-weight:600;font-size:14.5px;display:flex;gap:8px;align-items:baseline}
+details.ex>summary::-webkit-details-marker{display:none}
+details.ex>summary::before{content:"▸";flex:none}details.ex[open]>summary::before{content:"▾"}
+details.ex[open]>summary{border-bottom:1px solid var(--rule)}
+details.ex .exn{margin:0;padding:8px 12px 0;font-size:14px;color:var(--mute)}
+details.ex pre{margin:8px 0 0;border-radius:0 0 8px 8px;max-height:560px;overflow:auto}
+.exbar{display:flex;gap:8px;justify-content:flex-end;margin:4px 0 8px}
+/* /EXAMPLES */
+</style>
+</head>
+<body>
+
+<header class="strip"><div class="wrap">
+<div class="kick" style="color:#cdd8ff">FD Workbench · build guide</div>
+<h1>FD Service: inside each component</h1>
+<p>One tab per component: the new ones inside <code style="background:rgba(255,255,255,.15);color:#fff">automation-fd-service</code>, then every existing component FD touches, with what it is today and exactly what changes. Each tab gives the component's folder, what goes in and out, one request followed step by step with real data, the state it keeps, what happens when things fail, its tests and the order to build it in. Every tab follows the same request, so you can read them in hop order and watch it pass from one component to the next. The architecture and the decisions behind it are in the <a href="https://claude.ai/artifact/468jik1dYWo9rGotr8ZCQz" target="_blank" rel="noopener">FD Workbench Plan</a>; how flows are generated is shown live in the <a href="https://claude.ai/artifact/Rv7oazXnAUKiXr8u2scp2B" target="_blank" rel="noopener">FD flow generator</a>.</p>
+</div></header>
+
+<nav class="tabs" role="tablist" aria-label="Components">
+<button role="tab" data-t="overview">Overview</button>
+<span class="sep">New</span>
+<button role="tab" data-t="pack">Protocol Pack + validation</button>
+<button role="tab" data-t="session">Session Manager<small>S2 · 10</small></button>
+<button role="tab" data-t="intake">Capability Intake<small>S3</small></button>
+<button role="tab" data-t="builder">Flow Builder<small>S4</small></button>
+<button role="tab" data-t="edge">FD Edge<small>2 · 3</small></button>
+<button role="tab" data-t="mock">Mock Engine<small>4 · L2</small></button>
+<button role="tab" data-t="recorder">Message Recorder<small>5</small></button>
+<button role="tab" data-t="runner">Flow Runner<small>6 · 7 · L3</small></button>
+<button role="tab" data-t="outbound">Outbound Worker<small>8 · 9</small></button>
+<button role="tab" data-t="cert">Certification<small>C1 · C2</small></button>
+<span class="sep">Existing</span>
+<button role="tab" data-t="x-ui">Workbench UI</button>
+<button role="tab" data-t="x-uib">UI Backend</button>
+<button role="tab" data-t="x-ing">Public Ingress</button>
+<button role="tab" data-t="x-db">DB Service</button>
+<button role="tab" data-t="x-redis">Redis</button>
+<button role="tab" data-t="x-mq">RabbitMQ</button>
+<button role="tab" data-t="x-reg">Registries</button>
+<button role="tab" data-t="x-np">NP Portal</button>
+<button role="tab" data-t="x-obs">Tracing, logs</button>
+<button role="tab" data-t="x-same">Unchanged</button>
+</nav>
+
+<main>
+
+<!-- ======================================================= OVERVIEW -->
+<section class="tab" id="overview" role="tabpanel"><div class="wrap">
+<div class="kick">Overview</div>
+<h2>One service, ten modules, one request to follow</h2>
+<p class="lead">The FD Service is one Node.js + TypeScript deployable, built the way the Beckn mock playground is: Express, a <code>ServiceContainer</code> that builds every module once, Zod for inputs, <code>ioredis</code>, pino logging, and the same <code>IQueueService</code> for jobs. Each component in the plan is one folder under <code>src/</code>. They call each other in-process, except where a queue or a stream is needed.</p>
+
+<div class="grid2" style="margin-top:18px">
+<div>
+<h3 style="margin-top:0">Repository layout</h3>
+<pre><code>automation-fd-service/
+├─ protocol/0.1.2/          <span class="c">the Protocol Pack (files, read at start-up)</span>
+├─ src/
+│  ├─ server.ts             <span class="c">Express app: control routes + edge routes;
+│  │                          starts the queue consumer and the timer poller</span>
+│  ├─ env.ts                <span class="c">environment, checked with Zod</span>
+│  ├─ container.ts          <span class="c">ServiceContainer: builds and wires every module once</span>
+│  ├─ pack/                 <span class="c">Protocol Pack loader</span>
+│  ├─ validation/           <span class="c">L0 · L1 · L2 · DV: one library, three callers</span>
+│  ├─ session/              <span class="c">Session Manager</span>
+│  ├─ intake/               <span class="c">Capability Intake</span>
+│  ├─ builder/              <span class="c">Flow Builder</span>
+│  ├─ runner/               <span class="c">Flow Runner (L3, timers)</span>
+│  ├─ edge/                 <span class="c">FD Edge (L0, L1 on inbound messages)</span>
+│  ├─ mock/                 <span class="c">Mock Engine (mock issuer, mock investor app, L2)</span>
+│  ├─ outbound/             <span class="c">Outbound Worker (queue job handler)</span>
+│  ├─ recorder/             <span class="c">Message Recorder</span>
+│  ├─ cert/                 <span class="c">Certification</span>
+│  ├─ queue/                <span class="c">IQueueService, RabbitMQ, InMemoryQueue (from the Beckn mock)</span>
+│  ├─ clients/              <span class="c">registry.ts · np-portal.ts · db-service.ts</span>
+│  ├─ crypto/               <span class="c">digest.ts (BLAKE-512) · sign.ts · verify.ts (ed25519) · jcs.ts</span>
+│  └─ shared/               <span class="c">types generated from openapi.yaml, errors, logger, res-utils</span>
+├─ test/e2e/                <span class="c">mock against mock: golden booking, refusals, timeouts</span>
+├─ docker-compose.yml       <span class="c">service + Redis + RabbitMQ for local runs</span>
+├─ dockerfile
+└─ package.json</code></pre>
+</div>
+<div>
+<h3 style="margin-top:0">How the modules talk</h3>
+<div class="scroll"><table>
+<thead><tr><th>From → to</th><th>How</th><th>Why that way</th></tr></thead>
+<tbody>
+<tr><td>UI Backend → Session Manager</td><td>HTTP <code>/fd/*</code></td><td>The website's only door; login stays in UI Backend</td></tr>
+<tr><td>Participant → FD Edge</td><td>HTTP via Public Ingress</td><td>Server to server, signed, raw bytes kept</td></tr>
+<tr><td>Session → Intake → Builder</td><td>In-process call</td><td>Runs once while a session is created</td></tr>
+<tr><td>Edge → Mock → Recorder, Runner</td><td>In-process call</td><td>Hops 4, 5, 6: same process, no network hop</td></tr>
+<tr><td>Runner → Outbound Worker</td><td>Queue job (RabbitMQ)</td><td>Hop 7: retries with backoff survive a restart</td></tr>
+<tr><td>Runner → Session Manager</td><td>Redis pub/sub channel</td><td>Hop 10: the instance holding the browser's stream may not be the one running the step</td></tr>
+<tr><td>Any module → MongoDB</td><td>HTTP to DB Service</td><td>Same rule as every workbench service</td></tr>
+<tr><td>Any module → live state</td><td>Redis keys</td><td>Any instance can take the next message</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:10px">Instances are stateless: everything live is in Redis, so the service scales by adding instances. Messages of one transaction are handled one at a time through a short Redis lock (<code>fd:lock:{transactionId}</code>), because a callback and a webhook for the same application can arrive together.</p>
+</div>
+</div>
+
+<h3>The request every tab follows</h3>
+<p>Investor app under test, flow <code>M-1/booking/A</code> (new customer, issuer-hosted KYC, UPI, video KYC after funding). The app has reached the confirm step and sends <code>application.confirm</code> to the mock issuer. The same IDs appear in every tab.</p>
+<div class="facts">
+<div><b>Session</b><code>fds_8KQ2M7</code></div>
+<div><b>Participant under test</b><code>fd.exampleapp.in</code> (INVESTOR_APP)</div>
+<div><b>Mock plays</b><code>mock-issuer.fd.workbench.example</code></div>
+<div><b>Run · flow</b><code>run_31</code> · <code>M-1/booking/A</code></div>
+<div><b>transactionId</b><code>6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa</code></div>
+<div><b>Confirm messageId</b><code>c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884</code></div>
+<div><b>Application</b><code>APP-EXAPP-2026-0917-004412</code>, version 6</div>
+<div><b>Quote</b><code>QT-MOCK-77120031</code></div>
+</div>
+<div class="scroll" style="margin-top:14px"><table>
+<thead><tr><th>Hop</th><th>Where it is in the code</th><th>Tab</th></tr></thead>
+<tbody>
+<tr><td><span class="hop">S2</span></td><td><code>session/routes.ts</code>: <code>POST /fd/sessions</code></td><td>Session Manager</td></tr>
+<tr><td><span class="hop">S3</span></td><td><code>intake/service.ts</code>: <code>getSnapshot()</code> → NP Portal, DV</td><td>Capability Intake</td></tr>
+<tr><td><span class="hop">S4</span></td><td><code>builder/build.ts</code>: <code>build(snapshot, pack)</code></td><td>Flow Builder</td></tr>
+<tr><td><span class="hop">1–3</span></td><td><code>edge/handler.ts</code>: raw body, L0, L1, <code>202 ACK</code></td><td>FD Edge</td></tr>
+<tr><td><span class="hop">4</span></td><td><code>mock/engine.ts</code>: <code>receive()</code>, L2, new state</td><td>Mock Engine</td></tr>
+<tr><td><span class="hop">5</span></td><td><code>recorder/recorder.ts</code>: <code>record()</code></td><td>Message Recorder</td></tr>
+<tr><td><span class="hop">6–7</span></td><td><code>runner/service.ts</code>: <code>onStepResult()</code>, L3, enqueue</td><td>Flow Runner</td></tr>
+<tr><td><span class="hop">8–9</span></td><td><code>outbound/handler.ts</code>: sign, POST <code>on_application_confirm</code>, check the ACK</td><td>Outbound Worker</td></tr>
+<tr><td><span class="hop">10</span></td><td><code>runner/progress.ts</code> → <code>session/sse.ts</code></td><td>Flow Runner, Session Manager</td></tr>
+<tr><td><span class="hop">C1–C2</span></td><td><code>cert/evaluate.ts</code>, <code>cert/certificate.ts</code></td><td>Certification</td></tr>
+</tbody></table></div>
+
+<h3>Redis keys (all of them)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Key</th><th>Owner</th><th>Holds</th><th>Lifetime</th></tr></thead>
+<tbody>
+<tr><td><code>fd:sess:{sessionId}</code></td><td>Session Manager</td><td>Session summary: subscriber, role, org, pack version, snapshot version</td><td>24 h after last use</td></tr>
+<tr><td><code>fd:txn:{transactionId}</code></td><td>Flow Runner</td><td><code>{sessionId, runId}</code>: finds the run for any message</td><td>24 h</td></tr>
+<tr><td><code>fd:run:{runId}</code></td><td>Flow Runner</td><td>Current step, what it waits for, results so far</td><td>24 h</td></tr>
+<tr><td><code>fd:timers</code></td><td>Flow Runner</td><td>Sorted set: score = deadline (ms), member = <code>runId:step</code></td><td>Entry removed when it fires or is met</td></tr>
+<tr><td><code>fd:mock:{transactionId}</code></td><td>Mock Engine</td><td>The counterparty's state: quote, digest, application state and version, consents, payment</td><td>24 h</td></tr>
+<tr><td><code>fd:lock:{transactionId}</code></td><td>Mock Engine</td><td>One message of a transaction at a time</td><td>5 s</td></tr>
+<tr><td><code>fd:dup:{subscriberId}:{messageId}</code></td><td>FD Edge</td><td>Body hash and the reply already sent</td><td>24 h (config)</td></tr>
+<tr><td><code>fd:key:{subscriberId}|{uniqueKeyId}</code></td><td>FD Edge, Outbound</td><td>Public signing key from registry lookup</td><td>1 h; looked up again on an unknown key id</td></tr>
+<tr><td><code>fd:reg:{subscriberId}</code></td><td>Outbound Worker</td><td>Registry record: role, subscriber URL, callback URL</td><td>1 h</td></tr>
+<tr><td><code>fd:events:{sessionId}</code></td><td>Runner → Session</td><td>Pub/sub channel for live progress (not a stored key)</td><td>—</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:8px">Durable data is in the five MongoDB collections from the plan, written through DB Service: <code>fd_declarations</code>, <code>fd_sessions</code>, <code>fd_flow_runs</code>, <code>fd_messages</code>, <code>fd_certificates</code>.</p>
+</div></section>
+
+<!-- ======================================================= PACK -->
+<section class="tab" id="pack" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Shared · read by every component</div>
+<h2>Protocol Pack loader and the validation library</h2>
+<p class="lead">The pack is files; the loader turns them into one frozen in-memory object at start-up. The validation library is pure functions over that object. FD Edge, the Outbound Worker and the Mock Engine all call the same functions, so a rule is written once.</p>
+<div class="facts">
+<div><b>Runs</b>Once at start-up, per protocol version folder</div>
+<div><b>Used by</b>Every module through <code>container.pack(version)</code></div>
+<div><b>Keeps</b>Nothing at run time; read-only</div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>protocol/0.1.2/
+├─ openapi.yaml            <span class="c">spec, unedited; sha256 recorded in pack.lock</span>
+├─ pack.lock               <span class="c">version, spec sha256, built-at</span>
+├─ supported-values.yaml   <span class="c">L1: values accepted in this release</span>
+├─ journey.yaml            <span class="c">L2: states, allowed actions, timers</span>
+├─ errors.yaml             <span class="c">finding → code, class, retryable, HTTP status</span>
+├─ rules/                  <span class="c">L2 cross-message rules, each with tests</span>
+│  ├─ confirm-matches-quote.ts
+│  ├─ quote-not-expired.ts
+│  └─ declaration/         <span class="c">DV rules</span>
+├─ blocks/                 <span class="c">Flow Builder: short runs of steps</span>
+├─ skeletons.yaml          <span class="c">Flow Builder: flow = chain of blocks</span>
+├─ capability-map.yaml     <span class="c">Flow Builder: declared field → skeleton</span>
+└─ templates/              <span class="c">Mock Engine message bodies, per action and role</span>
+
+src/pack/
+├─ loader.ts      <span class="c">load(version): read, hash check, deref, index, compile, self-check, freeze</span>
+├─ op-index.ts    <span class="c">operations by (method, path) and by action</span>
+├─ compile.ts     <span class="c">Ajv (JSON Schema 2020-12) + ajv-formats</span>
+├─ self-check.ts  <span class="c">the CI checks, also run at start-up</span>
+└─ types.ts
+
+src/validation/
+├─ finding.ts     <span class="c">{layer, check, code?, class?, fieldPath?, message}</span>
+├─ l0/  signature.ts · sender.ts · schema.ts · envelope.ts · duplicate.ts
+├─ l1/  supported-values.ts · field-constraints.ts · within-message.ts · scheme-limits.ts
+├─ l2/  state-machine.ts · version-guard.ts · preconditions.ts · rules.ts
+└─ dv/  shape.ts · registry-match.ts · consistency.ts · completeness.ts · supported.ts</code></pre>
+</div>
+<div>
+<h3>The library's functions</h3>
+<pre><code>l0(ctx: {
+  raw: Buffer; headers: IncomingHttpHeaders;
+  op: Operation; direction: 'request'|'callback'|'webhook'|'ack'|'response';
+  session: Session; pack: Pack
+}): Promise&lt;Finding[]&gt;          <span class="c">// async: key lookup, duplicate check</span>
+
+l1(ctx: {
+  body: unknown; op: Operation;
+  snapshot: Snapshot;            <span class="c">// declared limits of the callee</span>
+  pack: Pack
+}): Finding[]
+
+l2(ctx: {
+  body: unknown; op: Operation;
+  state: MockState;              <span class="c">// fd:mock:{transactionId}</span>
+  pack: Pack; now: Date
+}): Finding[]
+
+dv(declaration, registryRecord, pack): {
+  errors: Finding[]; warnings: Finding[]
+}</code></pre>
+<p class="note" style="margin-top:8px">A finding never decides the reply itself. The caller maps findings through <code>errors.yaml</code>: L0 findings become a NACK; L1 and L2 findings become a typed <code>Error</code> in the callback or response.</p>
+</div>
+</div>
+
+<h3>Start-up, step by step</h3>
+<ol class="steps">
+<li><b>Read and check the spec</b><p><code>loader.load('0.1.2')</code> reads <code>openapi.yaml</code>, computes its sha256 and compares it with <code>pack.lock</code>. A mismatch stops start-up: someone edited the published spec.</p><details class="ex" data-gen data-lang="yaml"><summary>pack.lock</summary><p class="exn">If the computed sha256 of openapi.yaml differs, start-up stops and logs both hashes.</p><pre><code>version: 0.1.2
+spec: openapi.yaml
+specSha256: 3c9e4f0b…a71d
+builtAt: 2026-09-10T12:00:00+05:30
+files:            # every pack file is hashed too, so a session can name exactly what it ran
+  journey.yaml: 51d2…09be
+  supported-values.yaml: 8a10…c4f2</code></pre></details>
+</li>
+<li><b>Resolve references</b><p>All <code>$ref</code>s are resolved once, so validators and the operation index never chase references at run time.</p></li>
+<li><b>Build the operation index</b><p>One entry per operation, callback and webhook, keyed by method + path template and by action. For our request:</p>
+<pre><code>{
+  "action": "application.confirm",
+  "operationId": "confirmApplication",
+  "method": "post",
+  "path": "/applications/{applicationId}/confirm",
+  "mode": "ASYNC_ACK_CALLBACK",
+  "caller": "N-01 INVESTOR_APP",
+  "callee": "N-02 DEPOSIT_ISSUER",
+  "group": "BOOKING",
+  "callback": "on_application_confirm",
+  "versionGuard": "application",
+  "idempotency": "fdEnvelope.messageId. A replayed confirm must not create a second deposit.",
+  "phase": "P0"
+}</code></pre></li>
+<li><b>Compile validators</b><p>Ajv compiles one validator per operation and direction: request body, 202 <code>Ack</code>, 200 response for SYNC, the callback body (<code>ApplicationCallback</code> here), the callback's <code>AckOnly</code> reply. OpenAPI 3.1 schemas are JSON Schema 2020-12, so Ajv runs them unchanged.</p><details class="ex" data-gen data-lang="text"><summary>The validators built for one operation</summary><pre><code>confirmApplication
+  request     POST /applications/{applicationId}/confirm   body: fdEnvelope + message (quoteId, quoteDigest, depositTerms, confirmedAt)
+  ack         202 Ack                                      status, transactionId, messageId, timestamp, error?
+  error       4XX/5XX ErrorResponse                        fdEnvelope + error
+  callback    on_application_confirm  ApplicationCallback  fdEnvelope + message.application (+ error, actionRequired)
+  cb-reply    200 AckOnly</code></pre></details>
+</li>
+<li><b>Load the rest</b><p>Supported values, journey, errors, rules (imported as TypeScript modules), blocks, skeletons, capability map, templates.</p><details class="ex" data-gen data-lang="yaml"><summary>supported-values.yaml, journey.yaml, errors.yaml (excerpts; proposed content)</summary><p class="exn">The six codes here are the whole catalogue in the swagger. Signature, schema, ttl, consent and field-limit failures have a class and often a reason, but no code yet; errors.yaml leaves the code empty until the spec owners assign one.</p><pre><code># supported-values.yaml: built from x-fd-active-values; reserved values are listed so DV can warn
+EntityClass: { active: [INDIVIDUAL_RESIDENT], reserved: [INDIVIDUAL_NRI, INDIVIDUAL_MINOR, HUF, CORPORATE, …] }
+KycMethod:   { active: [ISSUER_HOSTED, CKYC_LOOKUP, EXISTING_RELATIONSHIP], reserved: [NETWORK_KYC_PROVIDER, AA_MEDIATED] }
+
+# journey.yaml: L2 states, the actions allowed in each, timers (real value / test value)
+KYC_COMPLETE:
+  allow: [account.link, nominee.register, application.confirm, application.read, application.cancel]
+  on:    { application.confirm: FUNDING_PENDING }
+PARTY_PENDING:
+  timer: { window: PT24H, test: PT2M, obliged: N-01 INVESTOR_APP, onExpire: on_sla_escalation }
+
+# errors.yaml: how a finding becomes a reply
+l0.signature:        { reply: NACK, class: PROTOCOL, http: 401, code: null }   # no catalogued code yet
+l0.undeclaredGroup:  { reply: NACK, class: PARTICIPANT, http: 403, code: FD-PARTICIPANT-0003 }
+l2.versionGuard:     { reply: callback, class: PROTOCOL, code: FD-PROTOCOL-0011, reason: STALE_APPLICATION_STATE }
+l2.quoteDigest:      { reply: callback, class: PRODUCT,  code: FD-PRODUCT-0011, reason: QUOTE_DIGEST_MISMATCH }</code></pre></details>
+</li>
+<li><b>Self-check, then freeze</b><p>Every action has a journey entry; every capability-map rule names a skeleton that exists; every skeleton names blocks that exist; every block step names an operation in the index; every template passes its own validator. Then <code>Object.freeze</code>, and the pack is registered as <code>container.pack('0.1.2')</code>. A session stores the version it uses; a new version is a new folder loaded beside the old one.</p><details class="ex" data-gen data-lang="text"><summary>A self-check failure</summary><pre><code>pack 0.1.2 self-check failed:
+  skeletons.yaml › digest › item 6: block DIGESTS not found in blocks/
+  templates/on_kyc_status.issuer.yaml: fails its validator at /message/kycStatus/status: must be one of COMPLETED, …
+start-up stopped</code></pre></details>
+</li>
+</ol>
+
+<h3>When things go wrong</h3>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>What happens</th></tr></thead><tbody>
+<tr><td>Spec hash differs from <code>pack.lock</code></td><td class="fail">Start-up fails with the two hashes in the log</td></tr>
+<tr><td>A self-check fails</td><td class="fail">Start-up fails naming the rule, skeleton, block or template; CI runs the same check, so it should never reach a deploy</td></tr>
+<tr><td>A schema doesn't compile</td><td class="fail">Start-up fails naming the operation and direction</td></tr>
+</tbody></table></div>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>Loader: the real 0.1.2 pack loads; a tampered spec is refused.</li>
+<li>Each L0, L1, L2 check: one passing and one failing message, with the expected finding.</li>
+<li>Each rule in <code>rules/</code>: unit tests beside it.</li>
+<li>Every template validates against its operation.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>Loader, op index, compile (everything else needs them).</li>
+<li><code>crypto/</code> and L0 signature, with the ONDC signing test vectors.</li>
+<li>Rest of L0, then L1.</li>
+<li>Journey + L2, rules one by one with their tests.</li>
+<li>DV last (Capability Intake is its only caller).</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= SESSION -->
+<section class="tab" id="session" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Control · hops S2 and 10</div>
+<h2>Session Manager</h2>
+<p class="lead">The FD Service's only door for the website. It creates a session (asking Capability Intake for the snapshot and the Flow Builder for the flows), starts runs, and streams progress to the browser.</p>
+<div class="facts">
+<div><b>In</b>HTTP from UI Backend on <code>/fd/*</code>, with <code>x-user-id</code> and <code>x-org-id</code></div>
+<div><b>Out</b>Capability Intake, Flow Builder, Flow Runner (in-process); SSE to the browser</div>
+<div><b>Keeps</b><code>fd_sessions</code>; <code>fd:sess:{id}</code></div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/session/
+├─ routes.ts      <span class="c">mounts the routes below</span>
+├─ controller.ts  <span class="c">parses input (Zod), calls service, answers with res-utils</span>
+├─ service.ts     <span class="c">createSession · startRun · certify</span>
+├─ sse.ts         <span class="c">subscribes fd:events:{id}, writes SSE frames</span>
+├─ schemas.ts     <span class="c">Zod schemas of request bodies</span>
+└─ repo.ts        <span class="c">fd_sessions via DB Service, fd:sess cache</span></code></pre>
+</div>
+<div>
+<h3>Routes</h3>
+<div class="scroll"><table><thead><tr><th>Route</th><th>Does</th></tr></thead><tbody>
+<tr><td><code>POST /fd/sessions</code></td><td>Create a session</td></tr>
+<tr><td><code>GET /fd/sessions/:id</code></td><td>Session, snapshot summary, connection details</td></tr>
+<tr><td><code>GET /fd/sessions/:id/flows</code></td><td>The flow list with each flow's reason</td></tr>
+<tr><td><code>POST /fd/sessions/:id/runs</code></td><td>Start one flow (practice)</td></tr>
+<tr><td><code>GET /fd/sessions/:id/runs/:runId</code></td><td>One run with its timeline</td></tr>
+<tr><td><code>GET /fd/sessions/:id/events</code></td><td>SSE live progress</td></tr>
+<tr><td><code>POST /fd/sessions/:id/certify</code></td><td>Start the certification run</td></tr>
+<tr><td><code>GET /fd/certificates/:id</code></td><td>Public verify (no login)</td></tr>
+</tbody></table></div>
+</div>
+</div>
+
+<h3>Creating the session, step by step</h3>
+<ol class="steps">
+<li><b>The request arrives from UI Backend</b> <span class="hop">S2</span>
+<pre><code>POST /fd/sessions
+x-user-id: u_2291   x-org-id: org_exampleapp
+{ "subscriberId": "fd.exampleapp.in", "role": "INVESTOR_APP", "environment": "staging" }</code></pre></li>
+<li><b>Check the input</b><p>Zod: subscriber id is a hostname, role is INVESTOR_APP or DEPOSIT_ISSUER (the two transacting roles this release), environment is known. Bad input → <code>400</code> naming the field.</p><details class="ex" data-gen data-lang="http"><summary>A rejected request</summary><p class="exn">This is the workbench&#x27;s own API, not an FD protocol message, so it uses plain HTTP errors, not FD error codes.</p><pre><code>POST /fd/sessions
+{ &quot;subscriberId&quot;: &quot;exampleapp&quot;, &quot;role&quot;: &quot;BUYER&quot;, &quot;environment&quot;: &quot;staging&quot; }
+
+400
+{ &quot;error&quot;: &quot;invalid_request&quot;,
+  &quot;fields&quot;: [ { &quot;path&quot;: &quot;subscriberId&quot;, &quot;message&quot;: &quot;must be a hostname&quot; },
+              { &quot;path&quot;: &quot;role&quot;, &quot;message&quot;: &quot;must be INVESTOR_APP or DEPOSIT_ISSUER&quot; } ] }</code></pre></details>
+</li>
+<li><b>Check the participant in the registry</b><p><code>clients/registry.lookup()</code>: the subscriber exists, holds the role, and has a live signing key. Otherwise <code>422</code> with the reason; no session is created.</p><details class="ex" data-gen data-lang="http"><summary>Registry lookup, and a refusal</summary><pre><code>POST {REGISTRY_URL}/v2.0/lookup
+{ &quot;subscriber_id&quot;: &quot;fd.exampleapp.in&quot;, &quot;country&quot;: &quot;IND&quot; }
+
+200   (fields abbreviated; FD&#x27;s registry domain and type values are not fixed yet)
+[ { &quot;subscriber_id&quot;: &quot;fd.exampleapp.in&quot;, &quot;ukId&quot;: &quot;k2&quot;, &quot;status&quot;: &quot;SUBSCRIBED&quot;,
+    &quot;signing_public_key&quot;: &quot;MCowBQYDK2VwAyEA…&quot;, &quot;valid_until&quot;: &quot;2027-03-31T23:59:59.000Z&quot; } ]
+
+# not registered, wrong role, or no live key:
+422
+{ &quot;error&quot;: &quot;participant_not_eligible&quot;,
+  &quot;message&quot;: &quot;fd.exampleapp.in has no live signing key in the staging registry&quot; }</code></pre></details>
+</li>
+<li><b>Get the frozen declaration</b> <span class="hop">S3</span><p><code>intake.getSnapshot('fd.exampleapp.in')</code> returns snapshot version 3 with its hash and warnings, or DV errors. Errors → <code>422</code> listing every field to fix in NP Portal.</p><details class="ex" data-gen data-schema="snapshot" data-lang="json"><summary>What getSnapshot() returns (investor app)</summary><pre><code>{
+  &quot;subscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+  &quot;version&quot;: 3,
+  &quot;hash&quot;: &quot;sha256:9f1c…e04a&quot;,
+  &quot;source&quot;: &quot;NP_PORTAL&quot;,
+  &quot;certifiable&quot;: true,
+  &quot;participant&quot;: {
+    &quot;subscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+    &quot;role&quot;: &quot;INVESTOR_APP&quot;,
+    &quot;legalName&quot;: &quot;Example App Pvt Ltd&quot;,
+    &quot;distributionBasis&quot;: &quot;Distribution agreement with each issuer&quot;,
+    &quot;actionGroups&quot;: [&quot;DISCOVERY&quot;, &quot;BOOKING&quot;, &quot;SERVICING&quot;],
+    &quot;capabilities&quot;: {
+      &quot;kycMethodsAccepted&quot;: [&quot;ISSUER_HOSTED&quot;, &quot;CKYC_LOOKUP&quot;],
+      &quot;paymentModesAccepted&quot;: [&quot;UPI&quot;, &quot;NET_BANKING&quot;],
+      &quot;servicingActionsSupported&quot;: [&quot;PREMATURE_FULL_WITHDRAWAL&quot;, &quot;NOMINEE_UPDATE&quot;],
+      &quot;webhooksSupported&quot;: [&quot;on_kyc_status&quot;, &quot;on_action_required&quot;, &quot;on_application_state_change&quot;, &quot;on_payment_status&quot;, &quot;on_refund_status&quot;, &quot;on_deposit_booked&quot;, &quot;on_lifecycle_event&quot;],
+      &quot;etbCheckSupported&quot;: true
+    },
+    &quot;declarationVersion&quot;: &quot;3&quot;,
+    &quot;declarationEffectiveFrom&quot;: &quot;2026-09-01T00:00:00+05:30&quot;
+  },
+  &quot;schemes&quot;: [],
+  &quot;rateCards&quot;: [],
+  &quot;warnings&quot;: []
+}</code></pre></details>
+<details class="ex" data-gen data-lang="http"><summary>A refusal: DV errors</summary><pre><code>422
+{ &quot;error&quot;: &quot;declaration_invalid&quot;,
+  &quot;errors&quot;: [ { &quot;level&quot;: &quot;error&quot;, &quot;check&quot;: &quot;dv.completeness&quot;,
+                &quot;fieldPath&quot;: &quot;participant.capabilities.webhooksSupported&quot;,
+                &quot;message&quot;: &quot;BOOKING is declared, so on_refund_status must be listed&quot; } ],
+  &quot;fixIn&quot;: &quot;NP Portal&quot; }</code></pre></details>
+</li>
+<li><b>Get the flows</b> <span class="hop">S4</span><p><code>builder.build(snapshot, pack('0.1.2'))</code> returns the flow list. Same snapshot and pack, same list, every time.</p><details class="ex" data-gen data-lang="json"><summary>One flow from the list</summary><p class="exn">Three of its 23 steps, as the flow generator builds them for this declaration (31 flows in all). A request and its callback are one step.</p><pre><code>{
+  &quot;id&quot;: &quot;M-1/booking/A&quot;,
+  &quot;group&quot;: &quot;Scheme M-1 · generated by the mock issuer&quot;,
+  &quot;rule&quot;: &quot;R20&quot;,
+  &quot;skeleton&quot;: &quot;booking&quot;,
+  &quot;type&quot;: &quot;main&quot;,
+  &quot;name&quot;: &quot;Booking M-1 / A: Issuer hosted KYC, pays by UPI&quot;,
+  &quot;why&quot;: &quot;BOOKING declared; one variant per KYC method and payment mode&quot;,
+  &quot;steps&quot;: [
+    {
+      &quot;n&quot;: 1,
+      &quot;sender&quot;: &quot;participant&quot;,
+      &quot;action&quot;: &quot;consent.grant&quot;,
+      &quot;mode&quot;: &quot;SYNC&quot;,
+      &quot;expect&quot;: { &quot;outcome&quot;: &quot;success&quot;, &quot;state&quot;: &quot;GRANTED&quot;, &quot;purpose&quot;: &quot;ELIGIBILITY_CHECK&quot; }
+    },
+    {
+      &quot;n&quot;: 2,
+      &quot;sender&quot;: &quot;participant&quot;,
+      &quot;action&quot;: &quot;consent.grant&quot;,
+      &quot;mode&quot;: &quot;SYNC&quot;,
+      &quot;expect&quot;: { &quot;outcome&quot;: &quot;success&quot;, &quot;state&quot;: &quot;GRANTED&quot;, &quot;purpose&quot;: &quot;DEPOSIT_BOOKING&quot; }
+    },
+    {
+      &quot;n&quot;: 14,
+      &quot;sender&quot;: &quot;participant&quot;,
+      &quot;action&quot;: &quot;application.confirm&quot;,
+      &quot;mode&quot;: &quot;ASYNC_ACK_CALLBACK&quot;,
+      &quot;expect&quot;: {
+        &quot;reply&quot;: &quot;ACK&quot;,
+        &quot;l2&quot;: &quot;pass&quot;,
+        &quot;callback&quot;: &quot;on_application_confirm&quot;,
+        &quot;state&quot;: &quot;FUNDING_PENDING&quot;,
+        &quot;callbackAcked&quot;: true
+      },
+      &quot;within&quot;: &quot;PT30S&quot;
+    }
+  ],
+  &quot;stepCount&quot;: 23
+}</code></pre></details>
+</li>
+<li><b>Save and cache</b>
+<pre><code><span class="c">// fd_sessions (via DB Service)</span>
+{ "sessionId": "fds_8KQ2M7", "orgId": "org_exampleapp", "createdBy": "u_2291",
+  "subscriberId": "fd.exampleapp.in", "roleUnderTest": "INVESTOR_APP",
+  "mockPlays": "DEPOSIT_ISSUER", "mockSubscriberId": "mock-issuer.fd.workbench.example",
+  "protocolVersion": "0.1.2", "snapshot": { "version": 3, "hash": "sha256:9f1c…e04a" },
+  "flowsHash": "sha256:41b7…2c90", "flows": [ … 21 flows … ], "status": "READY" }</code></pre></li>
+<li><b>Answer the browser</b>
+<pre><code>201
+{ "sessionId": "fds_8KQ2M7",
+  "snapshot": { "version": 3, "warnings": [] },
+  "flows": [ { "flowId": "M-1/booking/A", "group": "Booking",
+               "name": "New customer, issuer-hosted KYC, UPI, video KYC after funding",
+               "why": "R20: kycMethodsAccepted, paymentModesAccepted, vkycSequencing" }, … ],
+  "connect": { "baseUrl": "https://workbench.example/fd/fds_8KQ2M7/v0.1",
+               "issuerSubscriberId": "mock-issuer.fd.workbench.example" } }</code></pre>
+<p>The tester points the app's calls for the mock issuer at <code>baseUrl</code>, so FD Edge knows the session from the path.</p></li>
+<li><b>Start a flow, then stream</b> <span class="hop">10</span><p><code>POST /fd/sessions/fds_8KQ2M7/runs {"flowId":"M-1/booking/A"}</code> → <code>runner.start()</code> → <code>202 {"runId":"run_31"}</code>. The browser opens <code>GET …/events</code>; <code>sse.ts</code> subscribes to <code>fd:events:fds_8KQ2M7</code> and forwards each event:</p>
+<pre><code>event: step
+data: {"runId":"run_31","step":14,"action":"application.confirm","result":"PASS","layers":{"l0":"ok","l1":"ok","l2":"ok","l3":"ok"}}</code></pre></li>
+</ol>
+
+<h3>When things go wrong</h3>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>Answer</th></tr></thead><tbody>
+<tr><td>Bad input</td><td><code>400</code>, field named</td></tr>
+<tr><td>Not in registry, wrong role, no key</td><td><code>422</code>, reason named; no session</td></tr>
+<tr><td>DV errors in the declaration</td><td><code>422</code>, each field to fix in NP Portal</td></tr>
+<tr><td>Session of another org</td><td><code>403</code>; every query is scoped by <code>orgId</code></td></tr>
+<tr><td>SSE connection drops</td><td>Browser reconnects with <code>Last-Event-ID</code>; missed steps are read from <code>fd_flow_runs</code>. Heartbeat comment every 15 s keeps proxies from closing it.</td></tr>
+</tbody></table></div>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>Each route: happy path and each error above.</li>
+<li>Org scoping: org A can't read org B's session.</li>
+<li>SSE: an event published on one instance reaches a browser connected to another (two instances in the e2e compose).</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>Routes + Zod + repo with a stubbed Intake and Builder.</li>
+<li>Registry check.</li>
+<li>SSE over Redis pub/sub.</li>
+<li>Wire the real Intake and Builder.</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= INTAKE -->
+<section class="tab" id="intake" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Control · hop S3</div>
+<h2>Capability Intake</h2>
+<p class="lead">Brings the declaration in from NP Portal, runs declaration validation (DV) on it, and freezes it as an immutable, versioned snapshot. A declaration is data at rest, so none of L0–L3 applies: no signature, no envelope, no ACK.</p>
+<div class="facts">
+<div><b>In</b><code>getSnapshot(subscriberId)</code> from Session Manager</div>
+<div><b>Out</b>NP Portal read API (HTTP); returns a snapshot</div>
+<div><b>Keeps</b><code>fd_declarations</code></div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/intake/
+├─ service.ts        <span class="c">getSnapshot · fromSelfDeclared</span>
+├─ snapshot.ts       <span class="c">canonical JSON (JCS), sha256, next version</span>
+├─ self-declared.ts  <span class="c">fallback form; marks the snapshot not certifiable</span>
+└─ repo.ts           <span class="c">fd_declarations via DB Service</span>
+
+src/clients/np-portal.ts   <span class="c">read declaration; write certificate status</span>
+src/validation/dv/         <span class="c">the DV checks (shared library)</span></code></pre>
+</div>
+<div>
+<h3>What it returns</h3>
+<pre><code>type Snapshot = {
+  subscriberId: string; version: number; hash: string;
+  source: 'NP_PORTAL' | 'SELF_DECLARED'; certifiable: boolean;
+  participant: Participant;         <span class="c">// spec shape</span>
+  schemes: Scheme[];                <span class="c">// issuer only; spec shape</span>
+  rateCards: RateCard[];            <span class="c">// issuer only; spec shape</span>
+  warnings: Finding[];              <span class="c">// values left out of flows</span>
+}</code></pre>
+</div>
+</div>
+
+<h3>Fetching and freezing, step by step</h3>
+<ol class="steps">
+<li><b>Ask NP Portal</b> <span class="hop">S3</span><p>The read API is still to be agreed (plan, "Still open"). Proposed: read by subscriber id, versioned, in spec shapes.</p>
+<pre><code>GET {NP_PORTAL_URL}/v1/fd/declarations/fd.exampleapp.in
+200
+{ "participant": {
+    "subscriberId": "fd.exampleapp.in", "role": "INVESTOR_APP", "legalName": "Example App Pvt Ltd",
+    "actionGroups": ["DISCOVERY","BOOKING","SERVICING"],
+    "distributionBasis": "…", "declarationVersion": "3",
+    "declarationEffectiveFrom": "2026-09-01T00:00:00+05:30",
+    "capabilities": {
+      "kycMethodsAccepted": ["ISSUER_HOSTED","CKYC_LOOKUP"],
+      "paymentModesAccepted": ["UPI","NET_BANKING"],
+      "servicingActionsSupported": ["PREMATURE_FULL_WITHDRAWAL","NOMINEE_UPDATE"],
+      "webhooksSupported": ["on_kyc_status","on_action_required","on_application_state_change",
+                            "on_payment_status","on_refund_status","on_deposit_booked","on_lifecycle_event"],
+      "etbCheckSupported": true } },
+  "schemes": [], "rateCards": [] }</code></pre><details class="ex" data-gen data-schema="decl" data-lang="json"><summary>The same read for an issuer: participant, one scheme, its rate card</summary><p class="exn">All three records are spec shapes (Participant, Scheme, RateCard), checked against the swagger by this page&#x27;s tests. An issuer with several schemes sends one Scheme and one RateCard per scheme.</p><pre><code>{
+  &quot;participant&quot;: {
+    &quot;subscriberId&quot;: &quot;fd.examplebank.in&quot;,
+    &quot;role&quot;: &quot;DEPOSIT_ISSUER&quot;,
+    &quot;legalName&quot;: &quot;Example Small Finance Bank Ltd&quot;,
+    &quot;regulatoryLicence&quot;: { &quot;regulator&quot;: &quot;RBI&quot;, &quot;licenceType&quot;: &quot;SFB&quot;, &quot;licenceNumber&quot;: &quot;MUM-SFB-0042&quot; },
+    &quot;actionGroups&quot;: [&quot;DISCOVERY&quot;, &quot;BOOKING&quot;, &quot;SERVICING&quot;, &quot;DOCUMENTS&quot;, &quot;GRIEVANCE&quot;],
+    &quot;capabilities&quot;: {
+      &quot;supportedProductClasses&quot;: [&quot;REGULAR&quot;],
+      &quot;entityClassesAccepted&quot;: [&quot;INDIVIDUAL_RESIDENT&quot;],
+      &quot;kycMethodsAccepted&quot;: [&quot;ISSUER_HOSTED&quot;, &quot;CKYC_LOOKUP&quot;],
+      &quot;paymentModesAccepted&quot;: [&quot;UPI&quot;, &quot;NET_BANKING&quot;],
+      &quot;servicingActionsSupported&quot;: [&quot;PREMATURE_FULL_WITHDRAWAL&quot;, &quot;NOMINEE_UPDATE&quot;],
+      &quot;etbCheckSupported&quot;: true,
+      &quot;slaCommitments&quot;: [
+        { &quot;obligation&quot;: &quot;on_eligibility_check after eligibility.check&quot;, &quot;window&quot;: &quot;PT5M&quot; },
+        { &quot;obligation&quot;: &quot;on_deposit_booked after funds are realised&quot;, &quot;window&quot;: &quot;P1BD&quot; }
+      ],
+      &quot;fieldConstraints&quot;: [
+        { &quot;field&quot;: &quot;Address.line1&quot;, &quot;maxLength&quot;: 40 }
+      ]
+    },
+    &quot;grievanceContact&quot;: { &quot;nodalOfficerName&quot;: &quot;R. Menon&quot;, &quot;email&quot;: &quot;grievance@examplebank.in&quot; },
+    &quot;declarationVersion&quot;: &quot;5&quot;,
+    &quot;declarationEffectiveFrom&quot;: &quot;2026-09-01T00:00:00+05:30&quot;
+  },
+  &quot;schemes&quot;: [
+    {
+      &quot;schemeId&quot;: &quot;SCH-EXBANK-REGULAR-001&quot;,
+      &quot;issuerSubscriberId&quot;: &quot;fd.examplebank.in&quot;,
+      &quot;name&quot;: &quot;Regular Fixed Deposit&quot;,
+      &quot;version&quot;: &quot;3&quot;,
+      &quot;productClass&quot;: &quot;REGULAR&quot;,
+      &quot;tenureOptions&quot;: [
+        { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+        { &quot;duration&quot;: 24, &quot;unit&quot;: &quot;MONTH&quot; }
+      ],
+      &quot;amountBounds&quot;: {
+        &quot;min&quot;: { &quot;amount&quot;: &quot;10000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+        &quot;max&quot;: { &quot;amount&quot;: &quot;1000000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+        &quot;multiples&quot;: { &quot;amount&quot;: &quot;1000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+        &quot;currency&quot;: &quot;INR&quot;
+      },
+      &quot;payoutFrequencies&quot;: [&quot;CUMULATIVE&quot;, &quot;QUARTERLY&quot;],
+      &quot;compounding&quot;: {
+        &quot;frequency&quot;: &quot;QUARTERLY&quot;,
+        &quot;dayCountConvention&quot;: &quot;ACT_365&quot;,
+        &quot;roundingRule&quot;: &quot;HALF_UP_TO_PAISA&quot;
+      },
+      &quot;maturityOptionsSupported&quot;: [&quot;AUTO_RENEW_PRINCIPAL&quot;, &quot;CREDIT_TO_LINKED_ACCOUNT&quot;],
+      &quot;prematureWithdrawal&quot;: {
+        &quot;allowed&quot;: true,
+        &quot;minimumHoldingPeriod&quot;: { &quot;duration&quot;: 7, &quot;unit&quot;: &quot;DAY&quot; },
+        &quot;penaltyBasis&quot;: &quot;RATE_REDUCTION&quot;,
+        &quot;penaltyValue&quot;: { &quot;value&quot;: &quot;1.00&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+        &quot;rateApplicable&quot;: &quot;CARD_RATE_FOR_RUN_PERIOD_LESS_PENALTY&quot;
+      },
+      &quot;depositInsurance&quot;: {
+        &quot;covered&quot;: true,
+        &quot;scheme&quot;: &quot;DICGC&quot;,
+        &quot;coverageLimit&quot;: { &quot;amount&quot;: &quot;500000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 }
+      },
+      &quot;capabilities&quot;: {
+        &quot;entityClassesAccepted&quot;: [&quot;INDIVIDUAL_RESIDENT&quot;],
+        &quot;kycMethodsAccepted&quot;: [&quot;ISSUER_HOSTED&quot;, &quot;CKYC_LOOKUP&quot;],
+        &quot;paymentModesAccepted&quot;: [&quot;UPI&quot;, &quot;NET_BANKING&quot;],
+        &quot;servicingActionsSupported&quot;: [&quot;PREMATURE_FULL_WITHDRAWAL&quot;, &quot;NOMINEE_UPDATE&quot;],
+        &quot;vkycSequencing&quot;: &quot;AFTER_FUNDING&quot;,
+        &quot;vkycWindow&quot;: &quot;P2BD&quot;,
+        &quot;kycWaiverRule&quot;: {
+          &quot;waiverAvailable&quot;: true,
+          &quot;maxAmount&quot;: { &quot;amount&quot;: &quot;50000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;maxTenure&quot;: { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;conditionsText&quot;: &quot;Up to ₹50,000 and 12 months: video KYC waived&quot;
+        },
+        &quot;etbCheckSupported&quot;: true,
+        &quot;nominationSupported&quot;: true,
+        &quot;autoRenewalSupported&quot;: true,
+        &quot;loanAgainstDepositSupported&quot;: false,
+        &quot;sameDayCancellationAfterBooking&quot;: { &quot;allowed&quot;: false }
+      },
+      &quot;effectiveFrom&quot;: &quot;2026-09-01T00:00:00+05:30&quot;,
+      &quot;signature&quot;: &quot;Zk3q…Aw==&quot;
+    }
+  ],
+  &quot;rateCards&quot;: [
+    {
+      &quot;rateCardId&quot;: &quot;RC-EXBANK-REGULAR-001-2026-09&quot;,
+      &quot;issuerSubscriberId&quot;: &quot;fd.examplebank.in&quot;,
+      &quot;schemeId&quot;: &quot;SCH-EXBANK-REGULAR-001&quot;,
+      &quot;effectiveFrom&quot;: &quot;2026-09-01T00:00:00+05:30&quot;,
+      &quot;publishedAt&quot;: &quot;2026-08-28T18:00:00+05:30&quot;,
+      &quot;buckets&quot;: [
+        {
+          &quot;tenureFrom&quot;: { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;tenureTo&quot;: { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;amountSlabFrom&quot;: { &quot;amount&quot;: &quot;10000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;amountSlabTo&quot;: { &quot;amount&quot;: &quot;1000000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;customerCategory&quot;: &quot;GENERAL&quot;,
+          &quot;callable&quot;: true,
+          &quot;payoutFrequency&quot;: &quot;CUMULATIVE&quot;,
+          &quot;interestRate&quot;: { &quot;value&quot;: &quot;7.25&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+          &quot;effectiveYield&quot;: { &quot;value&quot;: &quot;7.45&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+          &quot;compounding&quot;: {
+            &quot;frequency&quot;: &quot;QUARTERLY&quot;,
+            &quot;dayCountConvention&quot;: &quot;ACT_365&quot;,
+            &quot;roundingRule&quot;: &quot;HALF_UP_TO_PAISA&quot;
+          }
+        },
+        {
+          &quot;tenureFrom&quot;: { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;tenureTo&quot;: { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;amountSlabFrom&quot;: { &quot;amount&quot;: &quot;10000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;amountSlabTo&quot;: { &quot;amount&quot;: &quot;1000000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;customerCategory&quot;: &quot;GENERAL&quot;,
+          &quot;callable&quot;: true,
+          &quot;payoutFrequency&quot;: &quot;QUARTERLY&quot;,
+          &quot;interestRate&quot;: { &quot;value&quot;: &quot;7.25&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+          &quot;effectiveYield&quot;: { &quot;value&quot;: &quot;7.25&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+          &quot;compounding&quot;: {
+            &quot;frequency&quot;: &quot;QUARTERLY&quot;,
+            &quot;dayCountConvention&quot;: &quot;ACT_365&quot;,
+            &quot;roundingRule&quot;: &quot;HALF_UP_TO_PAISA&quot;
+          }
+        },
+        {
+          &quot;tenureFrom&quot;: { &quot;duration&quot;: 24, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;tenureTo&quot;: { &quot;duration&quot;: 24, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;amountSlabFrom&quot;: { &quot;amount&quot;: &quot;10000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;amountSlabTo&quot;: { &quot;amount&quot;: &quot;1000000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;customerCategory&quot;: &quot;GENERAL&quot;,
+          &quot;callable&quot;: true,
+          &quot;payoutFrequency&quot;: &quot;CUMULATIVE&quot;,
+          &quot;interestRate&quot;: { &quot;value&quot;: &quot;7.50&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+          &quot;effectiveYield&quot;: { &quot;value&quot;: &quot;7.71&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+          &quot;compounding&quot;: {
+            &quot;frequency&quot;: &quot;QUARTERLY&quot;,
+            &quot;dayCountConvention&quot;: &quot;ACT_365&quot;,
+            &quot;roundingRule&quot;: &quot;HALF_UP_TO_PAISA&quot;
+          }
+        },
+        {
+          &quot;tenureFrom&quot;: { &quot;duration&quot;: 24, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;tenureTo&quot;: { &quot;duration&quot;: 24, &quot;unit&quot;: &quot;MONTH&quot; },
+          &quot;amountSlabFrom&quot;: { &quot;amount&quot;: &quot;10000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;amountSlabTo&quot;: { &quot;amount&quot;: &quot;1000000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+          &quot;customerCategory&quot;: &quot;GENERAL&quot;,
+          &quot;callable&quot;: true,
+          &quot;payoutFrequency&quot;: &quot;QUARTERLY&quot;,
+          &quot;interestRate&quot;: { &quot;value&quot;: &quot;7.50&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+          &quot;effectiveYield&quot;: { &quot;value&quot;: &quot;7.50&quot;, &quot;basis&quot;: &quot;PER_ANNUM&quot; },
+          &quot;compounding&quot;: {
+            &quot;frequency&quot;: &quot;QUARTERLY&quot;,
+            &quot;dayCountConvention&quot;: &quot;ACT_365&quot;,
+            &quot;roundingRule&quot;: &quot;HALF_UP_TO_PAISA&quot;
+          }
+        }
+      ],
+      &quot;signature&quot;: &quot;p0Lr…eQ==&quot;
+    }
+  ]
+}</code></pre></details>
+</li>
+<li><b>Shape</b><p>Each record is validated with the pack's compiled schema for its type: <code>Participant</code>, <code>Scheme</code>, <code>RateCard</code>. Required fields, enums, Money and Tenure shapes.</p><details class="ex" data-gen data-lang="json"><summary>A shape failure</summary><pre><code>[
+  {
+    &quot;layer&quot;: &quot;DV&quot;,
+    &quot;check&quot;: &quot;dv.shape&quot;,
+    &quot;fieldPath&quot;: &quot;schemes[0].amountBounds.min&quot;,
+    &quot;level&quot;: &quot;error&quot;,
+    &quot;message&quot;: &quot;must have required property &#x27;minorUnits&#x27;&quot;
+  },
+  {
+    &quot;layer&quot;: &quot;DV&quot;,
+    &quot;check&quot;: &quot;dv.shape&quot;,
+    &quot;fieldPath&quot;: &quot;schemes[0].capabilities.vkycSequencing&quot;,
+    &quot;level&quot;: &quot;error&quot;,
+    &quot;message&quot;: &quot;must be one of BEFORE_FUNDING, AFTER_FUNDING, EITHER, NOT_REQUIRED&quot;
+  }
+]</code></pre></details>
+</li>
+<li><b>Matches the registry</b><p>Subscriber id and role equal the registry entry Session Manager already fetched.</p><details class="ex" data-gen data-lang="json"><summary>A mismatch</summary><pre><code>{
+  &quot;layer&quot;: &quot;DV&quot;,
+  &quot;check&quot;: &quot;dv.registry&quot;,
+  &quot;fieldPath&quot;: &quot;participant.role&quot;,
+  &quot;level&quot;: &quot;error&quot;,
+  &quot;message&quot;: &quot;the declaration says DEPOSIT_ISSUER; the registry entry for fd.exampleapp.in is INVESTOR_APP&quot;
+}</code></pre></details>
+</li>
+<li><b>Consistent with itself</b><p>Issuer: minimum ≤ maximum, rate card covers every amount slab and tenure with no gaps, each scheme's lists are a subset of the issuer-level ones, scheme ids unique.</p><details class="ex" data-gen data-lang="json"><summary>A gap in the rate card</summary><pre><code>{
+  &quot;layer&quot;: &quot;DV&quot;,
+  &quot;check&quot;: &quot;dv.consistency&quot;,
+  &quot;fieldPath&quot;: &quot;rateCards[0].buckets&quot;,
+  &quot;level&quot;: &quot;error&quot;,
+  &quot;message&quot;: &quot;SCH-EXBANK-REGULAR-001 allows 24 months, but rate card RC-EXBANK-REGULAR-001-2026-09 has no QUARTERLY bucket for 24 months&quot;
+}</code></pre></details>
+</li>
+<li><b>Complete for what is declared</b><p>BOOKING declared → at least one KYC method, one payment mode, and all six Booking webhooks in <code>webhooksSupported</code> (the spec requires an investor app to implement every webhook of its declared groups). SERVICING → <code>on_lifecycle_event</code>. Issuer: at least one scheme accepts <code>ISSUER_HOSTED</code> (the guide: the one method an issuer must support; whether every scheme must is an open question). Video KYC required → <code>vkycWindow</code> published (warning if missing), at most 2 business days (error; a calendar window over 2 days is a warning). A failing check:</p>
+<pre><code>{ "level": "error", "check": "dv.completeness",
+  "fieldPath": "participant.capabilities.webhooksSupported",
+  "message": "BOOKING is declared, so on_refund_status must be listed" }</code></pre></li>
+<li><b>Supported today</b><p>Values in <code>x-fd-reserved-values</code> or outside <code>supported-values.yaml</code> become warnings, and are dropped from the facts the Flow Builder sees.</p><details class="ex" data-gen data-lang="json"><summary>A warning</summary><pre><code>{
+  &quot;layer&quot;: &quot;DV&quot;,
+  &quot;check&quot;: &quot;dv.supported&quot;,
+  &quot;fieldPath&quot;: &quot;schemes[0].capabilities.entityClassesAccepted[1]&quot;,
+  &quot;level&quot;: &quot;warning&quot;,
+  &quot;message&quot;: &quot;INDIVIDUAL_NRI is reserved in 0.1.2: left out of flows and the certificate&quot;
+}</code></pre></details>
+</li>
+<li><b>Freeze</b><p>Canonicalise with JCS, hash with sha256. Same hash as the latest stored snapshot → reuse it. Otherwise store version N+1. Snapshots are never updated, only added.</p>
+<pre><code><span class="c">// fd_declarations</span>
+{ "subscriberId": "fd.exampleapp.in", "version": 3, "hash": "sha256:9f1c…e04a",
+  "source": "NP_PORTAL", "certifiable": true, "fetchedAt": "2026-09-17T10:02:11+05:30",
+  "participant": { … }, "schemes": [], "rateCards": [], "warnings": [] }</code></pre></li>
+</ol>
+
+<h3>When things go wrong</h3>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>What happens</th></tr></thead><tbody>
+<tr><td>NP Portal down or slow</td><td>3 tries with backoff, 5 s timeout each; then the session can't be created and the UI says so. No stale snapshot is used silently.</td></tr>
+<tr><td>Nothing declared yet</td><td>The UI offers the self-declared form; the snapshot gets <code>source: SELF_DECLARED</code>, <code>certifiable: false</code></td></tr>
+<tr><td>DV errors</td><td>Returned to Session Manager; the session is refused with every field to fix</td></tr>
+<tr><td>DV warnings</td><td>Snapshot stored; affected values left out of flows and listed in the UI</td></tr>
+</tbody></table></div>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>Each DV check with a passing and a failing declaration.</li>
+<li>Same declaration twice → same hash, same version.</li>
+<li>Reserved value → warning, not error.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>Self-declared path first (no NP Portal dependency).</li>
+<li>DV checks.</li>
+<li>Snapshot hashing and storage.</li>
+<li>NP Portal client once its API is agreed.</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= BUILDER -->
+<section class="tab" id="builder" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Control · hop S4</div>
+<h2>Flow Builder</h2>
+<p class="lead">A pure function: <code>build(snapshot, pack) → Flow[]</code>. No I/O, no clock, no randomness, so the same snapshot and pack always give the same flows. The <a href="https://claude.ai/artifact/Rv7oazXnAUKiXr8u2scp2B" target="_blank" rel="noopener">FD flow generator</a> is this function running in a browser; port its engine.</p>
+<div class="facts">
+<div><b>In</b>A snapshot, from Session Manager</div>
+<div><b>Out</b>The flow list (stored on the session; run by the Flow Runner)</div>
+<div><b>Keeps</b>Nothing</div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/builder/
+├─ build.ts         <span class="c">build(snapshot, pack): Flow[]</span>
+├─ facts.ts         <span class="c">snapshot → facts, participant then per scheme</span>
+├─ mock-schemes.ts  <span class="c">investor app under test: M-1, M-2, M-R</span>
+├─ rules.ts         <span class="c">evaluates capability-map.yaml rules</span>
+├─ skeletons.ts     <span class="c">instantiates a skeleton with a rule's values</span>
+├─ expand.ts        <span class="c">blocks → steps, sender/mode/callback from op index</span>
+├─ check.ts         <span class="c">every step resolves; every declared value covered</span>
+└─ types.ts         <span class="c">Flow, Step, Expectation</span></code></pre>
+</div>
+<div>
+<h3>The three pack files it reads</h3>
+<pre><code><span class="c"># capability-map.yaml (one rule)</span>
+- id: R22
+  level: scheme
+  reads: [SchemeCapabilities.vkycSequencing, SchemeCapabilities.vkycWindow]
+  when: vkycSequencing in [AFTER_FUNDING, EITHER]
+  skeleton: vkyc_missed
+  type: failure
+
+<span class="c"># skeletons.yaml</span>
+<span class="c"># skeletons nest: booking = to_confirm + payment; to_confirm = head + …</span>
+head:
+  - CONSENT                <span class="c"># consent first: two grants, ELIGIBILITY_CHECK and DEPOSIT_BOOKING</span>
+  - QUOTE
+  - APP_CREATE
+  - ELIG_NTB
+  - PARTY
+  - KYC_{kyc}
+  - { block: VKYC, if: vk == BEFORE_FUNDING }
+to_confirm:
+  - { skeleton: head }
+  - ACCOUNT
+  - { block: NOMINEE, if: nominationSupported }
+  - { block: NO_NOMINEE, if: not nominationSupported }
+  - CONFIRM
+booking:
+  - { skeleton: to_confirm }
+  - PAY
+  - { block: VKYC, if: vk == AFTER_FUNDING }
+  - BOOKED
+
+<span class="c"># blocks/confirm.yaml</span>
+CONFIRM:
+  - action: application.confirm
+    expect: quoteDigest current and quote within validTill;
+            ApplicationState FUNDING_PENDING</code></pre>
+</div>
+</div>
+
+<h3>Building the flows, step by step</h3>
+<ol class="steps">
+<li><b>Facts</b><p>Participant-level facts (role, groups, ETB check, field constraints, SLA commitments), then per scheme. For an investor app under test there are no schemes, so <code>mock-schemes.ts</code> makes them from its KYC methods and payment modes: M-1 (AFTER_FUNDING, nomination, renewal, waiver, <code>Address.line1</code> maxLength 40), M-2 (BEFORE_FUNDING), M-R (restricted).</p><details class="ex" data-gen data-lang="json"><summary>The facts for M-1 (investor app under test)</summary><pre><code>{
+  &quot;participant&quot;: {
+    &quot;role&quot;: &quot;INVESTOR_APP&quot;,
+    &quot;groups&quot;: [&quot;DISCOVERY&quot;, &quot;BOOKING&quot;, &quot;SERVICING&quot;],
+    &quot;etb&quot;: true,
+    &quot;kyc&quot;: [&quot;ISSUER_HOSTED&quot;, &quot;CKYC_LOOKUP&quot;],
+    &quot;pay&quot;: [&quot;UPI&quot;, &quot;NET_BANKING&quot;]
+  },
+  &quot;schemes&quot;: [
+    {
+      &quot;id&quot;: &quot;M-1&quot;,
+      &quot;kyc&quot;: [&quot;ISSUER_HOSTED&quot;, &quot;CKYC_LOOKUP&quot;],
+      &quot;pay&quot;: [&quot;UPI&quot;, &quot;NET_BANKING&quot;],
+      &quot;vk&quot;: &quot;AFTER_FUNDING&quot;,
+      &quot;vkw&quot;: &quot;P2BD&quot;,
+      &quot;nominationSupported&quot;: true,
+      &quot;autoRenew&quot;: true,
+      &quot;payout&quot;: [&quot;CUMULATIVE&quot;, &quot;QUARTERLY&quot;],
+      &quot;servicing&quot;: [&quot;PREMATURE_FULL_WITHDRAWAL&quot;, &quot;NOMINEE_UPDATE&quot;]
+    }
+  ],
+  &quot;dropped&quot;: []
+}</code></pre></details>
+</li>
+<li><b>Run the rules</b><p>Every rule in <code>capability-map.yaml</code> is evaluated against the facts, participant rules once, scheme rules per scheme. R20 on M-1 makes variants so each KYC method and payment mode runs at least once: <code>M-1/booking/A</code> = ISSUER_HOSTED + UPI, <code>M-1/booking/B</code> = CKYC_LOOKUP + NET_BANKING.</p><details class="ex" data-gen data-lang="text"><summary>Which rules fired, and why</summary><pre><code>R01  Discovery                      DISCOVERY declared
+R02  Existing-customer booking      BOOKING declared and etbCheckSupported
+R20  Booking ×2 on M-1              one variant per KYC method and payment mode (n = longest list = 2)
+R22  Funded, video KYC lapses       M-1 vkycSequencing AFTER_FUNDING
+R23  Booking, then renewal          M-1 autoRenewalSupported, AUTO_RENEW option, SERVICING declared
+R16  —                              not fired: issuer-only rule
+…    31 flows in all for this declaration (the flow generator&#x27;s count)</code></pre></details>
+</li>
+<li><b>Instantiate the skeleton</b><p><code>booking</code> with <code>{kyc: ISSUER_HOSTED, pay: UPI, vk: AFTER_FUNDING, nominationSupported: true}</code> → a chain of 12 blocks.</p><details class="ex" data-gen data-lang="text"><summary>The chain after nesting is unfolded</summary><pre><code>booking {kyc: ISSUER_HOSTED, pay: UPI, vk: AFTER_FUNDING, nominationSupported: true}
+  head        CONSENT · QUOTE · APP_CREATE · ELIG_NTB · PARTY · KYC_ISSUER_HOSTED      (VKYC skipped: not BEFORE_FUNDING)
+  to_confirm  ACCOUNT · NOMINEE · CONFIRM                                            (NO_NOMINEE skipped: nomination supported)
+  booking     PAY · VKYC · BOOKED                                                    (VKYC kept: AFTER_FUNDING)
+= 12 blocks</code></pre></details>
+</li>
+<li><b>Expand blocks into steps</b><p>Each block step names only the action. <code>expand.ts</code> looks the action up in the op index: the sender comes from <code>x-fd-caller</code> and the role under test, the mode from <code>x-fd-mode</code>, the callback from <code>callbacks</code>. The confirm step of our flow:</p>
+<pre><code>{ "i": 12, "block": "CONFIRM",
+  "action": "application.confirm", "sender": "PARTICIPANT",
+  "mode": "ASYNC_ACK_CALLBACK", "callback": "on_application_confirm",
+  "versionGuard": true,
+  "expect": { "reply": "ACK", "l2": "pass", "state": "FUNDING_PENDING" },
+  "window": "PT10M" }
+{ "i": 13, "block": "CONFIRM",
+  "action": "on_application_confirm", "sender": "MOCK",
+  "mode": "ASYNC_ACK_CALLBACK", "inReplyTo": 12,
+  "expect": { "reply": "ACK" }, "window": "PT30S" }</code></pre>
+<p><code>window</code> is how long the Flow Runner waits for that message (test values; real values are in <code>journey.yaml</code>).</p></li>
+<li><b>Check the set</b><p>Every step resolves to an operation; every declared value is covered by at least one flow; every mandatory webhook appears. A failure here is a bug in the pack, so it throws.</p><details class="ex" data-gen data-lang="text"><summary>A failed check</summary><p class="exn">These are the same machine checks the flow generator runs. A failure is a bug in the pack, so the session is refused rather than run with wrong flows.</p><pre><code>build failed for snapshot fd.exampleapp.in v3:
+  S02 coverage: payment mode NET_BANKING is declared but no flow uses it
+  C02 sender: M-1/booking/B step 9, payment.instruct sent by the mock; spec x-fd-caller is N-01 INVESTOR_APP</code></pre></details>
+</li>
+<li><b>Return</b><p>Flows sorted by group then id, each with <code>rule</code>, <code>skeleton</code>, <code>why</code> and <code>steps</code>. Session Manager stores them and their hash.</p><details class="ex" data-gen data-lang="json"><summary>What Session Manager stores</summary><pre><code>{
+  &quot;sessionId&quot;: &quot;fds_8KQ2M7&quot;,
+  &quot;pack&quot;: &quot;0.1.2&quot;,
+  &quot;snapshot&quot;: 3,
+  &quot;flowsHash&quot;: &quot;sha256:0b7e…41c9&quot;,
+  &quot;count&quot;: 31,
+  &quot;flows&quot;: [&quot;discovery&quot;, &quot;booking/etb&quot;, &quot;M-1/booking/A&quot;, &quot;M-1/booking/B&quot;, &quot;…&quot;]
+}</code></pre></details>
+</li>
+</ol>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>The flow generator's four presets as fixtures: same flow and step counts (issuer2 58/604, issuer1 29/302, inv 35/434, invBook 24/357).</li>
+<li>The six golden declarations and their saved flows (<code>fd-plan/tests/golden/*.json</code>, 207 flows) as fixtures: the port must produce them step for step. These are the flows the protocol engineer signs on the review page.</li>
+<li>The generator's machine checks (C01–C18, S01–S06) run on the port's output for the same random declarations.</li>
+<li>Determinism: build twice → identical JSON.</li>
+<li>Every step of every fixture resolves in the op index.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>Move the generator's blocks, skeletons and rules into the pack's YAML files.</li>
+<li>Port <code>generate()</code> into facts → rules → skeletons → expand.</li>
+<li>Fixture tests against the generator's output.</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= EDGE -->
+<section class="tab" id="edge" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Inbound · hops 2 and 3 · runs L0 and L1</div>
+<h2>FD Edge</h2>
+<p class="lead">Every message from the participant enters here: requests from an investor app under test, and callbacks and webhooks from an issuer under test. It keeps the raw bytes, finds the operation, runs L0 and L1, replies on the same connection, and hands the message to the Mock Engine.</p>
+<div class="facts">
+<div><b>In</b>HTTP from Public Ingress, <code>/fd/*</code></div>
+<div><b>Out</b>The HTTP reply (hop 3); <code>mock.receive()</code> (hop 4)</div>
+<div><b>Keeps</b><code>fd:dup:*</code>, <code>fd:key:*</code></div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/edge/
+├─ router.ts          <span class="c">routes built from the op index</span>
+├─ raw-body.ts        <span class="c">express.raw: keep the exact bytes (limit 1 MB)</span>
+├─ session-resolve.ts <span class="c">session from the path, or from transactionId</span>
+├─ handler.ts         <span class="c">the pipeline below</span>
+├─ reply.ts           <span class="c">ACK / NACK / 200 builders; stores the reply for duplicates</span>
+└─ errors-map.ts      <span class="c">finding → errors.yaml → Error + HTTP status</span></code></pre>
+</div>
+<div>
+<h3>Routes</h3>
+<div class="scroll"><table><thead><tr><th>Path</th><th>Who calls it</th></tr></thead><tbody>
+<tr><td><code>/fd/:sessionId/v0.1/&lt;spec path&gt;</code></td><td>Investor app under test, calling the mock issuer. One route per spec operation, e.g. <code>POST /fd/:sessionId/v0.1/applications/:applicationId/confirm</code></td></tr>
+<tr><td><code>/fd/mock-investor/v0.1/:action</code></td><td>Issuer under test, sending callbacks and webhooks to the mock investor app's registered callback URL. The session comes from <code>fd:txn:{transactionId}</code>, which the workbench created.</td></tr>
+</tbody></table></div>
+</div>
+</div>
+
+<h3>Our request, step by step</h3>
+<ol class="steps">
+<li><b>The request arrives</b> <span class="hop">2</span><p>Nginx passes it unchanged; <code>raw-body.ts</code> keeps the bytes before anything parses them, because the signature covers them exactly.</p>
+<pre><code>POST /fd/fds_8KQ2M7/v0.1/applications/APP-EXAPP-2026-0917-004412/confirm
+Authorization: Signature keyId="fd.exampleapp.in|k2|ed25519",algorithm="ed25519",
+  created="1789620665",expires="1789620965",headers="(created)(expires)digest",
+  signature="M2Fj…Qw=="
+Content-Type: application/json
+
+{ "fdEnvelope": {
+    "envelopeVersion": "1.0", "payloadVersion": "1.0",
+    "action": "application.confirm", "mode": "ASYNC_ACK_CALLBACK",
+    "originatorRole": "INVESTOR_APP",
+    "originatorSubscriberId": "fd.exampleapp.in",
+    "recipientSubscriberId": "mock-issuer.fd.workbench.example",
+    "timestamp": "2026-09-17T10:31:05.120+05:30",
+    "transactionId": "6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa",
+    "messageId": "c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884",
+    "ttl": "PT30S",
+    "correlation": { "applicationId": "APP-EXAPP-2026-0917-004412",
+                     "quoteId": "QT-MOCK-77120031", "applicationVersion": 6 } },
+  "message": {
+    "quoteId": "QT-MOCK-77120031",
+    "quoteDigest": { "algorithm": "BLAKE2B-512-JCS", "value": "q7Lk…9A==" },
+    "depositTerms": {
+      "principal": { "amount": "100000.00", "currency": "INR", "minorUnits": 2 },
+      "tenure": { "duration": 12, "unit": "MONTH" },
+      "payoutFrequency": "CUMULATIVE",
+      "maturityInstruction": { "instruction": "CREDIT_TO_LINKED_ACCOUNT" } },
+    "confirmedAt": "2026-09-17T10:31:04.900+05:30" } }</code></pre></li>
+<li><b>Find the operation and the session</b><p>The route gives <code>confirmApplication</code> from the op index (action, mode, version guard, callback). <code>fds_8KQ2M7</code> from the path → <code>fd:sess</code>: role under test INVESTOR_APP, mock plays DEPOSIT_ISSUER, pack 0.1.2, snapshot 3. Unknown session → <code>404</code>.</p><details class="ex" data-gen data-lang="json"><summary>What it reads</summary><pre><code>{
+  &quot;fd:sess:fds_8KQ2M7&quot;: {
+    &quot;roleUnderTest&quot;: &quot;INVESTOR_APP&quot;,
+    &quot;mockPlays&quot;: &quot;DEPOSIT_ISSUER&quot;,
+    &quot;mockSubscriberId&quot;: &quot;mock-issuer.fd.workbench.example&quot;,
+    &quot;pack&quot;: &quot;0.1.2&quot;,
+    &quot;snapshot&quot;: 3,
+    &quot;owner&quot;: &quot;org_exampleapp&quot;
+  },
+  &quot;opIndex[POST /applications/{applicationId}/confirm]&quot;: {
+    &quot;action&quot;: &quot;application.confirm&quot;,
+    &quot;mode&quot;: &quot;ASYNC_ACK_CALLBACK&quot;,
+    &quot;caller&quot;: &quot;N-01 INVESTOR_APP&quot;,
+    &quot;group&quot;: &quot;BOOKING&quot;,
+    &quot;versionGuard&quot;: &quot;application&quot;,
+    &quot;callback&quot;: &quot;on_application_confirm&quot;
+  }
+}</code></pre></details>
+</li>
+<li><b>L0 · signature</b><p>Parse <code>keyId</code> → subscriber <code>fd.exampleapp.in</code>, key <code>k2</code>. Public key from <code>fd:key:fd.exampleapp.in|k2</code>, or registry <code>v2.0/lookup</code> on a miss. BLAKE-512 over the raw bytes, ed25519 verify over <code>(created)(expires)digest</code>, and <code>created ≤ now ≤ expires</code>.</p><details class="ex" data-gen data-lang="text"><summary>What gets verified, and a failure</summary><pre><code>signing string (exactly these three lines):
+(created): 1789620665
+(expires): 1789620965
+digest: BLAKE-512=Wm9wb3…kQ==        ← BLAKE-512 of the raw body bytes, base64
+
+finding if it fails:
+{ &quot;layer&quot;: &quot;L0&quot;, &quot;check&quot;: &quot;l0.signature&quot;, &quot;class&quot;: &quot;PROTOCOL&quot;,
+  &quot;message&quot;: &quot;digest does not match the body: was it re-serialised after signing?&quot; }
+→ NACK, class PROTOCOL. The catalogue has no code for a bad signature yet (errors.yaml leaves it empty).</code></pre></details>
+</li>
+<li><b>L0 · sender and role</b><p>Key subscriber = <code>originatorSubscriberId</code> = the session's subscriber. <code>x-fd-caller</code> is N-01 INVESTOR_APP and the registry role matches. <code>recipientSubscriberId</code> is this session's mock. BOOKING is a group the mock issuer declares.</p><details class="ex" data-gen data-lang="json"><summary>A sender that doesn&#x27;t match its key</summary><p class="exn">→ NACK, class PARTICIPANT. The catalogue&#x27;s only PARTICIPANT code, FD-PARTICIPANT-0003, is for an undeclared servicing action (the NACK under &quot;A refusal&quot; below); a wrong sender has no code yet.</p><pre><code>{
+  &quot;layer&quot;: &quot;L0&quot;,
+  &quot;check&quot;: &quot;l0.sender&quot;,
+  &quot;class&quot;: &quot;PARTICIPANT&quot;,
+  &quot;fieldPath&quot;: &quot;$.fdEnvelope.originatorSubscriberId&quot;,
+  &quot;message&quot;: &quot;signed with fd.exampleapp.in|k2, but originatorSubscriberId is fd.otherapp.in&quot;
+}</code></pre></details>
+</li>
+<li><b>L0 · schema</b><p>The compiled request validator for <code>confirmApplication</code>; all errors collected with their paths.</p><details class="ex" data-gen data-lang="json"><summary>A schema failure</summary><p class="exn">Every error is collected, not just the first. The reply is a NACK, class PROTOCOL; no catalogued code yet.</p><pre><code>[
+  {
+    &quot;layer&quot;: &quot;L0&quot;,
+    &quot;check&quot;: &quot;l0.schema&quot;,
+    &quot;class&quot;: &quot;PROTOCOL&quot;,
+    &quot;fieldPath&quot;: &quot;$.message&quot;,
+    &quot;message&quot;: &quot;must have required property &#x27;confirmedAt&#x27;&quot;
+  },
+  {
+    &quot;layer&quot;: &quot;L0&quot;,
+    &quot;check&quot;: &quot;l0.schema&quot;,
+    &quot;class&quot;: &quot;PROTOCOL&quot;,
+    &quot;fieldPath&quot;: &quot;$.message.depositTerms.principal.amount&quot;,
+    &quot;message&quot;: &quot;must match pattern ^-?[0-9]+(\\.[0-9]+)?$&quot;
+  }
+]</code></pre></details>
+</li>
+<li><b>L0 · envelope matches the route</b><p><code>action</code> = <code>application.confirm</code>, <code>mode</code> = <code>ASYNC_ACK_CALLBACK</code>, <code>envelopeVersion</code> 1.0, <code>timestamp + ttl</code> not passed.</p><details class="ex" data-gen data-lang="json"><summary>An expired message</summary><pre><code>{
+  &quot;layer&quot;: &quot;L0&quot;,
+  &quot;check&quot;: &quot;l0.envelope&quot;,
+  &quot;class&quot;: &quot;PROTOCOL&quot;,
+  &quot;fieldPath&quot;: &quot;$.fdEnvelope.ttl&quot;,
+  &quot;message&quot;: &quot;timestamp 10:31:05.120 + ttl PT30S passed at 10:31:35.120; received 10:31:41.006&quot;
+}</code></pre></details>
+</li>
+<li><b>L0 · duplicate</b><p><code>SET fd:dup:fd.exampleapp.in:c41f0d2e-… {bodyHash} NX EX 86400</code>. Key already there with the same hash → send the stored reply again, nothing else happens. Same id, different hash → NACK.</p><details class="ex" data-gen data-lang="json"><summary>What the duplicate key holds</summary><p class="exn">Same messageId and same body: this stored reply is sent again and nothing else happens. Same messageId, different body: NACK.</p><pre><code>{
+  &quot;key&quot;: &quot;fd:dup:fd.exampleapp.in:c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884&quot;,
+  &quot;value&quot;: {
+    &quot;bodyHash&quot;: &quot;sha256:51aa…e3&quot;,
+    &quot;reply&quot;: {
+      &quot;status&quot;: 202,
+      &quot;body&quot;: {
+        &quot;status&quot;: &quot;ACK&quot;,
+        &quot;transactionId&quot;: &quot;6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa&quot;,
+        &quot;messageId&quot;: &quot;c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884&quot;,
+        &quot;timestamp&quot;: &quot;2026-09-17T10:31:05.188+05:30&quot;
+      }
+    }
+  },
+  &quot;ttl&quot;: 86400
+}</code></pre></details>
+</li>
+<li><b>L1</b><p>Supported values (<code>CUMULATIVE</code>, <code>CREDIT_TO_LINKED_ACCOUNT</code> are accepted), the mock issuer's declared field limits, within-message rules, the amount and tenure inside M-1's limits. L1 findings don't change the reply; they travel to the Mock Engine.</p><details class="ex" data-gen data-lang="text"><summary>An L1 finding, and where it ends up</summary><pre><code>finding (the investor&#x27;s address is over the issuer&#x27;s declared limit):
+{ &quot;layer&quot;: &quot;L1&quot;, &quot;check&quot;: &quot;l1.fieldConstraint&quot;, &quot;class&quot;: &quot;PROTOCOL&quot;, &quot;reason&quot;: &quot;FIELD_CONSTRAINT_VIOLATED&quot;,
+  &quot;fieldPath&quot;: &quot;$.message.parties[0].address.line1&quot;, &quot;message&quot;: &quot;47 characters; Address.line1 maxLength is 40&quot; }
+
+reply now:   202 ACK (L1 never changes the ACK)
+then:        the callback of that step carries message.error with class PROTOCOL, reason FIELD_CONSTRAINT_VIOLATED,
+             retryable false, fieldPath as above. The catalogue has no code for it yet.</code></pre></details>
+</li>
+<li><b>Reply on the same connection</b> <span class="hop">3</span><p>L0 passed, so <code>202</code> with an <code>Ack</code>. The reply is stored in the duplicate key.</p>
+<pre><code>202
+{ "status": "ACK",
+  "transactionId": "6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa",
+  "messageId": "c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884",
+  "timestamp": "2026-09-17T10:31:05.188+05:30" }</code></pre></li>
+<li><b>Hand over</b> <span class="hop">4</span><p>After the reply is written: <code>mock.receive({op, session, envelope, body, raw, headers, l0: [], l1: []})</code>. For a SYNC action the order flips: Edge awaits the Mock Engine's body and returns it with <code>200</code>.</p></li>
+</ol>
+
+<h3>A refusal</h3>
+<p>If L0 fails there is no callback, as the spec says. Example: the app sends <code>servicing.request.create</code> with a servicing type the mock scheme doesn't declare:</p>
+<pre><code>{ "status": "NACK", "transactionId": "…", "messageId": "…", "timestamp": "…",
+  "error": { "code": "FD-PARTICIPANT-0003", "class": "PARTICIPANT",
+             "message": "Servicing action not declared by the issuer for this scheme",
+             "obligedParty": "N-01 INVESTOR_APP", "retryable": false } }</code></pre>
+<p class="note">The HTTP status of a NACK comes from <code>errors.yaml</code>; the spec gives the error class, not a status. The NACK is recorded, and the Flow Runner still gets a step result (a NACK may be exactly what a refusal step expects).</p>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>Signature: valid, wrong key, re-serialised body, expired, unknown key id (forces a fresh lookup).</li>
+<li>Each L0 check fails with its own finding and a NACK.</li>
+<li>Duplicate: same body replays the reply with no second hand-over; different body NACKs.</li>
+<li>L1 failure still gives ACK and carries the finding.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>Raw body + router from the op index.</li>
+<li>L0 in order: signature, sender, schema, envelope, duplicate.</li>
+<li>Replies and the errors map.</li>
+<li>L1, then hand-over to the Mock Engine.</li>
+<li>The <code>/fd/mock-investor</code> routes for issuer testing.</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= MOCK -->
+<section class="tab" id="mock" role="tabpanel" hidden><div class="wrap">
+<div class="kick">The counterparty · hop 4 · runs L2</div>
+<h2>Mock Engine</h2>
+<p class="lead">Plays the other side: the mock issuer when an investor app is tested, the mock investor app when an issuer is tested. It owns the transaction's state, runs L2 on everything it receives, and builds every body the workbench sends.</p>
+<div class="facts">
+<div><b>In</b><code>receive()</code> from FD Edge; <code>receiveReply()</code> and <code>render()</code> from the Outbound Worker</div>
+<div><b>Out</b>Message Recorder (hop 5), Flow Runner (hop 6)</div>
+<div><b>Keeps</b><code>fd:mock:{transactionId}</code>, <code>fd:lock:{transactionId}</code></div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/mock/
+├─ engine.ts        <span class="c">receive · receiveReply · render</span>
+├─ state.ts         <span class="c">load/save fd:mock with the lock</span>
+├─ render.ts        <span class="c">template + state → body; builds fdEnvelope</span>
+├─ faults.ts        <span class="c">deliberate faults for refusal flows</span>
+├─ issuer/          <span class="c">mock issuer, one handler per action group</span>
+│  ├─ discovery.ts · quote.ts · application.ts
+│  ├─ kyc.ts · payment.ts · servicing.ts
+│  └─ schemes.ts    <span class="c">M-1, M-2, M-R and their rate cards</span>
+└─ investor/        <span class="c">mock investor app</span>
+   ├─ requests.ts   <span class="c">request bodies within the issuer's declared schemes</span>
+   └─ synthetic.ts  <span class="c">synthetic investor: name, PAN-format id, bank account</span></code></pre>
+</div>
+<div>
+<h3>Its state for our transaction, before</h3>
+<pre><code><span class="c">// fd:mock:6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa</span>
+{ "sessionId": "fds_8KQ2M7", "plays": "DEPOSIT_ISSUER", "schemeId": "M-1",
+  "quote": { "quoteId": "QT-MOCK-77120031",
+             "termsDigest": { "algorithm": "BLAKE2B-512-JCS", "value": "q7Lk…9A==" },
+             "validTill": "2026-09-17T11:01:00+05:30",
+             "depositTerms": { … as confirmed … } },
+  "application": { "applicationId": "APP-EXAPP-2026-0917-004412",
+                   "state": "KYC_COMPLETE", "version": 6 },
+  "consents": [ { "purpose": "ELIGIBILITY_CHECK", "state": "GRANTED" },
+                { "purpose": "KYC", "state": "GRANTED" },
+                { "purpose": "DEPOSIT_BOOKING", "state": "GRANTED" } ],
+  "kyc": { "status": "COMPLETED", "method": "ISSUER_HOSTED" } }</code></pre>
+</div>
+</div>
+
+<h3>Our request, step by step</h3>
+<ol class="steps">
+<li><b>Take the lock, load the state</b><p><code>SET fd:lock:6a0b… NX PX 5000</code>, then read <code>fd:mock:6a0b…</code>. If the lock is held, wait and retry for up to 2 s.</p></li>
+<li><b>L2 · state machine</b><p><code>journey.yaml</code>: in KYC_COMPLETE, <code>application.confirm</code> is allowed and leads to FUNDING_PENDING.</p><details class="ex" data-gen data-lang="yaml"><summary>The journey entry it uses (proposed content)</summary><pre><code>KYC_COMPLETE:
+  allow: [account.link, nominee.register, application.confirm, application.read, application.cancel]
+  on:    { application.confirm: FUNDING_PENDING }
+# payment.instruct here would be out of order: an L2 finding, returned in the callback</code></pre></details>
+</li>
+<li><b>L2 · version guard</b><p><code>correlation.applicationVersion</code> 6 = stored version 6. Otherwise <code>FD-PROTOCOL-0011</code> STALE_APPLICATION_STATE.</p><details class="ex" data-gen data-schema="body:ApplicationCallback" data-lang="json"><summary>The callback when the version is stale</summary><p class="exn">The state does not change (still KYC_COMPLETE, version 6), and the error says why.</p><pre><code>{
+  &quot;fdEnvelope&quot;: {
+    &quot;envelopeVersion&quot;: &quot;1.0&quot;,
+    &quot;payloadVersion&quot;: &quot;1.0&quot;,
+    &quot;action&quot;: &quot;on_application_confirm&quot;,
+    &quot;mode&quot;: &quot;ASYNC_ACK_CALLBACK&quot;,
+    &quot;originatorRole&quot;: &quot;DEPOSIT_ISSUER&quot;,
+    &quot;originatorSubscriberId&quot;: &quot;mock-issuer.fd.workbench.example&quot;,
+    &quot;recipientSubscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+    &quot;timestamp&quot;: &quot;2026-09-17T10:31:06.402+05:30&quot;,
+    &quot;transactionId&quot;: &quot;6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa&quot;,
+    &quot;messageId&quot;: &quot;9b41c2d7-5e60-4a8b-8f13-2c7d9e0a4b66&quot;,
+    &quot;inReplyTo&quot;: &quot;c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884&quot;,
+    &quot;ttl&quot;: &quot;PT30S&quot;,
+    &quot;correlation&quot;: {
+      &quot;applicationId&quot;: &quot;APP-EXAPP-2026-0917-004412&quot;,
+      &quot;quoteId&quot;: &quot;QT-MOCK-77120031&quot;,
+      &quot;applicationVersion&quot;: 6
+    }
+  },
+  &quot;message&quot;: {
+    &quot;application&quot;: {
+      &quot;applicationId&quot;: &quot;APP-EXAPP-2026-0917-004412&quot;,
+      &quot;state&quot;: &quot;KYC_COMPLETE&quot;,
+      &quot;version&quot;: 6,
+      &quot;quoteId&quot;: &quot;QT-MOCK-77120031&quot;,
+      &quot;quoteDigest&quot;: { &quot;algorithm&quot;: &quot;BLAKE2B-512-JCS&quot;, &quot;value&quot;: &quot;q7Lk…9A==&quot; },
+      &quot;schemeId&quot;: &quot;M-1&quot;,
+      &quot;issuerSubscriberId&quot;: &quot;mock-issuer.fd.workbench.example&quot;,
+      &quot;investorAppSubscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+      &quot;parties&quot;: [
+        {
+          &quot;partyId&quot;: &quot;PTY-1&quot;,
+          &quot;role&quot;: &quot;HOLDER&quot;,
+          &quot;entityClass&quot;: &quot;INDIVIDUAL_RESIDENT&quot;,
+          &quot;residencyStatus&quot;: &quot;RESIDENT&quot;,
+          &quot;name&quot;: &quot;Kamala Iyer&quot;,
+          &quot;holdingPattern&quot;: &quot;SOLE&quot;,
+          &quot;operatorAuthority&quot;: &quot;SELF&quot;
+        }
+      ],
+      &quot;depositTerms&quot;: {
+        &quot;principal&quot;: { &quot;amount&quot;: &quot;100000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+        &quot;tenure&quot;: { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+        &quot;payoutFrequency&quot;: &quot;CUMULATIVE&quot;,
+        &quot;maturityInstruction&quot;: { &quot;instruction&quot;: &quot;CREDIT_TO_LINKED_ACCOUNT&quot; }
+      },
+      &quot;stageStatus&quot;: [
+        {
+          &quot;stage&quot;: &quot;REVIEW&quot;,
+          &quot;status&quot;: &quot;PENDING&quot;,
+          &quot;obligedParty&quot;: &quot;N-01 INVESTOR_APP&quot;,
+          &quot;updatedAt&quot;: &quot;2026-09-17T10:31:06.380+05:30&quot;
+        }
+      ],
+      &quot;expiresAt&quot;: &quot;2026-09-17T11:15:00.000+05:30&quot;
+    },
+    &quot;error&quot;: {
+      &quot;code&quot;: &quot;FD-PROTOCOL-0011&quot;,
+      &quot;class&quot;: &quot;PROTOCOL&quot;,
+      &quot;reason&quot;: &quot;STALE_APPLICATION_STATE&quot;,
+      &quot;message&quot;: &quot;applicationVersion 5 was sent; the application is at version 6&quot;,
+      &quot;obligedParty&quot;: &quot;N-01 INVESTOR_APP&quot;,
+      &quot;retryable&quot;: false,
+      &quot;fieldPath&quot;: &quot;$.fdEnvelope.correlation.applicationVersion&quot;
+    }
+  }
+}</code></pre></details>
+</li>
+<li><b>L2 · preconditions</b><p><code>application.confirm</code> has no <code>x-fd-precondition</code>; nothing to check.</p><details class="ex" data-gen data-lang="text"><summary>Where a precondition exists</summary><pre><code>eligibility.check   x-fd-precondition: A GRANTED Consent with purpose ELIGIBILITY_CHECK naming this issuer.
+kyc.status.read     x-fd-precondition: A GRANTED Consent with purpose KYC or ELIGIBILITY_CHECK naming this issuer.
+
+no such consent in fd:mock → finding
+{ &quot;layer&quot;: &quot;L2&quot;, &quot;check&quot;: &quot;l2.precondition&quot;, &quot;class&quot;: &quot;CONSENT&quot;, &quot;reason&quot;: &quot;CONSENT_ABSENT_OR_EXPIRED&quot;,
+  &quot;message&quot;: &quot;no GRANTED consent with purpose ELIGIBILITY_CHECK naming mock-issuer.fd.workbench.example&quot; }
+(class and reason are in the spec; a code is not)</code></pre></details>
+</li>
+<li><b>L2 · cross-message rules</b><p><code>confirm-matches-quote.ts</code>: <code>quoteDigest</code> = stored <code>termsDigest</code> (else <code>FD-PRODUCT-0011</code>), <code>depositTerms</code> equal the quote's (else a PRODUCT error). <code>quote-not-expired.ts</code>: now &lt; <code>validTill</code> (else <code>FD-PRODUCT-0007</code>).</p><details class="ex" data-gen data-schema="body:ApplicationCallback" data-lang="json"><summary>The callback when the digest is wrong</summary><pre><code>{
+  &quot;fdEnvelope&quot;: {
+    &quot;envelopeVersion&quot;: &quot;1.0&quot;,
+    &quot;payloadVersion&quot;: &quot;1.0&quot;,
+    &quot;action&quot;: &quot;on_application_confirm&quot;,
+    &quot;mode&quot;: &quot;ASYNC_ACK_CALLBACK&quot;,
+    &quot;originatorRole&quot;: &quot;DEPOSIT_ISSUER&quot;,
+    &quot;originatorSubscriberId&quot;: &quot;mock-issuer.fd.workbench.example&quot;,
+    &quot;recipientSubscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+    &quot;timestamp&quot;: &quot;2026-09-17T10:31:06.402+05:30&quot;,
+    &quot;transactionId&quot;: &quot;6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa&quot;,
+    &quot;messageId&quot;: &quot;9b41c2d7-5e60-4a8b-8f13-2c7d9e0a4b66&quot;,
+    &quot;inReplyTo&quot;: &quot;c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884&quot;,
+    &quot;ttl&quot;: &quot;PT30S&quot;,
+    &quot;correlation&quot;: {
+      &quot;applicationId&quot;: &quot;APP-EXAPP-2026-0917-004412&quot;,
+      &quot;quoteId&quot;: &quot;QT-MOCK-77120031&quot;,
+      &quot;applicationVersion&quot;: 6
+    }
+  },
+  &quot;message&quot;: {
+    &quot;application&quot;: {
+      &quot;applicationId&quot;: &quot;APP-EXAPP-2026-0917-004412&quot;,
+      &quot;state&quot;: &quot;KYC_COMPLETE&quot;,
+      &quot;version&quot;: 6,
+      &quot;quoteId&quot;: &quot;QT-MOCK-77120031&quot;,
+      &quot;quoteDigest&quot;: { &quot;algorithm&quot;: &quot;BLAKE2B-512-JCS&quot;, &quot;value&quot;: &quot;q7Lk…9A==&quot; },
+      &quot;schemeId&quot;: &quot;M-1&quot;,
+      &quot;issuerSubscriberId&quot;: &quot;mock-issuer.fd.workbench.example&quot;,
+      &quot;investorAppSubscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+      &quot;parties&quot;: [
+        {
+          &quot;partyId&quot;: &quot;PTY-1&quot;,
+          &quot;role&quot;: &quot;HOLDER&quot;,
+          &quot;entityClass&quot;: &quot;INDIVIDUAL_RESIDENT&quot;,
+          &quot;residencyStatus&quot;: &quot;RESIDENT&quot;,
+          &quot;name&quot;: &quot;Kamala Iyer&quot;,
+          &quot;holdingPattern&quot;: &quot;SOLE&quot;,
+          &quot;operatorAuthority&quot;: &quot;SELF&quot;
+        }
+      ],
+      &quot;depositTerms&quot;: {
+        &quot;principal&quot;: { &quot;amount&quot;: &quot;100000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+        &quot;tenure&quot;: { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+        &quot;payoutFrequency&quot;: &quot;CUMULATIVE&quot;,
+        &quot;maturityInstruction&quot;: { &quot;instruction&quot;: &quot;CREDIT_TO_LINKED_ACCOUNT&quot; }
+      },
+      &quot;stageStatus&quot;: [
+        {
+          &quot;stage&quot;: &quot;REVIEW&quot;,
+          &quot;status&quot;: &quot;PENDING&quot;,
+          &quot;obligedParty&quot;: &quot;N-01 INVESTOR_APP&quot;,
+          &quot;updatedAt&quot;: &quot;2026-09-17T10:31:06.380+05:30&quot;
+        }
+      ],
+      &quot;expiresAt&quot;: &quot;2026-09-17T11:15:00.000+05:30&quot;
+    },
+    &quot;error&quot;: {
+      &quot;code&quot;: &quot;FD-PRODUCT-0011&quot;,
+      &quot;class&quot;: &quot;PRODUCT&quot;,
+      &quot;reason&quot;: &quot;QUOTE_DIGEST_MISMATCH&quot;,
+      &quot;message&quot;: &quot;quoteDigest is not the digest of quote QT-MOCK-77120031&quot;,
+      &quot;obligedParty&quot;: &quot;N-01 INVESTOR_APP&quot;,
+      &quot;retryable&quot;: false,
+      &quot;fieldPath&quot;: &quot;$.message.quoteDigest&quot;
+    }
+  }
+}</code></pre></details>
+</li>
+<li><b>Save the new state</b><p>All passed, and Edge sent no L1 findings: state FUNDING_PENDING, version 7. Saved, lock released.</p><details class="ex" data-gen data-lang="json"><summary>The state after</summary><pre><code>{
+  &quot;application&quot;: {
+    &quot;applicationId&quot;: &quot;APP-EXAPP-2026-0917-004412&quot;,
+    &quot;state&quot;: &quot;FUNDING_PENDING&quot;,
+    &quot;version&quot;: 7
+  },
+  &quot;seen&quot;: { &quot;c41f0d2e-…&quot;: &quot;done&quot; },
+  &quot;nextMock&quot;: &quot;on_application_confirm&quot;
+}</code></pre></details>
+</li>
+<li><b>Record and report</b> <span class="hop">5</span> <span class="hop">6</span><p><code>recorder.record()</code> with the raw message and every layer's result; then <code>runner.onStepResult()</code>:</p>
+<pre><code>{ "transactionId": "6a0b6b2e-…", "messageId": "c41f0d2e-…",
+  "action": "application.confirm", "direction": "IN", "reply": "ACK",
+  "layers": { "l0": [], "l1": [], "l2": [] },
+  "state": { "application": "FUNDING_PENDING", "version": 7 } }</code></pre></li>
+<li><b>Render the callback when asked</b> <span class="hop">8</span><p>When the Outbound Worker takes the job, it calls <code>render()</code>. <code>templates/on_application_confirm.issuer.yaml</code> + state → the whole application (the spec's callback always carries it, not a delta):</p>
+<pre><code>{ "fdEnvelope": { "envelopeVersion": "1.0", "payloadVersion": "1.0",
+    "action": "on_application_confirm", "mode": "ASYNC_ACK_CALLBACK",
+    "originatorRole": "DEPOSIT_ISSUER",
+    "originatorSubscriberId": "mock-issuer.fd.workbench.example",
+    "recipientSubscriberId": "fd.exampleapp.in",
+    "timestamp": "2026-09-17T10:31:06.402+05:30",
+    "transactionId": "6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa",
+    "messageId": "7e2a9b10-3c5d-4f8e-a1b2-9d0c4e6f7a35",
+    "inReplyTo": "c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884", "ttl": "PT30S",
+    "correlation": { "applicationId": "APP-EXAPP-2026-0917-004412", "applicationVersion": 7 } },
+  "message": { "application": {
+    "applicationId": "APP-EXAPP-2026-0917-004412", "state": "FUNDING_PENDING", "version": 7,
+    "quoteId": "QT-MOCK-77120031", "schemeId": "M-1", … } } }</code></pre>
+<p>If an L1 or L2 check had failed, the same callback would carry <code>message.error</code> with the code, and the state would not change.</p><details class="ex" data-gen data-schema="body:ApplicationCallback" data-lang="json"><summary>The full callback (every field)</summary><p class="exn">The whole application, as the spec requires: a recipient that missed an earlier callback can rebuild everything from this one.</p><pre><code>{
+  &quot;fdEnvelope&quot;: {
+    &quot;envelopeVersion&quot;: &quot;1.0&quot;,
+    &quot;payloadVersion&quot;: &quot;1.0&quot;,
+    &quot;action&quot;: &quot;on_application_confirm&quot;,
+    &quot;mode&quot;: &quot;ASYNC_ACK_CALLBACK&quot;,
+    &quot;originatorRole&quot;: &quot;DEPOSIT_ISSUER&quot;,
+    &quot;originatorSubscriberId&quot;: &quot;mock-issuer.fd.workbench.example&quot;,
+    &quot;recipientSubscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+    &quot;timestamp&quot;: &quot;2026-09-17T10:31:06.402+05:30&quot;,
+    &quot;transactionId&quot;: &quot;6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa&quot;,
+    &quot;messageId&quot;: &quot;7e2a9b10-3c5d-4f8e-a1b2-9d0c4e6f7a35&quot;,
+    &quot;inReplyTo&quot;: &quot;c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884&quot;,
+    &quot;ttl&quot;: &quot;PT30S&quot;,
+    &quot;correlation&quot;: {
+      &quot;applicationId&quot;: &quot;APP-EXAPP-2026-0917-004412&quot;,
+      &quot;quoteId&quot;: &quot;QT-MOCK-77120031&quot;,
+      &quot;applicationVersion&quot;: 7
+    }
+  },
+  &quot;message&quot;: {
+    &quot;application&quot;: {
+      &quot;applicationId&quot;: &quot;APP-EXAPP-2026-0917-004412&quot;,
+      &quot;state&quot;: &quot;FUNDING_PENDING&quot;,
+      &quot;version&quot;: 7,
+      &quot;quoteId&quot;: &quot;QT-MOCK-77120031&quot;,
+      &quot;quoteDigest&quot;: { &quot;algorithm&quot;: &quot;BLAKE2B-512-JCS&quot;, &quot;value&quot;: &quot;q7Lk…9A==&quot; },
+      &quot;schemeId&quot;: &quot;M-1&quot;,
+      &quot;issuerSubscriberId&quot;: &quot;mock-issuer.fd.workbench.example&quot;,
+      &quot;investorAppSubscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+      &quot;parties&quot;: [
+        {
+          &quot;partyId&quot;: &quot;PTY-1&quot;,
+          &quot;role&quot;: &quot;HOLDER&quot;,
+          &quot;entityClass&quot;: &quot;INDIVIDUAL_RESIDENT&quot;,
+          &quot;residencyStatus&quot;: &quot;RESIDENT&quot;,
+          &quot;name&quot;: &quot;Kamala Iyer&quot;,
+          &quot;holdingPattern&quot;: &quot;SOLE&quot;,
+          &quot;operatorAuthority&quot;: &quot;SELF&quot;
+        }
+      ],
+      &quot;depositTerms&quot;: {
+        &quot;principal&quot;: { &quot;amount&quot;: &quot;100000.00&quot;, &quot;currency&quot;: &quot;INR&quot;, &quot;minorUnits&quot;: 2 },
+        &quot;tenure&quot;: { &quot;duration&quot;: 12, &quot;unit&quot;: &quot;MONTH&quot; },
+        &quot;payoutFrequency&quot;: &quot;CUMULATIVE&quot;,
+        &quot;maturityInstruction&quot;: { &quot;instruction&quot;: &quot;CREDIT_TO_LINKED_ACCOUNT&quot; }
+      },
+      &quot;stageStatus&quot;: [
+        {
+          &quot;stage&quot;: &quot;REVIEW&quot;,
+          &quot;status&quot;: &quot;SUCCESSFUL&quot;,
+          &quot;updatedAt&quot;: &quot;2026-09-17T10:31:06.380+05:30&quot;
+        },
+        {
+          &quot;stage&quot;: &quot;FUNDING&quot;,
+          &quot;status&quot;: &quot;PENDING&quot;,
+          &quot;obligedParty&quot;: &quot;N-01 INVESTOR_APP&quot;,
+          &quot;updatedAt&quot;: &quot;2026-09-17T10:31:06.380+05:30&quot;
+        }
+      ],
+      &quot;expiresAt&quot;: &quot;2026-09-17T11:15:00.000+05:30&quot;
+    }
+  }
+}</code></pre></details>
+</li>
+</ol>
+
+<h3>Playing the investor app instead</h3>
+<p>When an issuer is tested, the roles flip: <code>investor/requests.ts</code> builds each request from the issuer's own declared scheme (amount and tenure inside its limits, one of its KYC methods and payment modes), and L2 runs on the issuer's callbacks and webhooks. Example checks: booked at the quoted rate, booked principal equals the amount paid, a renewed deposit carries <code>parentDepositId</code>.</p>
+<h3>Deliberate faults</h3>
+<p>Refusal flows set a fault on the step, applied in <code>faults.ts</code>: stale <code>applicationVersion</code>, quote used after expiry (test validity), a payment mode the scheme doesn't accept, a field over the declared limit, a bad signature (applied by the Outbound Worker after signing).</p>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>Each L2 rule pass and fail, with the right code in the callback.</li>
+<li>Every rendered body passes L0–L2 (the mock can't drift from the spec).</li>
+<li>Two messages of one transaction at once: handled one after the other.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>State + lock + render with templates.</li>
+<li>Mock issuer: discovery, quote, then the booking chain.</li>
+<li>L2 rules.</li>
+<li>Mock investor app.</li>
+<li>Faults.</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= RECORDER -->
+<section class="tab" id="recorder" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Record · hop 5</div>
+<h2>Message Recorder</h2>
+<p class="lead">The single writer of what happened. Every message in and out, with its raw bytes, headers and every layer's result. Reports and certificates read only from here, so they can never disagree.</p>
+<div class="facts">
+<div><b>In</b><code>record(entry)</code> from the Mock Engine</div>
+<div><b>Out</b>DB Service (HTTP); trace spans to Jaeger</div>
+<div><b>Keeps</b><code>fd_messages</code></div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/recorder/
+├─ recorder.ts   <span class="c">record(): buffer, write, retry</span>
+├─ mapper.ts     <span class="c">entry → fd_messages document</span>
+└─ trace.ts      <span class="c">OpenTelemetry span, transactionId as attribute</span></code></pre>
+<h3>Indexes</h3>
+<ul class="plain">
+<li><code>{transactionId, messageId, direction}</code> unique: a retried write can't duplicate.</li>
+<li><code>{sessionId, runId, at}</code>: a run's timeline.</li>
+</ul>
+</div>
+<div>
+<h3>The document for our request</h3>
+<pre><code><span class="c">// fd_messages</span>
+{ "sessionId": "fds_8KQ2M7", "runId": "run_31", "step": 14,
+  "transactionId": "6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa",
+  "messageId": "c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884",
+  "direction": "IN", "action": "application.confirm",
+  "from": "fd.exampleapp.in", "to": "mock-issuer.fd.workbench.example",
+  "at": "2026-09-17T10:31:05.120+05:30",
+  "headers": { "authorization": "Signature keyId=…" },
+  "raw": "eyJmZEVudmVsb3BlIjp7…",          <span class="c">// base64 of the exact bytes</span>
+  "reply": { "http": 202, "status": "ACK" },
+  "layers": { "l0": { "result": "pass", "findings": [] },
+              "l1": { "result": "pass", "findings": [] },
+              "l2": { "result": "pass", "findings": [] } } }</code></pre>
+</div>
+</div>
+
+<h3>Step by step</h3>
+<ol class="steps">
+<li><b>Receive the entry</b> <span class="hop">5</span><p>From the Mock Engine, after L2. The Outbound Worker's sends and the participant's replies come the same way, through the Mock Engine.</p></li>
+<li><b>Map</b><p>Raw bytes as base64, so the signature can be verified again later from the record alone. Headers kept as received.</p></li>
+<li><b>Write</b><p><code>POST {DB_SERVICE_URL}/fd/messages</code>. It doesn't block the participant: the reply is already sent.</p></li>
+<li><b>L3 result added later</b><p>When the Flow Runner decides the step, it adds <code>layers.l3</code> to the same document.</p><details class="ex" data-gen data-lang="json"><summary>The update</summary><pre><code>{
+  &quot;$set&quot;: {
+    &quot;layers.l3&quot;: {
+      &quot;status&quot;: &quot;pass&quot;,
+      &quot;expected&quot;: &quot;application.confirm from the participant, ACK, L2 pass&quot;,
+      &quot;decidedAt&quot;: &quot;2026-09-17T10:31:05.230+05:30&quot;
+    }
+  }
+}</code></pre></details>
+</li>
+<li><b>Trace</b><p>A span named by action with <code>transactionId</code> as an attribute, exported like other workbench services, so a whole journey can be followed in Jaeger.</p></li>
+</ol>
+
+<h3>When things go wrong</h3>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>What happens</th></tr></thead><tbody>
+<tr><td>DB Service slow or down</td><td>Entries wait in an in-process buffer, retried with backoff; the unique index makes retries safe</td></tr>
+<tr><td>Still failing when the run ends</td><td class="fail">The run is marked "recording incomplete". Certification refuses a run with a gap: a certificate must rest on a complete record.</td></tr>
+</tbody></table></div>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>The stored raw bytes re-verify against the stored signature.</li>
+<li>DB outage: entries arrive once after recovery, never twice.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>DB Service route and indexes for <code>fd_messages</code>.</li>
+<li>Mapper + write.</li>
+<li>Buffer and retry; the "incomplete" flag.</li>
+<li>Tracing.</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= RUNNER -->
+<section class="tab" id="runner" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Control · hops 6, 7, 10 · runs L3</div>
+<h2>Flow Runner</h2>
+<p class="lead">Runs each flow step by step. It decides pass or fail (L3), puts the mock's turns on the queue, keeps the timers, and publishes progress.</p>
+<div class="facts">
+<div><b>In</b><code>start()</code> from Session Manager; <code>onStepResult()</code> from the Mock Engine and Outbound Worker; timer poller</div>
+<div><b>Out</b>Queue jobs (hop 7); progress on <code>fd:events</code> (hop 10); Certification (C1)</div>
+<div><b>Keeps</b><code>fd:run:*</code>, <code>fd:txn:*</code>, <code>fd:timers</code>; <code>fd_flow_runs</code></div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/runner/
+├─ service.ts   <span class="c">start · onStepResult · onTimer · advance</span>
+├─ l3.ts        <span class="c">actual outcome vs the step's expect</span>
+├─ timers.ts    <span class="c">poll fd:timers every second; claim with ZREM</span>
+├─ state.ts     <span class="c">fd:run, fd:txn</span>
+├─ jobs.ts      <span class="c">enqueue SEND_FD_MESSAGE</span>
+├─ progress.ts  <span class="c">publish on fd:events:{sessionId}</span>
+└─ repo.ts      <span class="c">fd_flow_runs via DB Service</span></code></pre>
+</div>
+<div>
+<h3>Run state while waiting for our request</h3>
+<pre><code><span class="c">// fd:run:run_31</span>
+{ "runId": "run_31", "sessionId": "fds_8KQ2M7", "flowId": "M-1/booking/A",
+  "transactionId": "6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa",
+  "certRun": false, "status": "RUNNING", "step": 14,
+  "waitingFor": { "action": "application.confirm", "from": "PARTICIPANT",
+                  "deadline": "2026-09-17T10:40:51+05:30" },
+  "results": [ { "step": 1, "result": "PASS" }, … { "step": 13, "result": "PASS" } ] }</code></pre>
+</div>
+</div>
+
+<h3>Our request, step by step</h3>
+<ol class="steps">
+<li><b>Step result arrives</b> <span class="hop">6</span><p><code>onStepResult()</code> from the Mock Engine. <code>fd:txn:6a0b…</code> → <code>run_31</code>.</p><details class="ex" data-gen data-lang="json"><summary>What the Mock Engine passes</summary><pre><code>{
+  &quot;transactionId&quot;: &quot;6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa&quot;,
+  &quot;messageId&quot;: &quot;c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884&quot;,
+  &quot;action&quot;: &quot;application.confirm&quot;,
+  &quot;sender&quot;: &quot;participant&quot;,
+  &quot;reply&quot;: &quot;ACK&quot;,
+  &quot;layers&quot;: {
+    &quot;l0&quot;: [],
+    &quot;l1&quot;: [],
+    &quot;l2&quot;: []
+  },
+  &quot;stateAfter&quot;: &quot;FUNDING_PENDING&quot;
+}</code></pre></details>
+</li>
+<li><b>L3</b><p>Step 14 expects <code>application.confirm</code> from the participant, reply ACK, L2 pass, state FUNDING_PENDING, and then the mock's <code>on_application_confirm</code> acknowledged. A request and its callback are one step, as the flow generator shows them ("ACK, then on_application_confirm"). The request half matches, so its timer is removed (<code>ZREM fd:timers run_31:14</code>) and <code>layers.l3</code> is added to the message record.</p><details class="ex" data-gen data-lang="text"><summary>Expected against actual</summary><pre><code>step 14 expects   participant sends application.confirm · reply ACK · L2 pass · within PT30S of step 13
+                  then the mock&#x27;s on_application_confirm, acknowledged by the participant
+step 14 got       application.confirm · ACK · L2 pass · 4.2 s after step 13; callback ACKed 0.2 s after sending
+→ PASS
+
+a refusal step (R44, wrong digest) expects   … L2 FD-PRODUCT-0011 in the callback
+if it got L2 pass                             → FAIL: &quot;expected FD-PRODUCT-0011; the confirm was accepted&quot;</code></pre></details>
+</li>
+<li><b>Advance: the mock's turn</b> <span class="hop">7</span><p>The second half of step 14 is the mock's <code>on_application_confirm</code>. A job goes on the queue, with retries:</p>
+<pre><code>queue.enqueue('SEND_FD_MESSAGE', {
+  runId: 'run_31', step: 14, sessionId: 'fds_8KQ2M7',
+  transactionId: '6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa',
+  action: 'on_application_confirm',
+  inReplyTo: 'c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884',
+  fault: null
+}, { attempts: 5, backoff: { type: 'exponential', delay: 2000 } })</code></pre></li>
+<li><b>Wait for the participant's ACK</b><p>Step 14 passes when the Outbound Worker reports the participant's ACK for the callback. Then step 15 expects the app's <code>payment.instruct</code>: <code>ZADD fd:timers {now + PT10M} run_31:15</code>.</p><details class="ex" data-gen data-lang="json"><summary>When the ACK never comes</summary><pre><code>{
+  &quot;step&quot;: 14,
+  &quot;status&quot;: &quot;FAIL&quot;,
+  &quot;kind&quot;: &quot;missing_message&quot;,
+  &quot;detail&quot;: &quot;no Ack for on_application_confirm within PT30S (5 delivery attempts)&quot;
+}</code></pre></details>
+</li>
+<li><b>Publish and persist</b> <span class="hop">10</span><p><code>PUBLISH fd:events:fds_8KQ2M7 {step 14 PASS}</code>; the step is appended to <code>fd_flow_runs</code>, so the run survives a restart and the browser can reload it.</p></li>
+</ol>
+
+<h3>When things go wrong</h3>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>What happens</th></tr></thead><tbody>
+<tr><td>A timer runs out</td><td class="fail">Step fails "missing message: payment.instruct not received within PT10M (test value)". The flow stops unless the step says to continue. Where the spec defines it, the mock sends <code>on_sla_escalation</code>.</td></tr>
+<tr><td>A message no step expects</td><td>Recorded; step result "unexpected action"; the flow fails at the current step</td></tr>
+<tr><td>Outcome differs from expect</td><td class="fail">Step fails with both values shown, e.g. expected NACK PARTICIPANT, got ACK</td></tr>
+<tr><td>Callback never delivered</td><td class="fail">After the last retry the Outbound Worker reports NOT_DELIVERED; the step fails</td></tr>
+<tr><td>Two instances poll the same timer</td><td>Only the one whose <code>ZREM</code> returns 1 fires it</td></tr>
+</tbody></table></div>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>A whole flow mock against mock, with a fake clock for timers.</li>
+<li>Each failure above produces its message.</li>
+<li>Restart mid-run: the run continues from Redis.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>Run state and L3 for SYNC steps.</li>
+<li>Queue jobs (copy <code>src/queue/</code> from the Beckn mock).</li>
+<li>Timers.</li>
+<li>Progress pub/sub and persistence.</li>
+<li>Certification runs (all flows once).</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= OUTBOUND -->
+<section class="tab" id="outbound" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Sending · hops 8 and 9</div>
+<h2>Outbound Worker</h2>
+<p class="lead">Sends everything the mock sends: callbacks, webhooks, and requests to an issuer under test. It is a queue job handler inside the FD Service, the same pattern as the Beckn mock's job handlers, not a separate service.</p>
+<div class="facts">
+<div><b>In</b><code>SEND_FD_MESSAGE</code> jobs from the queue</div>
+<div><b>Out</b>Signed HTTP to the participant; the reply to the Mock Engine</div>
+<div><b>Keeps</b><code>fd:reg:*</code>, <code>fd:key:*</code> caches</div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/outbound/
+├─ register.ts  <span class="c">queue.process('SEND_FD_MESSAGE', handler)</span>
+├─ handler.ts   <span class="c">render → sign → send → check reply → hand over</span>
+├─ resolve.ts   <span class="c">registry: callback URL or subscriber URL</span>
+├─ send.ts      <span class="c">axios POST of the exact bytes; 10 s timeout</span>
+└─ reply.ts     <span class="c">L0 (and L1 for SYNC) on the reply</span>
+
+src/crypto/
+├─ digest.ts    <span class="c">BLAKE-512</span>
+├─ sign.ts      <span class="c">ed25519 with the mock's private key from secrets</span>
+└─ verify.ts</code></pre>
+</div>
+<div>
+<h3>Queue</h3>
+<p>The Beckn mock's <code>IQueueService</code>, copied: RabbitMQ when <code>RABBITMQ_URL</code> is set, in memory otherwise. FD sets it in every deployed environment, because the in-memory queue loses pending sends on a restart and isn't shared between instances.</p>
+<pre><code>interface IQueueService {
+  enqueue(type: string, data: unknown,
+          options?: { attempts?: number;
+                      backoff?: { type: 'fixed'|'exponential'; delay: number } }): Promise&lt;void&gt;
+  process(type: string, handler: (data) =&gt; Promise&lt;void&gt;): void
+}</code></pre>
+</div>
+</div>
+
+<h3>Sending the callback, step by step</h3>
+<ol class="steps">
+<li><b>Take the job</b> <span class="hop">7</span><p><code>SEND_FD_MESSAGE</code> for run_31, step 14 (its callback half), <code>on_application_confirm</code>.</p><details class="ex" data-gen data-lang="json"><summary>The job</summary><pre><code>{
+  &quot;type&quot;: &quot;SEND_FD_MESSAGE&quot;,
+  &quot;sessionId&quot;: &quot;fds_8KQ2M7&quot;,
+  &quot;runId&quot;: &quot;run_31&quot;,
+  &quot;step&quot;: 14,
+  &quot;action&quot;: &quot;on_application_confirm&quot;,
+  &quot;transactionId&quot;: &quot;6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa&quot;,
+  &quot;inReplyTo&quot;: &quot;c41f0d2e-8b7a-4e19-9f63-0a52d7e1b884&quot;,
+  &quot;attempt&quot;: 1,
+  &quot;maxAttempts&quot;: 5
+}</code></pre></details>
+</li>
+<li><b>Get the body</b><p><code>mock.render(job)</code> returns the callback (Mock Engine tab, step 8). It is serialised once, and those exact bytes are signed and sent.</p></li>
+<li><b>Find where to send</b><p>The spec: the recipient resolves the caller's <code>callback_url</code> from the registry (<code>originatorCallbackUrl</code> is ignored in production). <code>fd:reg:fd.exampleapp.in</code> or registry lookup → <code>https://fd.exampleapp.in/fd/v0.1</code>; the callback path is <code>{callback_url}/on_application_confirm</code>.</p><details class="ex" data-gen data-lang="text"><summary>Resolving the URL</summary><pre><code>fdEnvelope.originatorCallbackUrl of the request, if sent  →  https://fd.exampleapp.in/fd/v0.1
+else the registry entry&#x27;s subscriber_url for fd.exampleapp.in
+POST {that}/on_application_confirm</code></pre></details>
+</li>
+<li><b>Sign</b><p>BLAKE-512 of the bytes, ed25519 over <code>(created)(expires)digest</code> with the mock issuer's key <code>mock-issuer.fd.workbench.example|k1</code>, from secrets (never in the database).</p><details class="ex" data-gen data-lang="text"><summary>The header it builds</summary><pre><code>Authorization: Signature keyId=&quot;mock-issuer.fd.workbench.example|m1|ed25519&quot;,algorithm=&quot;ed25519&quot;,
+  created=&quot;1789620666&quot;,expires=&quot;1789620966&quot;,headers=&quot;(created)(expires)digest&quot;,signature=&quot;hT9c…0g==&quot;
+signed over the exact bytes that are sent: they are serialised once and never touched again</code></pre></details>
+</li>
+<li><b>Send</b> <span class="hop">8</span>
+<pre><code>POST https://fd.exampleapp.in/fd/v0.1/on_application_confirm
+Authorization: Signature keyId="mock-issuer.fd.workbench.example|k1|ed25519",…
+Content-Type: application/json
+{ …the rendered callback… }</code></pre></li>
+<li><b>Check the reply</b> <span class="hop">9</span><p>The app answers <code>200</code> with an <code>Ack</code> (the callback's <code>AckOnly</code>). L0 on it: schema, <code>transactionId</code> and <code>messageId</code> echo ours. Its signature is checked only when present, until the spec says whether replies are signed (plan, "Still open"). For a SYNC request to an issuer, L1 runs on the response too.</p>
+<pre><code>200
+{ "status": "ACK", "transactionId": "6a0b6b2e-…", "messageId": "7e2a9b10-…",
+  "timestamp": "2026-09-17T10:31:06.611+05:30" }</code></pre></li>
+<li><b>Hand over</b><p><code>mock.receiveReply()</code> → Recorder (the send and the reply, both directions) → <code>runner.onStepResult()</code> for step 14, which then passes.</p></li>
+</ol>
+
+<h3>When things go wrong</h3>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>What happens</th></tr></thead><tbody>
+<tr><td>Timeout, connection refused, 5xx</td><td>The handler throws; the queue retries after 2, 4, 8, 16 s. After the 5th attempt: NOT_DELIVERED to the runner; the step fails</td></tr>
+<tr><td>The participant answers NACK</td><td>Not retried (it's an answer); recorded; L3 decides</td></tr>
+<tr><td>Registry has no callback URL</td><td class="fail">NOT_DELIVERED at once, with the reason</td></tr>
+<tr><td>Fault BAD_SIGNATURE on the step</td><td>Signs, then corrupts the signature on purpose; the issuer under test must NACK</td></tr>
+</tbody></table></div>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>A signed send verifies with the FD Edge verifier (round trip).</li>
+<li>Retries against a fake server that fails 3 times, then ACKs.</li>
+<li>Restart with RabbitMQ: a pending job is still sent.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>Queue copied from the Beckn mock.</li>
+<li>Sign + send with a fake server.</li>
+<li>Registry resolution and caches.</li>
+<li>Reply checks and hand-over.</li>
+<li>Faults.</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= CERT -->
+<section class="tab" id="cert" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Control · hops C1 and C2</div>
+<h2>Certification</h2>
+<p class="lead">Turns a certification run into a signed statement of exactly which capabilities passed, sends its status to NP Portal, and serves the public verify link.</p>
+<div class="facts">
+<div><b>In</b><code>certify()</code> from Session Manager; run end (C1) from the Flow Runner</div>
+<div><b>Out</b>NP Portal certificate status (C2); public <code>GET /fd/certificates/:id</code></div>
+<div><b>Keeps</b><code>fd_certificates</code></div>
+</div>
+
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>Folder</h3>
+<pre><code>src/cert/
+├─ service.ts      <span class="c">startCertRun · onCertRunEnd</span>
+├─ evaluate.ts     <span class="c">the verdict checks, from fd_flow_runs + fd_messages</span>
+├─ certificate.ts  <span class="c">build, canonicalise (JCS), sign with the workbench key</span>
+├─ verify.ts       <span class="c">public verify endpoint</span>
+├─ supersede.ts    <span class="c">older certificates of the same subscriber and role</span>
+└─ repo.ts         <span class="c">fd_certificates via DB Service</span></code></pre>
+</div>
+<div>
+<h3>The certificate</h3>
+<pre><code>{ "certificateId": "FDC-2026-000117",
+  "subscriberId": "fd.exampleapp.in", "role": "INVESTOR_APP",
+  "protocolVersion": "0.1.2",
+  "snapshot": { "version": 3, "hash": "sha256:9f1c…e04a" },
+  "flowsHash": "sha256:41b7…2c90",
+  "scope": { "actionGroups": ["DISCOVERY","BOOKING","SERVICING"],
+             "kycMethods": ["ISSUER_HOSTED","CKYC_LOOKUP"],
+             "paymentModes": ["UPI","NET_BANKING"],
+             "servicing": ["PREMATURE_FULL_WITHDRAWAL","NOMINEE_UPDATE"] },
+  "runId": "run_77", "flows": 21, "passed": 21,
+  "issuedAt": "2026-09-18T15:12:40+05:30", "status": "VALID",
+  "signature": { "keyId": "workbench|cert1|ed25519", "value": "…" } }</code></pre>
+</div>
+</div>
+
+<h3>Step by step</h3>
+<ol class="steps">
+<li><b>Start the run</b><p><code>POST /fd/sessions/fds_8KQ2M7/certify</code> → refused if the snapshot is self-declared. Otherwise <code>runner.start(allFlows, {certRun: true})</code>: every flow once, no retries.</p></li>
+<li><b>The run ends</b> <span class="hop">C1</span><p>The Flow Runner calls <code>onCertRunEnd(run_77)</code>.</p></li>
+<li><b>Evaluate</b><p>From <code>fd_flow_runs</code> and <code>fd_messages</code> only: every flow in the session's list ran once in this run and passed; no "recording incomplete"; every mandatory webhook of the declared groups was exercised; refusal flows refused; flows hash equals the session's.</p><details class="ex" data-gen data-lang="json"><summary>The verdict</summary><pre><code>{
+  &quot;runId&quot;: &quot;run_77&quot;,
+  &quot;flows&quot;: { &quot;total&quot;: 31, &quot;passed&quot;: 31 },
+  &quot;webhooksExercised&quot;: 7,
+  &quot;undeclaredRefused&quot;: true,
+  &quot;unsupportedRejected&quot;: true,
+  &quot;recordingGaps&quot;: 0,
+  &quot;verdict&quot;: &quot;PASS&quot;
+}</code></pre></details>
+</li>
+<li><b>Build and sign</b><p>The certificate without <code>signature</code> is canonicalised with JCS and signed with ed25519 using the workbench certification key from secrets.</p><details class="ex" data-gen data-lang="json"><summary>The certificate</summary><pre><code>{
+  &quot;certificateId&quot;: &quot;FDC-2026-000117&quot;,
+  &quot;subscriberId&quot;: &quot;fd.exampleapp.in&quot;,
+  &quot;role&quot;: &quot;INVESTOR_APP&quot;,
+  &quot;protocolVersion&quot;: &quot;0.1.2&quot;,
+  &quot;pack&quot;: &quot;sha256:3c9e…a71d&quot;,
+  &quot;snapshot&quot;: { &quot;version&quot;: 3, &quot;hash&quot;: &quot;sha256:9f1c…e04a&quot; },
+  &quot;capabilities&quot;: {
+    &quot;groups&quot;: [&quot;DISCOVERY&quot;, &quot;BOOKING&quot;, &quot;SERVICING&quot;],
+    &quot;kyc&quot;: [&quot;ISSUER_HOSTED&quot;, &quot;CKYC_LOOKUP&quot;],
+    &quot;pay&quot;: [&quot;UPI&quot;, &quot;NET_BANKING&quot;]
+  },
+  &quot;flows&quot;: 31,
+  &quot;issuedAt&quot;: &quot;2026-09-18T16:20:00+05:30&quot;,
+  &quot;status&quot;: &quot;VALID&quot;,
+  &quot;signature&quot;: {
+    &quot;alg&quot;: &quot;ed25519&quot;,
+    &quot;keyId&quot;: &quot;workbench|w1|ed25519&quot;,
+    &quot;over&quot;: &quot;JCS of every field above&quot;,
+    &quot;value&quot;: &quot;s1Gn…kA==&quot;
+  }
+}</code></pre></details>
+</li>
+<li><b>Store and supersede</b><p>Saved as VALID; earlier VALID certificates of the same subscriber and role become SUPERSEDED.</p></li>
+<li><b>Tell NP Portal</b> <span class="hop">C2</span><p>Certificate id, status and verify link, so the participant's profile shows it. Retried until accepted.</p><details class="ex" data-gen data-lang="http"><summary>The call (proposed)</summary><p class="exn">The NP Portal API is still to be agreed (plan, Still open).</p><pre><code>POST {NP_PORTAL_URL}/v1/fd/certificates
+{ &quot;subscriberId&quot;: &quot;fd.exampleapp.in&quot;, &quot;certificateId&quot;: &quot;FDC-2026-000117&quot;, &quot;status&quot;: &quot;VALID&quot;,
+  &quot;verifyUrl&quot;: &quot;https://workbench.example/fd/certificates/FDC-2026-000117&quot; }</code></pre></details>
+</li>
+<li><b>Verify</b><p><code>GET /fd/certificates/FDC-2026-000117</code>, no login: the certificate, its status, and whether the signature verifies.</p><details class="ex" data-gen data-lang="http"><summary>What anyone gets back</summary><pre><code>GET /fd/certificates/FDC-2026-000117
+200
+{ &quot;certificate&quot;: { …as issued… }, &quot;status&quot;: &quot;VALID&quot;, &quot;signatureValid&quot;: true, &quot;supersededBy&quot;: null }</code></pre></details>
+</li>
+</ol>
+
+<h3>When things go wrong</h3>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>What happens</th></tr></thead><tbody>
+<tr><td>Any flow failed or didn't run</td><td>No certificate; the report lists each failure</td></tr>
+<tr><td>Recording gap</td><td class="fail">No certificate</td></tr>
+<tr><td>NP Portal down</td><td>Certificate is valid and verifiable; the status push is retried</td></tr>
+<tr><td>New snapshot or protocol version later</td><td>The old certificate stays verifiable, marked SUPERSEDED once a new one is issued</td></tr>
+</tbody></table></div>
+
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain">
+<li>All passed → VALID and the signature verifies.</li>
+<li>One failure, one recording gap, a self-declared snapshot → no certificate.</li>
+<li>A changed byte in a stored certificate → verify says invalid.</li>
+</ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px">
+<li>Evaluate on recorded fixtures.</li>
+<li>Certificate + signing + verify.</li>
+<li>Supersede.</li>
+<li>NP Portal push once its API is agreed.</li>
+</ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= EXISTING: UI -->
+<section class="tab" id="x-ui" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Existing · changed · <code>automation-frontend/frontend</code></div>
+<h2>Workbench UI (ui-frontend)</h2>
+<p class="lead">The same React site gains a Fixed Deposit section. Nothing in the Beckn screens changes.</p>
+<div class="facts">
+<div><b>Today</b>React 19 + Vite, Redux Toolkit Query, react-router 7, Tailwind</div>
+<div><b>Talks to</b>UI Backend only (<code>BACKEND_URL</code>)</div>
+<div><b>FD change</b>New pages, one route group, one API group, one SSE hook</div>
+</div>
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>What changes, file by file</h3>
+<pre><code>frontend/src/
+├─ pages/fd-testing/               <span class="c">NEW</span>
+│  ├─ index.tsx                    <span class="c">new session: subscriber id, role, environment</span>
+│  ├─ SessionView.tsx              <span class="c">frozen declaration (read-only), flow list
+│  │                                 grouped, each with its reason; connect details</span>
+│  ├─ RunView.tsx                  <span class="c">message timeline, L0–L3 per message,
+│  │                                 raw payload in the existing AppJsonViewer</span>
+│  └─ CertificateView.tsx          <span class="c">verdict, certificate, verify link</span>
+├─ components/Routes/index.tsx     <span class="c">EDIT: ROUTES.FD_TESTING and its nested routes</span>
+├─ services/apiRoutes.ts           <span class="c">EDIT: API_ROUTES.FD = { SESSIONS, FLOWS(id),
+│                                    RUNS(id), RUN(id, runId), EVENTS(id),
+│                                    CERTIFY(id), CERTIFICATE(id) }</span>
+├─ store/api/main/endpoints/fd/    <span class="c">NEW: RTK Query endpoints for the routes above</span>
+└─ hooks/useFdEvents.ts            <span class="c">NEW: EventSource on EVENTS(id), withCredentials;
+                                     each event updates the run in the RTK cache</span></code></pre>
+<p class="note">Plus an entry point "Fixed Deposit" where the tester picks what to test today (beside flow testing).</p>
+</div>
+<div>
+<h3>Our request, seen from the UI</h3>
+<ol class="steps">
+<li><b>Start the flow</b><p>The tester clicks Start on <code>M-1/booking/A</code> → <code>POST /fd/sessions/fds_8KQ2M7/runs</code> through RTK Query.</p></li>
+<li><b>Stream opens</b><p><code>useFdEvents('fds_8KQ2M7')</code> opens <code>GET /fd/sessions/fds_8KQ2M7/events</code>. The login cookie goes with it (<code>withCredentials</code>).</p></li>
+<li><b>Step 14 arrives</b><p>Event <code>step</code> for <code>application.confirm</code>, PASS → the timeline adds a row with four green layer marks; clicking the row loads the recorded message.</p></li>
+<li><b>Reload safe</b><p>On reload, <code>RunView</code> reads the run from <code>GET …/runs/run_31</code>, then resumes the stream.</p></li>
+</ol>
+</div>
+</div>
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain"><li>Component tests per page with mocked endpoints.</li><li>The SSE hook with a fake EventSource: events update the cache; reconnect resumes.</li></ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px"><li>API routes + RTK endpoints against a stub FD service.</li><li>New session → session view.</li><li>Run view + SSE hook.</li><li>Certificate view.</li></ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= EXISTING: UI BACKEND -->
+<section class="tab" id="x-uib" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Existing · changed · <code>automation-frontend/backend</code></div>
+<h2>UI Backend (ui-backend)</h2>
+<p class="lead">Holds the login, so every browser call to FD passes through it. FD adds one forwarding route and the first server-sent-events stream this service has carried.</p>
+<div class="facts">
+<div><b>Today</b>Express; <code>express-session</code> in Redis; login cookie <code>token</code>; downstream services by env URL (<code>MOCK_SERVICE</code>, <code>API_SERVICE</code>, <code>CONFIG_SERVICE</code>, <code>DB_SERVICE</code>…)</div>
+<div><b>Owner of a session</b><code>resolveSessionOwner()</code>: user and organisation, confirmed with the login service</div>
+<div><b>FD change</b><code>/fd/*</code> forwarding, SSE pass-through, <code>FD_SERVICE</code> env</div>
+</div>
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>What changes, file by file</h3>
+<pre><code>backend/src/
+├─ routes/index.ts            <span class="c">EDIT: router.use("/fd", fdRoutes)</span>
+├─ routes/fdRoutes.ts         <span class="c">NEW: every /fd/* route; /fd/certificates/:id public</span>
+├─ controllers/fdController.ts <span class="c">NEW: forwards to FD_SERVICE with the owner attached</span>
+├─ services/fdStream.ts       <span class="c">NEW: SSE pass-through</span>
+└─ __tests__/fdRoutes.test.ts <span class="c">NEW</span>
+
+docker-env/ui-backend.env     <span class="c">EDIT: FD_SERVICE=http://fd-service:&lt;port&gt;</span></code></pre>
+<h3>Rules for the forwarding</h3>
+<ul class="plain">
+<li>The owner comes only from <code>resolveSessionOwner()</code>, sent as <code>x-user-id</code> and <code>x-org-id</code>. A user or org in the request body is never forwarded: the same rule the Beckn session code follows.</li>
+<li>No FD logic and no FD data here; FD errors pass through unchanged.</li>
+</ul>
+</div>
+<div>
+<h3>Our session, through UI Backend</h3>
+<ol class="steps">
+<li><b>Browser call</b><p><code>POST /fd/sessions</code> with the <code>token</code> cookie.</p></li>
+<li><b>Who is it</b><p><code>resolveSessionOwner()</code> → <code>{userId: "u_2291", orgId: "org_exampleapp"}</code>. Not a member of the org asked for → <code>403</code>.</p></li>
+<li><b>Forward</b><p><code>POST {FD_SERVICE}/fd/sessions</code>, body unchanged, owner headers added; the answer goes back as is.</p><details class="ex" data-gen data-lang="http"><summary>What FD Service receives</summary><pre><code>POST {FD_SERVICE}/fd/sessions
+x-user-id: u_2291
+x-org-id: org_exampleapp          ← from resolveSessionOwner(), never from the browser&#x27;s body
+{ &quot;subscriberId&quot;: &quot;fd.exampleapp.in&quot;, &quot;role&quot;: &quot;INVESTOR_APP&quot;, &quot;environment&quot;: &quot;staging&quot; }</code></pre></details>
+</li>
+<li><b>The stream</b><p>For <code>GET /fd/sessions/:id/events</code>, <code>fdStream.ts</code> opens the upstream as a stream and pipes it: <code>Content-Type: text/event-stream</code>, <code>Cache-Control: no-cache</code>, <code>X-Accel-Buffering: no</code>, headers flushed at once, no compression. When the browser disconnects, the upstream request is aborted.</p></li>
+</ol>
+</div>
+</div>
+<div class="callout"><p><b>Why the stream needs care.</b> No route in UI Backend streams today. Anything that buffers (compression, a proxy in front with buffering on) would hold the events until the connection closes, and the run would look frozen. Test it through the real ingress, not only locally.</p></div>
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain"><li>Owner headers come from the login, never the body.</li><li>A public certificate read works without a cookie.</li><li>SSE: events arrive one by one, not at close; disconnect aborts upstream.</li></ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px"><li>Forwarding route with owner headers.</li><li>SSE pass-through.</li><li>Env and deploy config.</li></ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= EXISTING: INGRESS -->
+<section class="tab" id="x-ing" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Existing · changed · deployment infrastructure (not in this repo)</div>
+<h2>Public Ingress</h2>
+<p class="lead">The internet-facing entry for server-to-server traffic. Its config isn't in this repository; the team that owns the deployment adds one route. Hop 1 of our request passes through it.</p>
+<div class="facts">
+<div><b>Today</b>Routes participants' Beckn calls to the api-services</div>
+<div><b>FD change</b>One location, <code>/fd/</code> → FD Service</div>
+<div><b>Must not</b>Change the body in any way: the signature covers the raw bytes</div>
+</div>
+<h3>The route (nginx form)</h3>
+<pre><code>location /fd/ {
+  proxy_pass            http://fd-service:&lt;port&gt;;
+  proxy_http_version    1.1;
+  proxy_set_header      Host $host;
+  proxy_set_header      X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header      X-Forwarded-Proto $scheme;
+  client_max_body_size  1m;
+  proxy_read_timeout    30s;     <span class="c"># SYNC calls wait for the mock's body; ASYNC answer at once</span>
+}</code></pre>
+<h3>Our request at the ingress</h3>
+<ol class="steps">
+<li><b>In</b> <span class="hop">1</span><p><code>POST https://workbench.example/fd/fds_8KQ2M7/v0.1/applications/APP-EXAPP-2026-0917-004412/confirm</code>, TLS ends here.</p></li>
+<li><b>Through</b> <span class="hop">2</span><p>Passed to FD Edge with the <code>Authorization</code> header and the body byte for byte.</p></li>
+<li><b>Back</b> <span class="hop">3</span><p><code>202 ACK</code> returned to the app.</p></li>
+</ol>
+<div class="callout"><p><b>Check with the infra team:</b> nothing in front of the service (WAF, API gateway, body logging that rewrites JSON) re-serialises request bodies. If it does, every FD signature fails, and the cause is hard to see. If UI Backend sits behind the same proxy, its <code>/fd/sessions/*/events</code> path also needs <code>proxy_buffering off</code>.</p></div>
+</div></section>
+
+<!-- ======================================================= EXISTING: DB -->
+<section class="tab" id="x-db" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Existing · changed · <code>automation-db</code></div>
+<h2>DB Service + MongoDB</h2>
+<p class="lead">Every durable FD write goes through DB Service, as for every workbench service. FD adds five collections and their routes, beside the Beckn data and never mixed with it.</p>
+<div class="facts">
+<div><b>Today</b>Express + mongoose on MongoDB (GridFS for reports); every route behind the <code>x-api-key</code> middleware</div>
+<div><b>Routes today</b><code>/api/sessions</code>, <code>/payload</code>, <code>/report</code>, <code>/user</code>, <code>/protocol-specs</code></div>
+<div><b>FD change</b><code>/fd/*</code> routes; five models</div>
+</div>
+<p class="note">The repo also has a TypeORM <code>data-source.ts</code> for Postgres; nothing uses it. FD uses mongoose like the rest.</p>
+<div class="grid2" style="margin-top:6px">
+<div>
+<h3>What changes, file by file</h3>
+<pre><code>src/
+├─ entity/                   <span class="c">NEW mongoose models</span>
+│  ├─ FdDeclaration.ts       <span class="c">fd_declarations (immutable)</span>
+│  ├─ FdSession.ts           <span class="c">fd_sessions</span>
+│  ├─ FdFlowRun.ts           <span class="c">fd_flow_runs</span>
+│  ├─ FdMessage.ts           <span class="c">fd_messages</span>
+│  └─ FdCertificate.ts       <span class="c">fd_certificates (only status changes)</span>
+├─ repositories/Fd*.ts       <span class="c">NEW</span>
+├─ services/Fd*.ts           <span class="c">NEW</span>
+├─ controllers/FdController.ts <span class="c">NEW</span>
+├─ routes/FdRoutes.ts        <span class="c">NEW</span>
+└─ routes/routes.ts          <span class="c">EDIT: router.use("/fd", FdRoutes)</span></code></pre>
+</div>
+<div>
+<h3>Routes and indexes</h3>
+<div class="scroll"><table><thead><tr><th>Route</th><th>Index</th></tr></thead><tbody>
+<tr><td><code>POST /fd/declarations</code><br><code>GET /fd/declarations/:subscriberId/latest</code></td><td><code>{subscriberId, version}</code> unique; <code>{subscriberId, hash}</code></td></tr>
+<tr><td><code>POST /fd/sessions</code>, <code>GET</code> / <code>PATCH /fd/sessions/:id</code></td><td><code>{sessionId}</code> unique; <code>{orgId, createdAt}</code></td></tr>
+<tr><td><code>POST /fd/flow-runs</code>, <code>PATCH /fd/flow-runs/:runId</code> (append a step)</td><td><code>{runId}</code> unique; <code>{sessionId, startedAt}</code></td></tr>
+<tr><td><code>POST /fd/messages</code>, <code>PATCH …/:messageId/l3</code>, <code>GET /fd/messages?runId=</code></td><td><code>{transactionId, messageId, direction}</code> unique; <code>{sessionId, runId, at}</code></td></tr>
+<tr><td><code>POST /fd/certificates</code>, <code>GET /fd/certificates/:id</code>, <code>PATCH …/status</code></td><td><code>{certificateId}</code> unique; <code>{subscriberId, role, status}</code></td></tr>
+</tbody></table></div>
+</div>
+</div>
+<h3>Our request in the database</h3>
+<p>One <code>POST /fd/messages</code> from the Message Recorder (the document is in the Message Recorder tab), then <code>PATCH …/l3</code> when the Flow Runner passes step 14, then <code>PATCH /fd/flow-runs/run_31</code> appending step 14. All with <code>x-api-key</code>.</p>
+<div class="grid2">
+<div><h3>Tests</h3><ul class="plain"><li>Each route with and without the API key.</li><li>Unique indexes reject a duplicate message write.</li><li>No route updates a declaration or a certificate's body.</li></ul></div>
+<div><h3>Build order</h3><ol class="plain" style="padding-left:20px"><li>Models + indexes.</li><li>Messages and flow runs first (the Recorder and Runner need them).</li><li>Sessions, declarations, certificates.</li></ol></div>
+</div>
+</div></section>
+
+<!-- ======================================================= EXISTING: REDIS -->
+<section class="tab" id="x-redis" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Existing · shared · used differently</div>
+<h2>Redis</h2>
+<p class="lead">The shared Redis 7. FD keeps all its live state here, separated from Beckn's keys.</p>
+<div class="facts">
+<div><b>Today</b>Beckn mock: DB 0 (transactions, sessions) and DB 1 (mock config); UI Backend: login sessions</div>
+<div><b>FD change</b>Its own DB index (proposed <code>REDIS_DB=2</code>) and the <code>fd:</code> prefix</div>
+<div><b>No code change</b>to Redis itself</div>
+</div>
+<ul class="plain" style="margin-top:14px">
+<li>Every FD key has a TTL (overview tab lists them), so a forgotten session can't grow memory for ever.</li>
+<li><b>Pub/sub ignores the DB index.</b> Channels are global across databases, so the channel name carries the prefix: <code>fd:events:{sessionId}</code>.</li>
+<li>Our request touches: <code>fd:sess</code>, <code>fd:key</code>, <code>fd:dup</code> (Edge); <code>fd:lock</code>, <code>fd:mock</code> (Mock Engine); <code>fd:txn</code>, <code>fd:run</code>, <code>fd:timers</code>, <code>fd:events</code> (Runner).</li>
+<li>Size check before launch: a session's keys are a few KB; the duplicate keys are the bulk (one per message, 24 h).</li>
+</ul>
+</div></section>
+
+<!-- ======================================================= EXISTING: RABBITMQ -->
+<section class="tab" id="x-mq" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Existing in the Beckn mock's setup · required by FD</div>
+<h2>RabbitMQ</h2>
+<p class="lead">The queue behind the Beckn mock's <code>IQueueService</code>. FD copies that code and needs RabbitMQ in every deployed environment.</p>
+<div class="facts">
+<div><b>Today</b>Mock playground uses it when <code>RABBITMQ_URL</code> is set (its own compose runs <code>rabbitmq:3.13</code>); the repo's <code>docker-env</code> leaves it empty, so there it runs in memory</div>
+<div><b>How it queues</b>Durable direct exchange <code>job_exchange</code>, one durable queue per job type, a retry exchange and a <code>{queue}_dlq</code> dead-letter queue</div>
+<div><b>FD change</b>Set <code>RABBITMQ_URL</code> for FD; its own vhost</div>
+</div>
+<ul class="plain" style="margin-top:14px">
+<li><b>Why not in memory:</b> an in-memory queue loses pending callbacks on a restart and isn't shared between instances. A lost callback looks like a participant failure.</li>
+<li><b>Own vhost</b> (proposed <code>/fd</code>): the copied code uses fixed exchange names (<code>job_exchange</code>, <code>job_retry_exchange</code>), so a separate vhost keeps FD's queues from mixing with the mock's on a shared broker.</li>
+<li>Our request: the Flow Runner's <code>SEND_FD_MESSAGE</code> job for <code>on_application_confirm</code> (hop 7), consumed by the Outbound Worker. After 5 failed attempts it lands in <code>SEND_FD_MESSAGE_dlq</code>, and the step fails as NOT_DELIVERED.</li>
+</ul>
+</div></section>
+
+<!-- ======================================================= EXISTING: REGISTRY -->
+<section class="tab" id="x-reg" role="tabpanel" hidden><div class="wrap">
+<div class="kick">External · two new registrations</div>
+<h2>Registries</h2>
+<p class="lead">Two different registries are involved. Keep them apart.</p>
+<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Registry</th><th>Used today for</th><th>FD change</th></tr></thead><tbody>
+<tr><td>ONDC staging registry (<code>v2.0/lookup</code>)</td><td>Participants' keys, roles and URLs</td><td>FD Edge and the Outbound Worker look up keys and URLs. Two mock subscribers are registered.</td></tr>
+<tr><td>In-house registry (<code>IN_HOUSE_REGISTRY</code>)</td><td>UI Backend checks the login token here (<code>/admin/v3.0/token/verify</code>)</td><td>None</td></tr>
+</tbody></table></div>
+<h3>The two mock subscribers</h3>
+<div class="scroll"><table><thead><tr><th>Subscriber</th><th>Role</th><th>Subscriber / callback URL</th></tr></thead><tbody>
+<tr><td><code>mock-issuer.fd.workbench.example</code></td><td>DEPOSIT_ISSUER (N-02)</td><td><code>https://workbench.example/fd</code>. An investor app under test is told the session URL <code>…/fd/{sessionId}/v0.1</code>.</td></tr>
+<tr><td><code>mock-investor.fd.workbench.example</code></td><td>INVESTOR_APP (N-01)</td><td>Callback URL <code>https://workbench.example/fd/mock-investor/v0.1</code>: where an issuer under test sends callbacks and webhooks</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:8px">Private keys live in secrets, never in the database. Confirm with the registry team that the staging registry accepts FD's roles for these subscribers.</p>
+</div></section>
+
+<!-- ======================================================= EXISTING: NP PORTAL -->
+<section class="tab" id="x-np" role="tabpanel" hidden><div class="wrap">
+<div class="kick">External (ONDC) · changed</div>
+<h2>NP Portal</h2>
+<p class="lead">Where a participant declares what it has built. It already talks to the workbench today, in the other direction.</p>
+<div class="facts">
+<div><b>Today</b>NP Portal calls UI Backend's Portal Integration API at <code>/v1</code> (token auth, <code>PORTAL_API_TOKEN</code>, problem+json errors) to read workbench sessions and reports</div>
+<div><b>FD change in NP Portal</b>FD profile and scheme screens in spec shapes; a read API for the declaration; somewhere to show certificate status</div>
+</div>
+<h3>The two FD calls</h3>
+<div class="scroll"><table><thead><tr><th>Hop</th><th>Call (proposed)</th><th>Who calls whom</th></tr></thead><tbody>
+<tr><td><span class="hop">S3</span></td><td><code>GET /v1/fd/declarations/{subscriberId}</code> → Participant, Schemes, RateCards</td><td>Capability Intake → NP Portal (new direction)</td></tr>
+<tr><td><span class="hop">C2</span></td><td><code>POST /v1/fd/certificates</code> with id, status, verify link</td><td>Certification → NP Portal</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>A choice to settle with the NP Portal team</b> (already in the plan's "Still open"): C2 could instead follow today's pattern, NP Portal pulling certificate status from UI Backend's <code>/v1</code>. That needs no new NP Portal endpoint and reuses the token style already in place. S3 has to be a read from NP Portal either way.</p></div>
+</div></section>
+
+<!-- ======================================================= EXISTING: OBSERVABILITY -->
+<section class="tab" id="x-obs" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Existing · reused as is</div>
+<h2>Tracing, logs, metrics</h2>
+<p class="lead">FD uses what the other services use. It deliberately does not use the recorder service.</p>
+<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Piece</th><th>Today</th><th>FD</th></tr></thead><tbody>
+<tr><td>Jaeger + OpenTelemetry</td><td>Services load an <code>otelConfig</code> first; Jaeger runs in the compose stack</td><td>Same: a span per message with <code>transactionId</code>, so a journey is one trace</td></tr>
+<tr><td>Logs</td><td><code>@ondc/automation-logger</code> (pino)</td><td>Same, with <code>sessionId</code>, <code>runId</code>, <code>transactionId</code> on every line</td></tr>
+<tr><td>Metrics</td><td><code>prom-client</code>, <code>/metrics</code></td><td>Same: messages by action and layer result, queue depth, send retries, timer misses</td></tr>
+<tr><td><code>automation-recorder-service</code></td><td>Go gRPC consumer of Beckn audit events (<code>beckn.audit.v1</code>): updates the transaction cache, pushes logs, saves payloads best-effort, and drops events when its queue is full</td><td class="fail">Not used. Certification needs every message, so FD's Message Recorder writes through DB Service with retries instead.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<!-- ======================================================= UNCHANGED -->
+<section class="tab" id="x-same" role="tabpanel" hidden><div class="wrap">
+<div class="kick">Existing · not touched</div>
+<h2>What stays exactly as it is</h2>
+<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Component</th><th>Why it doesn't change</th></tr></thead><tbody>
+<tr><td>config-service, api-service per Beckn domain</td><td>FD has its own routes and validators from the FD spec; Beckn config isn't involved</td></tr>
+<tr><td>automation-mock-playground-service</td><td>FD copies three patterns from it (<code>src/queue/</code>, the <code>ServiceContainer</code>, <code>res-utils</code>). Copied, not imported, so the Beckn mock doesn't change and can't break</td></tr>
+<tr><td>report-service, report-pramaan</td><td>FD reports come from <code>fd_messages</code> and <code>fd_flow_runs</code> through Certification</td></tr>
+<tr><td>automation-recorder-service</td><td>Beckn audit only (see Tracing, logs, metrics)</td></tr>
+<tr><td>form-service, user-management, backoffice</td><td>Login and owner checks are reused through UI Backend as they are</td></tr>
+<tr><td>automation-specifications</td><td>Not used for FD; the FD spec ships in the Protocol Pack</td></tr>
+</tbody></table></div>
+</div></section>
+
+</main>
+
+<footer><div class="wrap">FD spec v0.1.2 · values and field names from <code>fd-swagger/swagger.json</code>. Proposed names (routes, Redis keys, files, NP Portal API) are ours and can change; spec names can't. <a href="https://claude.ai/artifact/468jik1dYWo9rGotr8ZCQz" target="_blank" rel="noopener">FD Workbench Plan</a> · <a href="https://claude.ai/artifact/Rv7oazXnAUKiXr8u2scp2B" target="_blank" rel="noopener">FD flow generator</a></div></footer>
+
+<script>
+(()=>{
+const tabs=[...document.querySelectorAll('.tabs button')],panes=[...document.querySelectorAll('section.tab')];
+function show(id,push){
+ if(!panes.some(p=>p.id===id))id='overview';
+ tabs.forEach(b=>{const on=b.dataset.t===id;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;});
+ panes.forEach(p=>p.hidden=p.id!==id);
+ if(push)history.replaceState(null,'','#'+id);
+}
+tabs.forEach(b=>b.addEventListener('click',()=>{show(b.dataset.t,true);window.scrollTo({top:document.querySelector('.tabs').offsetTop,behavior:'smooth'});}));
+document.querySelector('.tabs').addEventListener('keydown',e=>{
+ const i=tabs.findIndex(b=>b.getAttribute('aria-selected')==='true');
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();n.click();}
+});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1),false));
+show(location.hash.slice(1)||'overview',false);
+})();
+</script>
+</body>
+</html>

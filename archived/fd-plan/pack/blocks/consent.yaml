@@ -1,0 +1,10 @@
+# blocks/consent.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+CONSENT:
+  title: "Consent"
+  steps:
+    - action: consent.grant
+      expect: "ConsentState GRANTED, purpose ELIGIBILITY_CHECK, naming the issuer"
+    - action: consent.grant
+      expect: "ConsentState GRANTED, purpose DEPOSIT_BOOKING, naming the issuer"

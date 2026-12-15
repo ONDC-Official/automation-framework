@@ -1,0 +1,8 @@
+# blocks/svc_create.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+SVC_CREATE:
+  title: "Servicing request"
+  steps:
+    - action: servicing.request.create
+      expect: "requestType {type}"

@@ -1,0 +1,13 @@
+# blocks/grv_sla.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+GRV_SLA:
+  title: "Grievance escalates"
+  steps:
+    - action: grievance.raise
+      expect: "grievanceId"
+    - timer: "The grievance SLA passes"
+      expect: "step overdue"
+    - action: on_sla_escalation
+      expect: "escalation delivered"
+      sender: issuer

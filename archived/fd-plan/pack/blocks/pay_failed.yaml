@@ -1,0 +1,13 @@
+# blocks/pay_failed.yaml: reusable steps: the spec action and what must come back
+# EXPORTED from the flow generator (flowgen/index.html) by tests/build-pack.js; edit the tool, then rebuild.
+
+PAY_FAILED:
+  title: "Payment fails"
+  steps:
+    - action: payment.instruct
+      expect: "mode {pay}"
+    - tester: "The payment fails at the provider (test)"
+    - action: on_payment_status
+      expect: "PaymentState FAILED"
+    - action: payment.read
+      expect: "PaymentState FAILED; no refund raised (a failed payment is not a refund trigger)"
