@@ -1,5 +1,7 @@
 # FD on the workbench — development plan
 
+> **Pending [SEAM-CONTRACT v2](SEAM-CONTRACT.md) (draft, 15 Dec, not signed):** flow ids, the `FD_FLOWS` key and Redis DB, L3 handling (`validate` scripts), the UI entry shape, the declaration shape and hook H2's placement described here are v1. v2 changes them; this page is converted after sign-off (tracker P0-13).
+
 <!-- Exported 2026-12-15 from the published development plan. From now on this file is the source of truth. -->
 
 **Two tracks, merged separately.** Vidit's 12 PRs land in dependency order as he wrote them. Our flow-generator work

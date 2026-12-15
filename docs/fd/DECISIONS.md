@@ -27,9 +27,15 @@ disagree or are silent, record both quotes. Newest first within each table.
 | 1 | Generator package: own package `@ondc/fd-flowgen` (own repo) or inside `@ondc/fd-contract`? | Own package: separate merge, release and owner | Vidit + us |
 | 2 | Bases of 3 PRs: validation-compiler → `package`, api-service-generator → `npx-generator-10-april`, frontend → `main-org-backup`. Are these the deploying branches? | Ask repo owners | Vidit |
 | 3 | Who commits fixes our run found in his PRs? | He commits; we send patches as review comments | Vidit |
-| 4 | `vkycSequencing: EITHER` (new in 0.1.4): skeletons only test BEFORE/AFTER_FUNDING, so `EITHER` gets no video-KYC block | Generate both variants (the issuer may do either) | us; check guide |
+| 4 | `vkycSequencing` `EITHER` **and `NOT_REQUIRED`** (both already in 0.1.2: `archived/fd-swagger/swagger.json:6982–6988`; corrected 15 Dec, earlier text said `EITHER` was new in 0.1.4): skeletons only test BEFORE/AFTER_FUNDING (`skeletons.yaml:15,34`), so neither value gets a video-KYC block. Engine at `7014317`: `EITHER` is a video-KYC case (`issuer.ts:944`), `NOT_REQUIRED` sets `vkycRequired=false` (`issuer.ts:1394`) | `EITHER`: generate both variants. `NOT_REQUIRED`: no video-KYC block. Confirm against the guide (`/fd-spec-check`) | us; check guide |
 | 5 | Declaration checks: tool's `validate()` or the pack copy? | Tool's set; rate-card and amount checks not applicable | us |
 | 6 | Where do `fd-full/` scripts and the archived generator live so other developers get them? | Commit `archived/fd-plan` (without `node_modules`, `tests/out`) and `fd-full/` scripts (without `.build`, `logs`, `node_modules`) on our branch | user |
+| 7 | Seam contract v2 (draft, 15 Dec): adopt step scripts as `to_pwb.py` constants with expects as data, converted UI entries, DB 0 keys (`FD_SESSION`, `FD_FLOWS::<h12>`, `FD_DECL`), **flat declaration**, content-addressed ids, engine plan as the coverage authority, fixture schemes for investor apps | Adopt; evidence in SEAM-CONTRACT.md and the change register (E-4 proves the flat declaration) | Vidit + us (G0) |
+| 8 | Hook H2 placement: an `else if` beside the `PLAYGROUND-FLOW` branch in `getMockRunnerConfig` (before the DB 1 read), not inside his `isFdDomain` branch | Agree; precedent at `config-cache.ts:88–129` | Vidit |
+| 9 | Which upstream commit is the vendored `automation-fd-contract/` (`7014317`)? Byte-identical to snapshot `635544d`; version `0.0.0` | Record the upstream sha in this file | Vidit |
+| 10 | fd-gate: send `X-Pwb-Internal-Key` on the replay notice (`replay.go:190–200`); refuse mock-module calls when `PWB_INTERNAL_KEY` is unset outside local (`gate.go:96–97`) | Patch in beckn-plugins #21 | Vidit |
+| 11 | config-service has no lockfile, so `@ondc/automation-mock-runner ^1.3.56` floats; the mock locks 1.3.56 | Pin the same version in both | config-service owner |
+| 12 | Kill switch before a shared deploy (tracker D-5). The 15 Dec decision ("kept open") stands until changed here | Require it, or accept the risk in writing with a named approver | user |
 
 ## Open — later
 
@@ -48,3 +54,9 @@ disagree or are silent, record both quotes. Newest first within each table.
 |---|---|---|
 | 2026-12-15 | Archived generator: `golden.test.js`, `tool-checks.test.js 300 7` | Golden flows unchanged; all checks pass |
 | 2026-12-15 | Full local workbench, FD | `fd_booking` PASS; 12 of 13 fixed flows not yet run there |
+| 2026-12-15 | Pushed contract `automation-fd-contract/` (`7014317`) vs snapshot `635544d` | Identical: 61 files each, combined sha256 `a9758c53df79…586c`; no `diff -r` output |
+| 2026-12-15 | Contract suites at `7014317`: `vitest run`, `typecheck`, `build` | 20 files, 573 passed, 1 skipped; typecheck clean; cjs + esm built |
+| 2026-12-15 | Engine members the mock (`d0c2422`) and report (`68787ae`) call | All exported: 2/2 mock, 12/12 report |
+| 2026-12-15 | N1 spike: report `declarationOf` + `certificationScope` at `68787ae` with the engine at `7014317`, 6 golden declarations × 2 shapes | Nested: 5/6 planned BOOKING-only, no problem raised. Flat: 6/6 correct |
+| 2026-12-15 | Archived generator at `7014317`: golden, `tool-checks … 5000 7`, `tool-engine` | All passing |
+| 2026-12-15 | PR heads equal local `origin/feat/fd-workbench`: mock `d0c2422`, frontend `d84710df`, report `68787ae`, recorder `97183f9`, config `29f7113c`, db `517433b`, specifications `8e3d2d3`; beckn-plugins #21 head `78e800a` | Evidence in SEAM-CONTRACT v2 §0 is current |

@@ -50,7 +50,8 @@ Detail tables: `docs/fd/reference/` (request walk-through per scenario, storage,
 | `.claude/commands/fd-*.md` | the FD slash commands below | yes |
 | `archived/fd-plan/` | the **approved flow generator** (`flowgen/index.html`), its pack and tests — source for O1 | to commit (DECISIONS open #6) |
 | `archived/fd-swagger/` | FD spec 0.1.2 copy used by the archived tool | to commit |
-| `automation-beckn-plugins/`, `automation-fd-contract/`, `fd-harness/`, `fd-stack/`, `fd-protocol/`, `local-tooling/` | clones of Vidit's repos and the local FD build tools | no — clone per `FD-SETUP.md` |
+| `automation-fd-contract/` | `@ondc/fd-contract` source (the engine), shared as the contract baseline: commit `7014317`, version `0.0.0`, identical to the 20 Nov snapshot `635544d`; upstream commit not yet recorded (DECISIONS open #9) | yes, on `users/jainrisha/fd-plan-poc` |
+| `automation-beckn-plugins/`, `fd-harness/`, `fd-stack/`, `fd-protocol/`, `local-tooling/` | clones of Vidit's repos and the local FD build tools | no — clone per `FD-SETUP.md` |
 | `fd-full/` | scripts that run FD on the full local workbench (`build.sh`, `up.sh`, `run-all.sh`, compose files) | scripts to commit (not `.build/`, `logs/`, `node_modules/`) |
 | `fd-docs/` | sources of the published plan pages | no (local) |
 

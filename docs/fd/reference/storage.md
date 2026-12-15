@@ -2,6 +2,8 @@
 
 # Storage: where every FD schema, config and record lives
 
+> **Pending [SEAM-CONTRACT v2](../SEAM-CONTRACT.md) (draft, 15 Dec, not signed):** flow ids, the `FD_FLOWS` key and Redis DB, L3 handling (`validate` scripts), the UI entry shape, the declaration shape and hook H2's placement described here are v1. v2 changes them; this page is converted after sign-off (tracker P0-13).
+
 ## Chain from spec to services
 
 | Stage | Repo | What |

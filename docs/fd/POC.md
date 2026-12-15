@@ -1,5 +1,7 @@
 # FD POC — task list
 
+> **Pending [SEAM-CONTRACT v2](SEAM-CONTRACT.md) (draft, 15 Dec, not signed):** flow ids, the `FD_FLOWS` key and Redis DB, L3 handling (`validate` scripts), the UI entry shape, the declaration shape and hook H2's placement described here are v1. v2 changes them; this page is converted after sign-off (tracker P0-13).
+
 **What the POC proves:** on the full local workbench, a participant's declaration produces its own flow list
 (two declarations → two different lists), a generated booking flow runs end to end against an independent FD
 participant (fd-harness) **in both roles** and the report judges it, while Beckn output is unchanged. All of it built
