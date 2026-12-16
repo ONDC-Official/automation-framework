@@ -17,10 +17,21 @@
         "default": "./dist/cjs/index.js"
       }
     },
+    "./flowgen": {
+      "import": {
+        "types": "./dist/esm/flowgen/index.d.ts",
+        "default": "./dist/esm/flowgen/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/flowgen/index.d.ts",
+        "default": "./dist/cjs/flowgen/index.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "pack",
     "README.md"
   ],
   "engines": {
@@ -30,7 +41,8 @@
     "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.build.json && tsc -p tsconfig.cjs.json && node scripts/mark-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:pack": "node scripts/build-pack.mjs"
   },
   "license": "ISC",
   "private": true,
