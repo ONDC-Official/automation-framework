@@ -1,0 +1,8 @@
+# blocks/check_no_vkyc.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+CHECK_NO_VKYC:
+  title: "Check: no video KYC"
+  steps:
+    - check: eligibility_check returned vkycRequired false, and no on_action_required COMPLETE_VKYC was sent
+      expect: video KYC waived

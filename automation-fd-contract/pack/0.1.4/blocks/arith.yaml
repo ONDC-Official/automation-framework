@@ -1,0 +1,11 @@
+# blocks/arith.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+ARITH:
+  title: Quote arithmetic
+  steps:
+    - action: quote_request
+      expect: "payout {pf}: effectiveYield and projectedMaturityAmount equal the spec's normative computation (Compounding) on the scheme's declared basis"
+      inputs:
+        schemeId: "{scheme}"
+        payoutFrequency: "{pf}"

@@ -1,0 +1,8 @@
+# blocks/account.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+ACCOUNT:
+  title: Funding account
+  steps:
+    - action: account_link
+      expect: fundingAccount linked; new application version

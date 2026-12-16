@@ -1,0 +1,11 @@
+# blocks/app_sla.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+APP_SLA:
+  title: Application overruns its window
+  steps:
+    - timer: The PARTY_PENDING window (24 hours) passes with no party_submit (test value)
+      expect: state overruns its SLA
+    - action: on_sla_escalation
+      expect: escalation for the application, naming the obliged party and the breached window
+      side: ISS

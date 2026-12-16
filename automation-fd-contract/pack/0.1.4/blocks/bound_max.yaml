@@ -1,0 +1,11 @@
+# blocks/bound_max.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+BOUND_MAX:
+  title: Maximum amount
+  steps:
+    - action: quote_request
+      expect: "amountBounds.max: quote returned"
+    - action: quote_request
+      expect: "just above amountBounds.max: PRODUCT error, reason AMOUNT_OUT_OF_BOUNDS"
+      raw: true

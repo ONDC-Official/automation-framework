@@ -1,0 +1,13 @@
+# blocks/cancel.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+CANCEL:
+  title: Cancel, refund
+  steps:
+    - action: application_cancel
+      expect: cancelled before valueDate; ApplicationState REFUND_PENDING
+    - action: on_refund_status
+      expect: trigger INVESTOR_CANCELLATION; RefundState COMPLETED; ApplicationState REFUNDED
+      inputs:
+        refundTrigger: INVESTOR_CANCELLATION
+        refundState: COMPLETED

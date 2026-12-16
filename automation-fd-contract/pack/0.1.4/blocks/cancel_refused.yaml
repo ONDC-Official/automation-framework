@@ -1,0 +1,11 @@
+# blocks/cancel_refused.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+CANCEL_REFUSED:
+  title: Cancel refused
+  steps:
+    - action: application_cancel
+      expect: "typed error: same-day cancellation is not permitted on {scheme}"
+      raw: true
+      scenario:
+        expectRefusal: ANY
