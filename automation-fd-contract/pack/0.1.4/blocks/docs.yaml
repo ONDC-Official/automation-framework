@@ -1,0 +1,10 @@
+# blocks/docs.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+DOCS:
+  title: Documents
+  steps:
+    - action: document_list
+      expect: documents for the deposit
+    - action: document_read
+      expect: the document

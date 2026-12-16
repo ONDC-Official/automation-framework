@@ -1,0 +1,17 @@
+# blocks/elig_after_fund.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+ELIG_AFTER_FUND:
+  title: Not eligible after funding, refund
+  steps:
+    - setup: After funding, the investor is found not eligible for the quoted customer category (a binding condition fails)
+      expect: "{forcer}"
+    - action: on_application_state_change
+      expect: ApplicationState REFUND_PENDING
+      inputs:
+        state: REFUND_PENDING
+    - action: on_refund_status
+      expect: trigger ELIGIBILITY_REJECTED_AFTER_FUNDING; RefundState COMPLETED, to the source account; ApplicationState REFUNDED
+      inputs:
+        refundTrigger: ELIGIBILITY_REJECTED_AFTER_FUNDING
+        refundState: COMPLETED

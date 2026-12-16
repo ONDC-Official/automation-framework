@@ -1,0 +1,13 @@
+# blocks/digest.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+DIGEST:
+  title: Quote digest mismatch
+  steps:
+    - action: application_confirm
+      expect: "FD-PRODUCT-0011 QUOTE_DIGEST_MISMATCH, class PRODUCT: the terms are not the quoted ones, so nothing is booked"
+      label: quoteDigest of different terms
+      raw: true
+      scenario:
+        wrongDigest: true
+        expectError: FD-PRODUCT-0011

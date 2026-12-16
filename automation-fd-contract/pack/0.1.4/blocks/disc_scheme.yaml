@@ -1,0 +1,14 @@
+# blocks/disc_scheme.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+DISC_SCHEME:
+  title: Read one scheme
+  steps:
+    - action: discovery_scheme_read
+      expect: "{scheme} equals the declaration: {schx}"
+      inputs:
+        schemeId: "{scheme}"
+    - action: discovery_ratecard_read
+      expect: "{scheme}'s rate card"
+      inputs:
+        schemeId: "{scheme}"
