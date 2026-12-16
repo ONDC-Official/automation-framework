@@ -1,0 +1,8 @@
+# blocks/party.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+PARTY:
+  title: Party details
+  steps:
+    - action: party_submit
+      expect: ApplicationState KYC_PENDING

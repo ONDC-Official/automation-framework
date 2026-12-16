@@ -1,0 +1,18 @@
+# blocks/redeliver.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+REDELIVER:
+  title: Redelivered webhooks
+  steps:
+    - action: on_payment_status
+      expect: one payment recorded; the original Ack replayed
+      label: ×5 concurrently, the same messageId as above
+      scenario:
+        retry: true
+        deliveries: 5
+    - action: on_deposit_booked
+      expect: one deposit, one portfolio row, one notification; the original Ack replayed
+      label: ×5 concurrently, the same messageId as above
+      scenario:
+        retry: true
+        deliveries: 5

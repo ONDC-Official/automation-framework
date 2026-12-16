@@ -1,0 +1,18 @@
+# blocks/renewal.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+RENEWAL:
+  title: Renew at maturity
+  steps:
+    - timer: Test clock moves to the maturity date
+      expect: deposit matures
+    - action: on_lifecycle_event
+      expect: eventType MATURITY_DUE
+      inputs:
+        eventType: MATURITY_DUE
+    - action: on_lifecycle_event
+      expect: eventType RENEWED; new depositId with parentDepositId
+      inputs:
+        eventType: RENEWED
+    - action: deposit_read
+      expect: new deposit; principal per {mo}

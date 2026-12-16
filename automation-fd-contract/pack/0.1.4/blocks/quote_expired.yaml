@@ -1,0 +1,16 @@
+# blocks/quote_expired.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+QUOTE_EXPIRED:
+  title: Quote expires
+  steps:
+    - timer: Quote passes validTill (short test validity)
+      expect: quote expired
+    - action: application_confirm
+      expect: FD-PRODUCT-0007 QUOTE_EXPIRED; the application is retained
+      scenario:
+        expectError: FD-PRODUCT-0007
+    - action: quote_request
+      expect: new quote carrying previousQuoteId
+      inputs:
+        requote: true

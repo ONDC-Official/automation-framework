@@ -1,0 +1,10 @@
+# blocks/quote.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+QUOTE:
+  title: Quote
+  steps:
+    - action: quote_request
+      expect: quote on {scheme}{amt}; interestRate equals the rate card
+      inputs:
+        schemeId: "{scheme}"

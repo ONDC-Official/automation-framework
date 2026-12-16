@@ -1,0 +1,12 @@
+# blocks/resume.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+RESUME:
+  title: Stall and resume
+  steps:
+    - timer: Investor stops; the stall timer passes
+      expect: application stalls
+    - action: application_read
+      expect: last state retained
+    - action: application_resume
+      expect: application continues from its last state

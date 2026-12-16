@@ -1,0 +1,17 @@
+# blocks/pay_failed.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+PAY_FAILED:
+  title: Payment fails
+  steps:
+    - action: payment_instruct
+      expect: mode {pay}
+      inputs:
+        paymentMode: "{pay}"
+    - page: The payment fails at the provider (test)
+    - action: on_payment_status
+      expect: PaymentState FAILED
+      inputs:
+        paymentState: FAILED
+    - action: payment_read
+      expect: PaymentState FAILED; no refund raised (a failed payment is not a refund trigger)
