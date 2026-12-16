@@ -23,3 +23,4 @@ export { createEngine } from "./engine/engine.js";
 export * from "./scenarios.js";
 export * from "./spec-diff.js";
 export * from "./sla.js";
+export * as flowgen from "./flowgen/index.js";
