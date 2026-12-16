@@ -72,7 +72,7 @@ describe("the booking journey, two-sided: the workbench as issuer, an engine as 
     expect(Object.values(pair.app.state.applications)[0]).toMatchObject({ state: "BOOKED", version: 6 });
   });
 
-  it("prices the GENERAL bucket, and scales the reference maturity amount to the principal", async () => {
+  it("prices the GENERAL bucket, with the maturity amount by the normative computation (Compounding)", async () => {
     const pair = await Pair.create();
     const x = await pair.request("quote_request", {
       userInputs: {
@@ -91,7 +91,7 @@ describe("the booking journey, two-sided: the workbench as issuer, an engine as 
       interestRate: { value: "7.50" },
       effectiveYield: { value: "7.71" },
       requestedAmount: { amount: "250000.00" },
-      projectedMaturityAmount: { amount: "269283.95" },
+      projectedMaturityAmount: { amount: "269283.96" },
       projectedMaturityDate: "2027-09-18",
     });
   });

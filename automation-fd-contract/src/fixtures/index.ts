@@ -74,6 +74,8 @@ export interface IssuerDeskFixture {
   /** How long a payment instruction may sit in PENDING (`pendingUntil`). */
   pendingWindow: string;
   realisationCutOff: string;
+  /** The issuer's declared `fieldConstraints` (from the session's declaration): it refuses a value outside one. */
+  fieldConstraints?: JsonObject[];
 }
 
 export interface FdFixtures {

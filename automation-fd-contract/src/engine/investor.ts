@@ -21,7 +21,7 @@ import {
   TERMINAL_STATES,
   WITHDRAWAL_OUTCOME,
 } from "./application.js";
-import {
+import { refusalMatches,
   contextOf,
   correlationOf,
   EngineError,
@@ -34,12 +34,16 @@ import {
   patchLedger,
   transactionIdFor,
   type Kit,
+  refusalExpectation,
 } from "./kit.js";
-import { moneyEqual } from "./money.js";
+import { fromPaise, moneyEqual, toPaise } from "./money.js";
 import type { JourneyRule } from "./rules.js";
 import { bodyHash, type Endpoint, type FdState, type MessageRecord } from "./state.js";
-import { addDuration, durationMs, istTimestamp } from "./time.js";
+import { addDays, addDuration, addTenure, durationMs, istDate, istTimestamp } from "./time.js";
 import type { DraftRequest, Inbound, Json } from "./types.js";
+import { effectiveYield, runInterest, type CompoundingBasis } from "./interest.js";
+import { breakFieldLimit, type FieldConstraint } from "./field-limits.js";
+import { investorServicingDraft } from "./servicing.js";
 
 const MIN_QUOTE_VALIDITY_MS = 30 * 60 * 1000;
 
@@ -198,7 +202,7 @@ export async function investorObserve(kit: Kit, stateIn: FdState, route: FdRoute
     const code = isRecord(errorObject) ? errorObject.code : undefined;
     if (!request) return;
     if (request.expectError) {
-      if (code !== request.expectError) find("issuer.expected-refusal", `${request.action} was sent to be refused with ${request.expectError}; the issuer refused it with ${String(code)}`, { errorCode: request.expectError, fieldPath: `${where}/code` });
+      if (!refusalMatches(request.expectError, errorObject)) find("issuer.expected-refusal", `${request.action} was sent to be refused with ${request.expectError}; the issuer refused it with ${String(code)}`, { errorCode: request.expectError, fieldPath: `${where}/code` });
     } else if (!explainedRefusal(code, errorObject, request)) {
       find("issuer.unexpected-refusal", `the issuer refused a correct ${request.action} with ${String(code)}: ${String(errorObject?.message ?? "")}`, { fieldPath: `${where}/code` });
     }
@@ -470,15 +474,24 @@ export async function investorObserve(kit: Kit, stateIn: FdState, route: FdRoute
 
   function judgeStateChange(application: Json, before: ApplicationRecord | undefined): void {
     const ptr = "/message/application";
-    if (before && TERMINAL_STATES.includes(before.state) && application.state !== before.state && Number(application.version) > before.version) {
+    // BOOKED → REFUND_PENDING is a cancellation after booking (sameDayCancellationAfterBooking).
+    const lateCancel = before?.state === "BOOKED" && application.state === "REFUND_PENDING";
+    if (before && TERMINAL_STATES.includes(before.state) && !lateCancel && application.state !== before.state && Number(application.version) > before.version) {
       find("issuer.state-change", `application ${String(application.applicationId)} was ${before.state}, a terminal state; it cannot move to ${String(application.state)}`, { fieldPath: `${ptr}/state` });
     }
     if (application.state === "REJECTED") {
       if (!isRecord(application.rejection)) {
         find("issuer.state-change", "a REJECTED application carries no rejection: it must carry a coded reason (FD-ERR-04)", { fieldPath: `${ptr}/rejection` });
       } else {
-        for (const problem of kit.catalogue.errorProblems(application.rejection)) find("issuer.state-change", `the rejection: ${problem}`, { fieldPath: `${ptr}/rejection` });
-        if (typeof application.rejection.reason !== "string") find("issuer.state-change", "the rejection names no reason from the governed RejectionReason enum (FD-ERR-04)", { fieldPath: `${ptr}/rejection/reason` });
+        // After an eligibility BLOCKED: the reason matches a disclosed blockReason; an undisclosed
+        // block may name none ("some blocks cannot lawfully be explained"), and then has no code to carry.
+        const blocked = isRecord(application.eligibility) && application.eligibility.status === "BLOCKED" ? application.eligibility : undefined;
+        const undisclosed = blocked !== undefined && typeof blocked.blockReason !== "string" && application.rejection.reason === undefined;
+        for (const problem of kit.catalogue.errorProblems(application.rejection))
+          if (!(undisclosed && /is not a registered code/.test(problem))) find("issuer.state-change", `the rejection: ${problem}`, { fieldPath: `${ptr}/rejection` });
+        if (typeof application.rejection.reason !== "string" && !undisclosed) find("issuer.state-change", "the rejection names no reason from the governed RejectionReason enum (FD-ERR-04)", { fieldPath: `${ptr}/rejection/reason` });
+        if (blocked && typeof blocked.blockReason === "string" && application.rejection.reason !== blocked.blockReason)
+          find("issuer.state-change", `the application was BLOCKED for ${blocked.blockReason}, but the rejection's reason is ${String(application.rejection.reason)}`, { fieldPath: `${ptr}/rejection/reason` });
       }
     } else if (application.rejection !== undefined) {
       find("issuer.state-change", `a rejection is present on an application that is ${String(application.state)}, not REJECTED`, { fieldPath: `${ptr}/rejection` });
@@ -568,6 +581,47 @@ export async function investorObserve(kit: Kit, stateIn: FdState, route: FdRoute
     }
   }
 
+  /**
+   * The quote's figures against the spec's normative computation (Compounding), on the scheme's
+   * basis as the workbench holds it: effectiveYield, and projectedMaturityAmount for a value date
+   * that puts maturity on projectedMaturityDate (the quote does not state its value date).
+   */
+  function judgeArithmetic(quote: Json, ptr: string): void {
+    const scheme = kit.fixtures.schemes.find((s) => s.schemeId === quote.schemeId) as Json | undefined;
+    const basis = scheme?.compounding as CompoundingBasis | undefined;
+    const rate = quote.interestRate?.value;
+    if (!basis?.frequency || typeof rate !== "string" || typeof quote.payoutFrequency !== "string") return;
+    const pf = quote.payoutFrequency as string;
+    let want: string;
+    try {
+      want = effectiveYield(rate, basis, pf);
+    } catch {
+      return;
+    }
+    if (Number(quote.effectiveYield?.value) !== Number(want))
+      find("quote.arithmetic", `effectiveYield ${String(quote.effectiveYield?.value)} is not ${want}, the yield of ${rate} % ${pf === "CUMULATIVE" ? `compounded ${basis.frequency}` : "paid out"}`, { fieldPath: `${ptr}/effectiveYield` });
+    const maturityDate = String(quote.projectedMaturityDate);
+    const from = istDate(new Date(Date.parse(String(quote.validFrom))));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(maturityDate) || !isRecord(quote.tenure) || !isRecord(quote.requestedAmount)) return;
+    const candidates: string[] = [];
+    for (let k = -1; k <= 10; k++) {
+      const vd = addDays(from, k);
+      if (addTenure(vd, quote.tenure as { duration: number; unit: string }) === maturityDate) candidates.push(vd);
+    }
+    if (!candidates.length) return;
+    let principal: bigint;
+    try {
+      principal = toPaise(String(quote.requestedAmount.amount));
+    } catch {
+      return;
+    }
+    const sums = candidates.map((vd) => fromPaise(runInterest(principal, rate, basis, pf, vd, maturityDate).maturity));
+    if (!sums.some((m) => moneyEqual(quote.projectedMaturityAmount, { amount: m, currency: "INR", minorUnits: 2 })))
+      find("quote.arithmetic", `projectedMaturityAmount ${String(quote.projectedMaturityAmount?.amount)} is not the normative ${sums[0]} (${basis.frequency}, ${basis.dayCountConvention}, ${basis.roundingRule}, value date ${candidates[0]})`, {
+        fieldPath: `${ptr}/projectedMaturityAmount`,
+      });
+  }
+
   async function judgeQuote(req: MessageRecord, quote: Json): Promise<void> {
     if (!isRecord(quote)) return; // the schema reports it
     const ptr = "/message/quote";
@@ -610,6 +664,7 @@ export async function investorObserve(kit: Kit, stateIn: FdState, route: FdRoute
     if (!moneyEqual(quote.requestedAmount, terms.principal)) find("quote.terms", "requestedAmount is not the principal requested", { fieldPath: `${ptr}/requestedAmount` });
     if (!jsonEqual(quote.tenure, terms.tenure)) find("quote.terms", "the tenure is not the one requested", { fieldPath: `${ptr}/tenure` });
     if (quote.payoutFrequency !== terms.payoutFrequency) find("quote.terms", "the payout frequency is not the one requested", { fieldPath: `${ptr}/payoutFrequency` });
+    judgeArithmetic(quote, ptr);
     const prior = state.quotes[String(quote.quoteId)];
     if (prior && !jsonEqual(prior.quote, quote)) {
       find("quote.terms", `quoteId ${String(quote.quoteId)} was already issued with different terms; a quoteId is never reused`, { fieldPath: `${ptr}/quoteId` });
@@ -753,6 +808,9 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
   let state = stateIn;
   const inputs = req.userInputs ?? {};
   const scenario = req.scenario ?? {};
+  // A step sent to be refused for want of consent goes without one: a consent id never granted.
+  const noConsent = /CONSENT/.test(String(refusalExpectation(scenario.expectRefusal) ?? ""));
+  const consentOr = (id: string | undefined, what: string): string => id ?? (noConsent ? kit.mint("CNS") : needs<string>(undefined, what, route.action));
   const toIndex = route.callee === "INDEX";
   let bpp: Endpoint | null = null;
   if (toIndex) {
@@ -822,6 +880,7 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
     case "quote_request": {
       const selection = { ...fixtures.selection, ...((inputs.selection as Json) ?? {}) };
       const depositTerms = structuredClone((inputs.depositTerms as Json) ?? selection.depositTerms);
+      if (typeof inputs.payoutFrequency === "string" && depositTerms) depositTerms.payoutFrequency = inputs.payoutFrequency;
       message = { schemeId: (inputs.schemeId as string | undefined) ?? selection.schemeId, depositTerms };
       const category = (inputs.customerCategory as string | undefined) ?? selection.customerCategory;
       if (category) message.customerCategory = category;
@@ -889,7 +948,7 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
             principal: structuredClone(qq.requestedAmount),
             tenure: structuredClone(qq.tenure),
             payoutFrequency: qq.payoutFrequency,
-            maturityInstruction: structuredClone((selection.depositTerms as Json).maturityInstruction),
+            maturityInstruction: structuredClone((inputs.maturityInstruction as Json) ?? (selection.depositTerms as Json).maturityInstruction),
           },
           consents: [],
           createdAt: kit.timestamp(),
@@ -901,7 +960,7 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
     }
     case "eligibility_check":
       correlation = guarded();
-      message = { consentId: needs(consentFor(state, "ELIGIBILITY_CHECK"), "no ELIGIBILITY_CHECK consent was granted", route.action), identifiers: structuredClone(fixtures.identifiers) };
+      message = { consentId: consentOr(consentFor(state, "ELIGIBILITY_CHECK"), "no ELIGIBILITY_CHECK consent was granted"), identifiers: structuredClone(fixtures.identifiers) };
       break;
     case "party_submit": {
       correlation = guarded();
@@ -925,7 +984,7 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
       message = {
         partyId: (fixtures.holder as Json).partyId,
         method: (inputs.method as string | undefined) ?? "ISSUER_HOSTED",
-        consentId: needs(consentFor(state, "KYC"), "no KYC consent was granted", route.action),
+        consentId: consentOr(consentFor(state, "KYC"), "no KYC consent was granted"),
         redirectUrl: `${kit.self.subscriberUri.replace(/\/$/, "")}/kyc/return`,
       };
       if (inputs.vkycRequested === true) message.vkycRequested = true;
@@ -1018,7 +1077,7 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
       const selection = fixtures.selection;
       pathParams = { issuerSubscriberId: (bpp as Endpoint).subscriberId };
       message = {
-        consentId: needs(consentFor(state, "KYC") ?? consentFor(state, "ELIGIBILITY_CHECK"), "no KYC or ELIGIBILITY_CHECK consent was granted", route.action),
+        consentId: consentOr(consentFor(state, "KYC") ?? consentFor(state, "ELIGIBILITY_CHECK"), "no KYC or ELIGIBILITY_CHECK consent was granted"),
         identifiers: structuredClone(fixtures.identifiers),
         schemeId: selection.schemeId,
         contemplatedAmount: structuredClone((selection.depositTerms as Json).principal),
@@ -1032,11 +1091,20 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
       pathParams = { applicationId: needs((inputs.applicationId as string | undefined) ?? app?.applicationId, "no application has been created", route.action) };
       correlation = { applicationId: pathParams.applicationId };
       break;
+    case "application_resume": {
+      // The resumeToken the issuer put on the application, exchanged for its state and next step.
+      const held = needs(app, "no application has been created", route.action);
+      pathParams = { applicationId: held.applicationId };
+      correlation = { applicationId: held.applicationId };
+      message = { resumeToken: needs((inputs.resumeToken as string | undefined) ?? ((held.snapshot as Json)?.resumeToken as string | undefined), "the application carries no resumeToken", route.action) };
+      break;
+    }
     case "deposit_read":
     case "deposit_events_read":
     case "deposit_accrual_read":
     case "document_list":
-      pathParams = { depositId: needs((inputs.depositId as string | undefined) ?? app?.depositId ?? Object.keys(state.deposits).pop(), "no deposit is held", route.action) };
+      // A read sent to an undeclared group is refused whatever it names: no deposit is needed.
+      pathParams = { depositId: needs((inputs.depositId as string | undefined) ?? app?.depositId ?? Object.keys(state.deposits).pop() ?? (scenario.undeclaredGroup ? "FD-NOT-HELD" : undefined), "no deposit is held", route.action) };
       correlation = { depositId: pathParams.depositId };
       break;
     case "quote_read":
@@ -1052,9 +1120,27 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
     case "discovery_capability_read":
       pathParams = { subscriberId: (inputs.subscriberId as string | undefined) ?? (bpp as Endpoint | null)?.subscriberId ?? kit.fixtures.homeIssuer };
       break;
+    case "servicing_request_preview":
+    case "servicing_request_create":
+    case "servicing_request_read":
+    case "document_read":
+    case "grievance_raise":
+    case "grievance_update":
+    case "grievance_read": {
+      const d = investorServicingDraft(kit, state, route.action, inputs);
+      state = d.state;
+      message = d.message;
+      pathParams = d.pathParams;
+      correlation = d.correlation;
+      break;
+    }
     default:
       throw new EngineError(`${route.action} is not drafted by this engine version`);
   }
+
+  // A step sent to break a declared field constraint (scenario.fieldLimit, the constraint itself).
+  if (isRecord(scenario.fieldLimit) && !breakFieldLimit(message, scenario.fieldLimit as unknown as FieldConstraint))
+    throw new EngineError(`${route.action} carries no ${String(scenario.fieldLimit.field)} to break`);
 
   const ends = { bap: kit.self, bpp: toIndex && route.action === "discovery_schemes_query" && !bpp ? null : bpp };
   const context = newContext(kit, route.action, ends, transactionId);

@@ -176,6 +176,13 @@ function readCodes(doc: SpecDocument, rules: ErrorSchemaRules): Map<string, Cata
 const OPTIONAL_STRINGS = ["reason", "retryAfter", "remedy", "reference", "fieldPath"] as const;
 const ISO_DURATION = /^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/;
 
+/**
+ * Reasons the spec requires a refusal to carry but registers no code for: the eligibility block
+ * reasons (a REJECTED after BLOCKED), CONSENT_ABSENT_OR_EXPIRED (x-fd-precondition) and
+ * WITHIN_LOCK_IN (a withdrawal inside minimumHoldingPeriod).
+ */
+const BLOCK_REASONS = ["RELATIONSHIP_FROZEN", "RELATIONSHIP_DORMANT", "CHANNEL_NOT_PERMITTED", "CONSENT_ABSENT_OR_EXPIRED", "WITHIN_LOCK_IN"];
+
 function errorProblemsFor(rules: ErrorSchemaRules, entries: Map<string, CatalogueEntry>, error: unknown): string[] {
   if (!isRecord(error)) return ["the error is not an object"];
   const p: string[] = [];
@@ -201,8 +208,11 @@ function errorProblemsFor(rules: ErrorSchemaRules, entries: Map<string, Catalogu
   }
   if (typeof error.code === "string" && rules.codePattern.test(error.code)) {
     const entry = entries.get(error.code);
-    if (!entry) p.push(`code ${error.code} is not a registered code`);
-    else {
+    // Spec gap: a reason the spec requires but registers no code for cannot carry a registered code.
+    const uncoded = typeof error.reason === "string" && BLOCK_REASONS.includes(error.reason) && ![...entries.values()].some((e) => e.reason === error.reason);
+    if (!entry) {
+      if (!uncoded) p.push(`code ${error.code} is not a registered code`);
+    } else {
       if (error.class !== entry.class) p.push(`code ${entry.code} is class ${entry.class}, not ${String(error.class)}`);
       if (error.reason !== entry.reason) p.push(`code ${entry.code} has reason ${entry.reason}, not ${String(error.reason)}`);
       if (error.retryable !== entry.retryable) p.push(`code ${entry.code} is retryable: ${entry.retryable}`);

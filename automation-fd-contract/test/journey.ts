@@ -77,7 +77,7 @@ export interface Exchange {
   participantFindings: Finding[];
 }
 
-function inboundFor(action: string, draft: DraftResult): Inbound {
+export function inboundFor(action: string, draft: DraftResult): Inbound {
   const route = ROUTES.get(action);
   const inbound: Inbound = { body: draft.body, action, method: route.method, pathParams: draft.pathParams };
   if (draft.httpStatus !== undefined) inbound.httpStatus = draft.httpStatus;
@@ -94,6 +94,7 @@ export function expectSchemaValid(action: string, body: Json, leg: "request" | "
 export interface PairOptions {
   clock?: Clock;
   issuerFixtures?: EngineConfig["fixtures"];
+  appFixtures?: EngineConfig["fixtures"];
   appKeyLookup?: EngineConfig["keyLookup"];
 }
 
@@ -136,6 +137,7 @@ export class Pair {
       clock: clock.now,
       uuid,
       counterparty: BANK,
+      ...(opts.appFixtures ? { fixtures: opts.appFixtures } : {}),
       keyLookup:
         opts.appKeyLookup ??
         (async (subscriberId, uniqueKeyId) => {

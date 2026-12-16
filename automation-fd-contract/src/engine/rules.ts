@@ -18,6 +18,10 @@ export const JOURNEY_RULES = {
   },
   "idempotency.message-id-reused": { text: "A repeated message_id carries the same body; anything else is not a replay (FD-PWB-0004).", requirements: ["DP-13"] },
   // ── the workbench as issuer or index, judging the investor app ────────────
+  "journey.servicing": {
+    text: "A servicing request is one the deposit's scheme declares (servicingActionsSupported), in a declared action group, a withdrawal outside the minimum holding period and citing a preview the issuer issued.",
+    requirements: [],
+  },
   "journey.sequence": { text: "The action is permitted in the application's current state (DP-4: actions may be optional, sequence is not).", requirements: ["DP-4"] },
   "journey.correlation": {
     text: "The correlation chain is consistent: each id agrees with the path and the body, a request names its application's current quote, and a callback names the application of the request it answers.",
@@ -42,9 +46,17 @@ export const JOURNEY_RULES = {
   "journey.nomination": { text: "A nomination keeps the scheme's declared limits (FD-PROTOCOL-0013 to 0019).", requirements: [] },
   "journey.quote-request": { text: "A quote request names a scheme, a rate bucket and an amount the issuer offers.", requirements: [] },
   "journey.forced-refusal": { text: "The step's scenario directs the workbench to refuse this request.", requirements: [] },
+  "journey.expected-request": {
+    text: "The request is the one the flow asks for: the fields the step's scenario names (expectRequest) carry the values the participant declared it would send, such as the flow's scheme or KYC method.",
+    requirements: [],
+  },
   "journey.correction": {
     text: "A party_submit that answers an issuer-raised ActionRequired says isCorrection: true, so the application is corrected rather than restarted; one with no action open does not.",
     requirements: ["FD-STA-01"],
+  },
+  "app.expected-refusal": {
+    text: "A message the workbench sent to be refused (scenario.expectRefusal: a code, reason, class or ANY) is refused by the participant, with an error that matches.",
+    requirements: [],
   },
   "app.acknowledgement": {
     text: "The investor app acknowledges every correct callback and webhook the workbench delivers, echoing its context (Ack).",
@@ -76,6 +88,10 @@ export const JOURNEY_RULES = {
   "quote.issuer": { text: "The quote's issuerSubscriberId and signatureKeyId name the issuer that answered.", requirements: [] },
   "quote.validity-window": { text: "validTill is at least 30 minutes after validFrom.", requirements: [] },
   "quote.terms": { text: "The quote prices the scheme, principal, tenure and payout frequency that were requested.", requirements: [] },
+  "quote.arithmetic": {
+    text: "The quote's effectiveYield and projectedMaturityAmount are the spec's normative computation (Compounding) on the scheme's basis: per-period interest on the day count, rounded to paisa per period.",
+    requirements: [],
+  },
   "payment.amount": { text: "A payment instruction's amount equals the quoted principal exactly.", requirements: [] },
   "issuer.kyc-standing": {
     text: "kyc_status_read's KycStanding names the issuer that answered, gives retryAfter only with kycRecord UNDETERMINED, and states vkycRequired exactly when the request named a scheme to evaluate it against.",
