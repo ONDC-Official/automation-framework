@@ -30,11 +30,30 @@ export const WORKBENCH_CODES = {
   OBJECT_UNKNOWN: "FD-PWB-0005",
   /** A journey rule with no registered code: out of sequence, a missing consent, an unpriced bucket… */
   JOURNEY_REFUSED: "FD-PWB-0040",
+  /** REJECTED after an eligibility BLOCKED: the spec registers no code for the block reasons. */
+  ELIGIBILITY_BLOCKED: "FD-PWB-0041",
+  /** No GRANTED consent for the request (x-fd-precondition): the spec registers no CONSENT code. */
+  CONSENT_REFUSED: "FD-PWB-0042",
+  /** A value outside the issuer's declared fieldConstraints: the spec registers no code for it. */
+  FIELD_LIMIT: "FD-PWB-0043",
+  /** A withdrawal inside the minimum holding period: the spec registers no WITHIN_LOCK_IN code. */
+  WITHIN_LOCK_IN: "FD-PWB-0044",
 } as const;
+
+/** Workbench codes that are not the default PROTOCOL / FIELD_CONSTRAINT_VIOLATED shape. */
+const WORKBENCH_CODE_SHAPES: Record<string, { class: string; reason: string }> = {
+  "FD-PWB-0042": { class: "CONSENT", reason: "CONSENT_ABSENT_OR_EXPIRED" },
+  "FD-PWB-0044": { class: "SERVICING", reason: "WITHIN_LOCK_IN" },
+  // FD-PWB-0043 (a declared field constraint) keeps the default shape: PROTOCOL, FIELD_CONSTRAINT_VIOLATED.
+};
 
 const WORKBENCH_CODE_NAMES: Record<string, string> = {
   [WORKBENCH_CODES.OBJECT_UNKNOWN]: "OBJECT_UNKNOWN",
   [WORKBENCH_CODES.JOURNEY_REFUSED]: "JOURNEY_REFUSED",
+  [WORKBENCH_CODES.ELIGIBILITY_BLOCKED]: "ELIGIBILITY_BLOCKED",
+  [WORKBENCH_CODES.CONSENT_REFUSED]: "CONSENT_REFUSED",
+  [WORKBENCH_CODES.FIELD_LIMIT]: "FIELD_LIMIT",
+  [WORKBENCH_CODES.WITHIN_LOCK_IN]: "WITHIN_LOCK_IN",
 };
 
 export interface Kit {
@@ -210,8 +229,8 @@ export function fdError(kit: Kit, refusal: VerdictError, obligedParty = "N-01 IN
   if (!/^FD-PWB-\d{4}$/.test(refusal.code)) throw new EngineError(`${refusal.code} is neither a registered code nor a workbench FD-PWB code`);
   const error: Json = {
     code: refusal.code,
-    class: "PROTOCOL",
-    reason: "FIELD_CONSTRAINT_VIOLATED",
+    class: WORKBENCH_CODE_SHAPES[refusal.code]?.class ?? "PROTOCOL",
+    reason: WORKBENCH_CODE_SHAPES[refusal.code]?.reason ?? "FIELD_CONSTRAINT_VIOLATED",
     message: `${WORKBENCH_CODE_NAMES[refusal.code] ?? "WORKBENCH"}: ${refusal.message}`,
     obligedParty,
     retryable: false,
@@ -279,4 +298,28 @@ export function transactionIdFor(kit: Kit, state: FdState): [FdState, string] {
   if (state.transactionId) return [state, state.transactionId];
   const id = kit.uuid();
   return [{ ...state, transactionId: id }, id];
+}
+
+/**
+ * Whether an error is the refusal an expectation asks for. The expectation is `|`-separated
+ * alternatives, each an error code (`FD-PRODUCT-0007`), a RejectionReason, an ErrorClass, or `ANY`
+ * for any typed error.
+ */
+export function refusalMatches(expectation: string, error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const e = error as Record<string, unknown>;
+  return expectation
+    .split("|")
+    .map((t) => t.trim())
+    .some((t) => t === "ANY" || t === e.code || t === e.reason || t === e.class);
+}
+
+/** `scenario.expectRefusal` as the one string an expectation is stored as, or undefined. */
+export function refusalExpectation(v: unknown): string | undefined {
+  if (typeof v === "string" && v.trim()) return v.trim();
+  if (Array.isArray(v)) {
+    const parts = v.filter((x): x is string => typeof x === "string" && x.trim() !== "");
+    return parts.length ? parts.join("|") : undefined;
+  }
+  return undefined;
 }
