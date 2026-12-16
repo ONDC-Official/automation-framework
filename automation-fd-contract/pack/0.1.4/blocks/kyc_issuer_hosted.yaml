@@ -1,0 +1,17 @@
+# blocks/kyc_issuer_hosted.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+KYC_ISSUER_HOSTED:
+  title: KYC, issuer hosted
+  steps:
+    - action: kyc_initiate
+      expect: hostedUrl for the issuer-hosted KYC page; redirectUrl sent
+      inputs:
+        method: ISSUER_HOSTED
+    - page: Complete KYC on the issuer page; it redirects the browser back to redirectUrl with the outcome (leg a)
+    - action: on_kyc_status
+      expect: KycStatus COMPLETED, the same outcome (leg b)
+      inputs:
+        kycStatus: COMPLETED
+    - check: Both legs arrived with the same outcome; whichever came second is an idempotent duplicate keyed on messageId
+      expect: dual-callback contract

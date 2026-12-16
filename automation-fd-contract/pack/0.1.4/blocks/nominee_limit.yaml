@@ -1,0 +1,10 @@
+# blocks/nominee_limit.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+NOMINEE_LIMIT:
+  title: Too many nominees
+  steps:
+    - action: nominee_register
+      expect: "NOMINEE_LIMIT_EXCEEDED: {scheme} accepts at most {maxNominees} nominees"
+      label: "{overLimit} nominees"
+      raw: true

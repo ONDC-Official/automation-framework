@@ -1,0 +1,19 @@
+# blocks/kyc_ooo.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+KYC_OOO:
+  title: KYC callbacks out of order
+  steps:
+    - action: kyc_initiate
+      expect: hostedUrl for the issuer-hosted KYC page
+      inputs:
+        method: ISSUER_HOSTED
+    - action: on_kyc_status
+      expect: "the KYC webhook arrives first: the newer application version"
+      inputs:
+        kycStatus: COMPLETED
+    - action: on_kyc_initiate
+      expect: the kyc_initiate callback arrives late, with the older snapshot; your app keeps the newer version
+      label: late, older snapshot
+      scenario:
+        staleSnapshot: true
