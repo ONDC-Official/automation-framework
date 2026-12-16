@@ -1,0 +1,14 @@
+# blocks/resv_iss.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+RESV_ISS:
+  title: Reserved value
+  steps:
+    - action: party_submit
+      expect: "ELIGIBILITY error, reason ENTITY_CLASS_NOT_SUPPORTED: rejected, not processed"
+      label: entityClass HUF, reserved in this release
+      raw: true
+      scenario:
+        mutate:
+          - $.message.parties[0].entityClass="HUF"
+        expectRefusal: ENTITY_CLASS_NOT_SUPPORTED

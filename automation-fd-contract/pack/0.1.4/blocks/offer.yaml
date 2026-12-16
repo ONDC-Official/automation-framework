@@ -1,0 +1,12 @@
+# blocks/offer.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+OFFER:
+  title: Offer window
+  steps:
+    - action: quote_request
+      expect: "inside the window: the offer rate from the rate card"
+    - timer: Test clock moves past validTo
+      expect: offer ends
+    - action: quote_request
+      expect: "after the window: the standard rate"

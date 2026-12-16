@@ -1,0 +1,19 @@
+# blocks/scheme_wd.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SCHEME_WD:
+  title: Scheme withdrawn before maturity
+  steps:
+    - setup: "{scheme} is withdrawn before the deposit matures"
+      expect: "{forcer}"
+    - action: on_lifecycle_event
+      expect: "eventType MATURITY_DUE in advance: maturityNotice.schemeWithdrawn true, with substituteSchemeId and fallback RENEW_INTO_SUBSTITUTE, or fallback CREDIT_TO_LINKED_ACCOUNT"
+      inputs:
+        eventType: MATURITY_DUE
+        schemeWithdrawn: true
+    - timer: Test clock moves to the maturity date
+      expect: deposit matures
+    - action: on_lifecycle_event
+      expect: eventType RENEWED into the substitute scheme, or eventType CLOSED with the proceeds credited, as the notice said
+      inputs:
+        eventType: CLOSED

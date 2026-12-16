@@ -1,0 +1,15 @@
+# blocks/pw_holding.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+PW_HOLDING:
+  title: Inside holding period
+  steps:
+    - action: servicing_request_create
+      expect: "typed error: inside the {hold} minimum holding period"
+      label: requestType PREMATURE_FULL_WITHDRAWAL
+      raw: true
+      inputs:
+        requestType: PREMATURE_FULL_WITHDRAWAL
+      scenario:
+        expectRefusal: WITHIN_LOCK_IN
+        expectError: FD-PWB-0044

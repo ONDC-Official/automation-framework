@@ -1,0 +1,11 @@
+# blocks/pay_refused.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+PAY_REFUSED:
+  title: Payment mode refused
+  steps:
+    - action: payment_instruct
+      expect: "PAYMENT error: mode {bad} is not accepted on {scheme}"
+      raw: true
+      inputs:
+        paymentMode: "{bad}"
