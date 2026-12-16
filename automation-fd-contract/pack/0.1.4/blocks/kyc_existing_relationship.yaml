@@ -1,0 +1,14 @@
+# blocks/kyc_existing_relationship.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+KYC_EXISTING_RELATIONSHIP:
+  title: KYC, existing relationship
+  steps:
+    - action: kyc_initiate
+      expect: method EXISTING_RELATIONSHIP
+      inputs:
+        method: EXISTING_RELATIONSHIP
+    - action: on_kyc_status
+      expect: KycStatus COMPLETED from the existing relationship
+      inputs:
+        kycStatus: COMPLETED

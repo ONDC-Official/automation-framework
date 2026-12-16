@@ -1,0 +1,11 @@
+# blocks/kyc_standing.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+KYC_STANDING:
+  title: KYC standing
+  steps:
+    - action: kyc_status_read
+      expect: kycRecord HELD for the returning test investor, with validity and vkycRequired for this amount and tenure
+    - action: kyc_status_read
+      expect: kycRecord UNDETERMINED, never NOT_HELD
+      label: issuer lookup forced unavailable

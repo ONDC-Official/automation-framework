@@ -1,0 +1,11 @@
+# blocks/field_refused.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+FIELD_REFUSED:
+  title: Field outside the limit
+  steps:
+    - action: "{carrier}"
+      expect: FIELD_CONSTRAINT_VIOLATED, class PROTOCOL, retryable false, fieldPath names {field}
+      label: "{field} outside {lim}"
+      scenario:
+        fieldLimit: "{fc}"

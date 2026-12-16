@@ -1,0 +1,12 @@
+# blocks/mismatch.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+MISMATCH:
+  title: Contradicts an established value
+  steps:
+    - action: party_submit
+      expect: FD-PROTOCOL-0012 DATA_MISMATCH_WITHIN_APPLICATION, class PROTOCOL; fieldPath /message/parties/0/dateOfBirth
+      label: dateOfBirth differs from the value the completed KYC covers
+      raw: true
+      scenario:
+        expectError: FD-PROTOCOL-0012

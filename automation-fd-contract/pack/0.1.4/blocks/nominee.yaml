@@ -1,0 +1,8 @@
+# blocks/nominee.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+NOMINEE:
+  title: Nominee
+  steps:
+    - action: nominee_register
+      expect: nomination (mode {nomMode}, at most {maxNominees} nominees, allocations total 100) registered

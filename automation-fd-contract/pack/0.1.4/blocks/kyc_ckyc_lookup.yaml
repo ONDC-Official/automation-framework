@@ -1,0 +1,12 @@
+# blocks/kyc_ckyc_lookup.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+KYC_CKYC_LOOKUP:
+  title: KYC, CKYC lookup
+  steps:
+    - action: kyc_initiate
+      expect: method CKYC_LOOKUP
+      inputs:
+        method: CKYC_LOOKUP
+    - action: kyc_assertion_submit
+      expect: "CKYC identifier accepted; KycStatus COMPLETED (no on_kyc_status: KYC completes on the assertion)"

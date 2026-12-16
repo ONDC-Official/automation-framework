@@ -1,0 +1,11 @@
+# blocks/group_off.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+GROUP_OFF:
+  title: Undeclared group
+  steps:
+    - action: "{first}"
+      expect: "FD-PARTICIPANT-0003, class PARTICIPANT: {group} is outside your declared actionGroups"
+      raw: true
+      scenario:
+        undeclaredGroup: "{group}"

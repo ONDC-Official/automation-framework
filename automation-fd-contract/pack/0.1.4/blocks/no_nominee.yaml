@@ -1,0 +1,10 @@
+# blocks/no_nominee.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+NO_NOMINEE:
+  title: No-nominee declaration
+  steps:
+    - action: nominee_register
+      expect: noNomineeDeclaration (declaredAt, capturedBy, declarationTextVersion) accepted
+      inputs:
+        noNominee: true

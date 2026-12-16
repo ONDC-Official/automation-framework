@@ -1,0 +1,10 @@
+# blocks/nominee_mode.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+NOMINEE_MODE:
+  title: Nomination mode refused
+  steps:
+    - action: nominee_register
+      expect: "NOMINATION_MODE_NOT_SUPPORTED: {scheme} does not accept mode {badMode}"
+      label: mode {badMode}
+      raw: true
