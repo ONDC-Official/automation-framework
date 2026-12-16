@@ -1,0 +1,10 @@
+# blocks/elig_etb.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+ELIG_ETB:
+  title: Eligibility, existing customer
+  steps:
+    - action: eligibility_check
+      expect: "EligibilityOutcome ETB_CONFIRMED, prefillAvailable true: party, KYC and nominee pre-filled for confirmation, not re-collected; the journey skips to step 8"
+      inputs:
+        eligibilityStatus: ETB_CONFIRMED

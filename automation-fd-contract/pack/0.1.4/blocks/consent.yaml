@@ -1,0 +1,8 @@
+# blocks/consent.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+CONSENT:
+  title: Consent
+  steps:
+    - action: consent_grant
+      expect: ConsentState GRANTED for each purpose the booking needs (ELIGIBILITY_CHECK, KYC, DEPOSIT_BOOKING …), naming the issuer

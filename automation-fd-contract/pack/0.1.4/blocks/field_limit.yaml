@@ -1,0 +1,13 @@
+# blocks/field_limit.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+FIELD_LIMIT:
+  title: Keep to a field limit
+  steps:
+    - action: discovery_capability_read
+      expect: fieldConstraints include {field} maxLength {max}
+    - page: Enter an address line longer than {max} characters
+    - app: Your app asks the investor to shorten it
+      expect: no silent truncation
+    - action: party_submit
+      expect: "{field} within {max} characters, as the investor re-entered it"

@@ -1,0 +1,10 @@
+# blocks/discovery.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+DISCOVERY:
+  title: Discovery
+  steps:
+    - action: discovery_schemes_query
+      expect: every declared scheme listed
+    - action: discovery_capability_read
+      expect: "{capx}"

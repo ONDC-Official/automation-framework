@@ -1,0 +1,19 @@
+# blocks/deposit_failed.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+DEPOSIT_FAILED:
+  title: Deposit creation fails, refund
+  steps:
+    - setup: Deposit creation fails after the funds are realised
+      expect: "{forcer}"
+    - action: on_application_state_change
+      expect: ApplicationState REFUND_PENDING
+      inputs:
+        state: REFUND_PENDING
+    - action: on_refund_status
+      expect: trigger DEPOSIT_CREATION_FAILED; RefundState COMPLETED, to the source account; ApplicationState REFUNDED
+      inputs:
+        refundTrigger: DEPOSIT_CREATION_FAILED
+        refundState: COMPLETED
+    - action: payment_read
+      expect: the refund is listed against the application

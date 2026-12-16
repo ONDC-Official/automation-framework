@@ -1,0 +1,17 @@
+# blocks/elig_blocked.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+ELIG_BLOCKED:
+  title: Eligibility blocked
+  steps:
+    - action: eligibility_check
+      expect: EligibilityOutcome BLOCKED{brx}
+      inputs:
+        eligibilityStatus: BLOCKED
+        blockReason: "{br}"
+    - action: on_application_state_change
+      expect: ApplicationState REJECTED{rrx}
+      inputs:
+        state: REJECTED
+    - check: No further journey call is made to this issuer for this application
+      expect: the journey ends at step 5

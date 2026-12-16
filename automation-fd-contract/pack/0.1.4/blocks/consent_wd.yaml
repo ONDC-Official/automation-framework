@@ -1,0 +1,10 @@
+# blocks/consent_wd.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+CONSENT_WD:
+  title: Withdraw consent
+  steps:
+    - action: consent_withdraw
+      expect: ConsentState WITHDRAWN
+    - action: eligibility_check
+      expect: CONSENT error, reason CONSENT_ABSENT_OR_EXPIRED (x-fd-precondition)
