@@ -1,0 +1,10 @@
+# blocks/svc_create.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SVC_CREATE:
+  title: Servicing request
+  steps:
+    - action: servicing_request_create
+      expect: requestType {type}
+      inputs:
+        requestType: "{type}"

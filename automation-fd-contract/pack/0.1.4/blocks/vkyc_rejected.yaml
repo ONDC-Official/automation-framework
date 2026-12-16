@@ -1,0 +1,24 @@
+# blocks/vkyc_rejected.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+VKYC_REJECTED:
+  title: Video KYC rejected after funding, refund
+  steps:
+    - action: on_action_required
+      expect: actionType COMPLETE_VKYC
+      inputs:
+        actionRequired: COMPLETE_VKYC
+    - page: Video KYC is rejected (test)
+    - action: on_kyc_status
+      expect: KycStatus REJECTED after video KYC
+      inputs:
+        kycStatus: REJECTED
+    - action: on_application_state_change
+      expect: ApplicationState REFUND_PENDING
+      inputs:
+        state: REFUND_PENDING
+    - action: on_refund_status
+      expect: trigger KYC_REJECTED_AFTER_FUNDING; RefundState COMPLETED, to the source account; ApplicationState REFUNDED
+      inputs:
+        refundTrigger: KYC_REJECTED_AFTER_FUNDING
+        refundState: COMPLETED

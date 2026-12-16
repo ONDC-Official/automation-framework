@@ -1,0 +1,8 @@
+# blocks/sla_item.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SLA_ITEM:
+  title: One SLA commitment
+  steps:
+    - timer: "{obligation}"
+      expect: done within {window} (test value shown on screen)

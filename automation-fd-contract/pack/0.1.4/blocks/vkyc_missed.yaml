@@ -1,0 +1,21 @@
+# blocks/vkyc_missed.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+VKYC_MISSED:
+  title: Video KYC window lapses
+  steps:
+    - action: on_action_required
+      expect: actionType COMPLETE_VKYC
+      inputs:
+        actionRequired: COMPLETE_VKYC
+    - timer: The declared vkycWindow {vkw} passes (test value)
+      expect: no video KYC done
+    - action: on_application_state_change
+      expect: ApplicationState REFUND_PENDING
+      inputs:
+        state: REFUND_PENDING
+    - action: on_refund_status
+      expect: trigger VKYC_WINDOW_LAPSED; RefundState COMPLETED; ApplicationState REFUNDED
+      inputs:
+        refundTrigger: VKYC_WINDOW_LAPSED
+        refundState: COMPLETED
