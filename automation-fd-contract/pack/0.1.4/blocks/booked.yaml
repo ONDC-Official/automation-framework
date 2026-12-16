@@ -1,0 +1,8 @@
+# blocks/booked.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+BOOKED:
+  title: Booked
+  steps:
+    - action: on_deposit_booked
+      expect: depositId and receipt; booked at the quoted rate; principal equals the amount paid; ApplicationState BOOKED

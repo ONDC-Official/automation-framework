@@ -1,0 +1,8 @@
+# blocks/check_restricted.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+CHECK_RESTRICTED:
+  title: "Check: stayed within"
+  steps:
+    - check: At most one nominee, in the one declared mode, and no video KYC on {scheme}
+      expect: your app stayed within the scheme

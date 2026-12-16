@@ -1,0 +1,17 @@
+# blocks/cancel_in_vkyc.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+CANCEL_IN_VKYC:
+  title: Cancel while video KYC is pending
+  steps:
+    - action: on_action_required
+      expect: actionType COMPLETE_VKYC; ApplicationState VERIFICATION_PENDING
+      inputs:
+        actionRequired: COMPLETE_VKYC
+    - action: application_cancel
+      expect: "cancellation accepted inside the video KYC window: the VKYC stage SKIPPED, ApplicationState REFUND_PENDING, the issuer obliged to refund"
+    - action: on_refund_status
+      expect: trigger INVESTOR_CANCELLATION; RefundState COMPLETED, to the source account; ApplicationState REFUNDED
+      inputs:
+        refundTrigger: INVESTOR_CANCELLATION
+        refundState: COMPLETED

@@ -1,0 +1,470 @@
+# capability-map.yaml: the rules that read declared fields and pick flow skeletons
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+- id: R01
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: "DISCOVERY declared (issuer: ASSUMPTION, the issuer answers discovery; the spec names INDEX as callee)"
+  skeleton: discovery
+  type: main
+  needs:
+    - discovery.issuerAnswers
+- id: R02
+  level: participant
+  reads:
+    - ParticipantCapabilities.etbCheckSupported
+    - SchemeCapabilities.etbCheckSupported
+  when: BOOKING declared and existing-customer check supported
+  skeleton: booking_etb
+  type: main
+- id: R03
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: BOOKING declared (generic failure path)
+  skeleton: quote_expired
+  type: failure
+- id: R04
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: BOOKING declared (generic failure path)
+  skeleton: pay_failed
+  type: failure
+- id: R05
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: BOOKING declared (spec refund trigger DEPOSIT_CREATION_FAILED)
+  skeleton: deposit_failed
+  type: failure
+- id: R06
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: BOOKING declared (generic failure path)
+  skeleton: resume
+  type: failure
+  needs:
+    - engine.resume
+- id: R07
+  level: participant
+  reads:
+    - application_create x-fd-idempotency
+  when: BOOKING declared
+  skeleton: duplicate
+  type: failure
+  scenarios:
+    - 12
+- id: R08
+  level: participant
+  reads:
+    - eligibility_check x-fd-precondition
+  when: BOOKING declared
+  skeleton: consent_wd
+  type: failure
+- id: R09
+  level: participant
+  reads:
+    - Participant.role
+  when: issuer under test, BOOKING declared
+  skeleton: sig
+  type: refusal
+  needs:
+    - transport.badSignature
+- id: R10
+  level: participant
+  reads:
+    - x-fd-version-guard
+  when: issuer under test, BOOKING declared
+  skeleton: stale
+  type: refusal
+- id: R11
+  level: participant
+  reads:
+    - ParticipantCapabilities.fieldConstraints[*]
+  when: issuer under test; one per constraint; the carrying message is found in the spec, in a declared action group
+  skeleton: field_refused
+  type: refusal
+  needs:
+    - directive.fieldLimit
+- id: R12
+  level: participant
+  reads:
+    - ParticipantCapabilities.slaCommitments
+  when: issuer under test, commitments declared
+  skeleton: sla
+  type: check
+  needs:
+    - engine.sla
+- id: R13
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: DOCUMENTS declared
+  skeleton: documents
+  type: main
+  needs:
+    - engine.documents
+- id: R14
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: GRIEVANCE declared
+  skeleton: grievance
+  type: main
+  needs:
+    - engine.grievance
+- id: R15
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: GRIEVANCE declared
+  skeleton: grievance_sla
+  type: failure
+  needs:
+    - engine.grievance
+- id: R16
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: issuer under test; groups left out (DISCOVERY rests on the assumption that the issuer answers discovery)
+  skeleton: group_off
+  type: refusal
+  needs:
+    - directive.undeclaredGroup
+- id: R20
+  level: scheme
+  reads:
+    - SchemeCapabilities.kycMethodsAccepted
+    - paymentModesAccepted
+    - vkycSequencing
+    - entityClassesAccepted; Scheme.maturityOptionsSupported
+  when: BOOKING declared; variants so every value runs once (n = longest list)
+  skeleton: booking
+  type: main
+  scenarios:
+    - 1
+- id: R21
+  level: scheme
+  reads:
+    - SchemeCapabilities.kycWaiverRule
+  when: waiverAvailable and video KYC required
+  skeleton: waived
+  type: main
+- id: R22
+  level: scheme
+  reads:
+    - SchemeCapabilities.vkycSequencing
+    - vkycWindow
+  when: AFTER_FUNDING (or EITHER)
+  skeleton: vkyc_missed
+  type: failure
+- id: R23
+  level: scheme
+  reads:
+    - SchemeCapabilities.autoRenewalSupported
+    - Scheme.maturityOptionsSupported
+  when: auto-renewal supported, an AUTO_RENEW option, and SERVICING declared (on_lifecycle_event and deposit_read are SERVICING actions)
+  skeleton: renewal
+  type: main
+  needs:
+    - engine.lifecycle
+- id: R24
+  level: scheme
+  reads:
+    - (mock issuer) ParticipantCapabilities.fieldConstraints
+  when: investor app under test, first mock scheme, DISCOVERY declared (the limit is read through discovery_capability_read)
+  skeleton: field_limit
+  type: refusal
+  needs:
+    - discovery.issuerAnswers
+- id: R25
+  level: scheme
+  reads:
+    - (mock issuer) a restricted SchemeCapabilities
+  when: investor app under test, scheme M-R
+  skeleton: restricted
+  type: refusal
+- id: R26
+  level: scheme
+  reads:
+    - SchemeCapabilities.sameDayCancellationAfterBooking.allowed
+  when: issuer; allowed
+  skeleton: cancel
+  type: main
+  needs:
+    - engine.cancelAfterBooking
+- id: R27
+  level: scheme
+  reads:
+    - SchemeCapabilities.sameDayCancellationAfterBooking.allowed
+  when: issuer; not allowed
+  skeleton: cancel_refused
+  type: refusal
+- id: R28
+  level: scheme
+  reads:
+    - SchemeCapabilities.nomination.maxNominees
+    - modesSupported
+  when: issuer; one over the nominee limit, and each nomination mode the scheme does not accept
+  skeleton: nominee_limit
+  type: refusal
+- id: R29
+  level: scheme
+  reads:
+    - SchemeCapabilities.paymentModesAccepted (across schemes)
+  when: issuer; a mode another scheme accepts
+  skeleton: pay_refused
+  type: refusal
+- id: R30
+  level: scheme
+  reads:
+    - SchemeCapabilities.kycMethodsAccepted (across schemes)
+  when: issuer; a method another scheme accepts
+  skeleton: kyc_refused
+  type: refusal
+  needs:
+    - engine.kycOutcomes
+- id: R31
+  level: scheme
+  reads:
+    - Scheme.amountBounds
+    - tenureOptions (values read from the declaration at run time)
+  when: issuer; every scheme
+  skeleton: boundary
+  type: check
+- id: R32
+  level: scheme
+  reads:
+    - Scheme.payoutFrequencies
+    - compounding
+  when: issuer; one per payout frequency
+  skeleton: arith
+  type: check
+  needs:
+    - engine.arithmetic
+- id: R33
+  level: scheme
+  reads:
+    - Scheme.specialOffer
+  when: issuer; offer declared
+  skeleton: offer
+  type: check
+  needs:
+    - engine.offer
+- id: R34
+  level: scheme
+  reads:
+    - Scheme.effectiveTo
+  when: issuer; effectiveTo declared
+  skeleton: expired
+  type: check
+- id: R35
+  level: scheme
+  reads:
+    - SchemeCapabilities.servicingActionsSupported
+    - Scheme.prematureWithdrawal
+    - Scheme.partialWithdrawal
+  when: SERVICING declared; one per active type
+  skeleton: svc
+  type: main
+  needs:
+    - engine.servicing
+- id: R36
+  level: scheme
+  reads:
+    - Scheme.prematureWithdrawal.minimumHoldingPeriod
+  when: issuer; PREMATURE_FULL_WITHDRAWAL declared
+  skeleton: pw_holding
+  type: check
+  needs:
+    - engine.servicing
+- id: R37
+  level: scheme
+  reads:
+    - SchemeCapabilities.servicingActionsSupported
+  when: issuer; an active type left out
+  skeleton: svc_refused
+  type: refusal
+  needs:
+    - engine.servicing
+- id: R38
+  level: scheme
+  reads:
+    - KycWaiverRule.maxAmount
+    - maxTenure
+    - firstDepositExcluded
+    - existingRelationshipRequired
+  when: issuer; waiver declared; one per declared condition
+  skeleton: waiver_miss
+  type: check
+- id: R39
+  level: participant
+  reads:
+    - "Nomination: nominee-or-declaration is mandatory"
+  when: BOOKING declared (every 0.1.4 scheme supports nomination, so the no-nominee declaration is tested once)
+  skeleton: booking
+  type: main
+- id: R40
+  level: scheme
+  reads:
+    - Scheme.effectiveFrom
+  when: issuer; effectiveFrom in the future
+  skeleton: not_yet
+  type: check
+- id: R41
+  level: participant
+  reads:
+    - Participant.actionGroups
+  when: "BOOKING declared (guide: document rejected, corrected without reset)"
+  skeleton: doc_resubmit
+  type: failure
+- id: R42
+  level: participant
+  reads:
+    - SchemeCapabilities.kycMethodsAccepted
+  when: BOOKING declared and a scheme accepts ISSUER_HOSTED (dual-callback contract)
+  skeleton: kyc_lost
+  type: failure
+  needs:
+    - engine.kycOutcomes
+- id: R43
+  level: participant
+  reads:
+    - FdEnvelope.ttl
+  when: BOOKING declared
+  skeleton: ttl
+  type: refusal
+  needs:
+    - transport.expiredTtl
+- id: R44
+  level: participant
+  reads:
+    - application_confirm
+    - FD-PRODUCT-0011
+  when: issuer under test, BOOKING declared
+  skeleton: digest
+  type: refusal
+- id: R45
+  level: participant
+  reads:
+    - Application established fields
+    - FD-PROTOCOL-0012
+  when: issuer under test, BOOKING declared
+  skeleton: mismatch
+  type: refusal
+- id: R46
+  level: participant
+  reads:
+    - x-fd-reserved-values
+  when: "BOOKING declared (guide: unsupported values are rejected, not ignored)"
+  skeleton: reserved_val
+  type: refusal
+- id: R47
+  level: participant
+  reads:
+    - application_confirm x-fd-idempotency; webhooks
+  when: BOOKING declared
+  skeleton: redeliver
+  type: failure
+  scenarios:
+    - 12
+- id: R48
+  level: participant
+  reads:
+    - EligibilityOutcome.status BLOCKED
+    - blockReason
+  when: "BOOKING declared; issuer: one per blockReason; investor app: one with no reason"
+  skeleton: blocked
+  type: failure
+  needs:
+    - engine.eligibilityBlocked
+- id: R49
+  level: scheme
+  reads:
+    - Scheme.payoutFrequencies
+  when: SERVICING declared; the scheme has a non-cumulative payout
+  skeleton: payout_failed
+  type: failure
+  needs:
+    - engine.lifecycle
+- id: R50
+  level: scheme
+  reads:
+    - SchemeCapabilities.autoRenewalSupported
+    - LifecycleEvent.maturityNotice
+  when: as R23 (auto-renewal, an AUTO_RENEW option, SERVICING declared)
+  skeleton: scheme_wd
+  type: failure
+  needs:
+    - engine.lifecycle
+- id: R51
+  level: participant
+  reads:
+    - kyc_status_read
+    - KycStanding.kycRecord
+  when: BOOKING declared
+  skeleton: kyc_standing
+  type: main
+- id: R52
+  level: participant
+  reads:
+    - eligibility_check and kyc_status_read x-fd-precondition
+  when: issuer under test, BOOKING declared
+  skeleton: no_consent
+  type: refusal
+  needs:
+    - directive.noConsent
+- id: R53
+  level: participant
+  reads:
+    - Participant.actionGroups (on_sla_escalation is a GRIEVANCE webhook)
+  when: BOOKING and GRIEVANCE declared
+  skeleton: app_sla
+  type: failure
+  needs:
+    - engine.grievance
+- id: R54
+  level: participant
+  reads:
+    - RefundTrigger AMOUNT_MISMATCH
+    - ELIGIBILITY_REJECTED_AFTER_FUNDING
+  when: BOOKING declared
+  skeleton: refund_amount
+  type: failure
+- id: R55
+  level: scheme
+  reads:
+    - SchemeCapabilities.vkycSequencing
+  when: AFTER_FUNDING (or EITHER)
+  skeleton: refund_vkyc
+  type: failure
+  needs:
+    - engine.vkycAfterFunding
+- id: R56
+  level: participant
+  reads:
+    - x-fd-version-guard; callbacks and webhooks carry the application version
+  when: investor app under test, BOOKING declared, a scheme accepts ISSUER_HOSTED
+  skeleton: out_of_order
+  type: failure
+  scenarios:
+    - 38
+- id: R57
+  level: participant
+  reads:
+    - x-fd-mode SYNC; x-fd-sla
+  when: issuer under test, BOOKING declared
+  skeleton: answer_times
+  type: check
+  scenarios:
+    - 103
+- id: R58
+  level: scheme
+  reads:
+    - SchemeCapabilities.vkycSequencing
+  when: "AFTER_FUNDING (or EITHER): the investor cancels after funding, inside the video KYC window"
+  skeleton: cancel_in_vkyc
+  type: failure

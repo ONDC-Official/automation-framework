@@ -1,0 +1,9 @@
+# blocks/answer_quote.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+ANSWER_QUOTE:
+  title: Answer time, quote
+  steps:
+    - action: quote_request
+      expect: answered within the SYNC budget
+      label: sample {n} of {of}

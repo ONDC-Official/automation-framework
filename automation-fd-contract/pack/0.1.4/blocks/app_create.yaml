@@ -1,0 +1,8 @@
+# blocks/app_create.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+APP_CREATE:
+  title: Create application
+  steps:
+    - action: application_create
+      expect: ApplicationState QUOTED, version 1{mi}
