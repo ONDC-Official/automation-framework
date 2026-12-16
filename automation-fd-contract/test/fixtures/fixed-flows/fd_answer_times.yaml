@@ -1,0 +1,1821 @@
+meta:
+  domain: ONDC:FIS14:FD
+  version: 0.1.4
+  flowId: fd_answer_times
+transaction_data:
+  transaction_id: 00000000-0000-4000-8000-000000000000
+  latest_timestamp: '1970-01-01T00:00:00.000Z'
+steps:
+- api: consent_grant
+  action_id: consent_grant_1
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Grant consent
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: consent_grant
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: c1d2e3f4-5566-4778-8899-aabbccddeeff
+        timestamp: '2026-09-17T10:19:02.000+05:30'
+        ttl: PT30S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation:
+          applicationId: APP-EXAPP-2026-0917-004412
+      message:
+        consents:
+        - consentId: CNS-EXAPP-0001
+          applicationId: APP-EXAPP-2026-0917-004412
+          grantedBy: PTY-1
+          grantedTo: fd.examplebank.in
+          purpose: ELIGIBILITY_CHECK
+          dataCategories:
+          - IDENTITY
+          validFrom: '2026-09-17T10:19:02.000+05:30'
+          validUntil: '2026-09-17T11:19:02.000+05:30'
+          state: GRANTED
+          capturedBy: fd.exampledistributor.in
+          capturedAt: '2026-09-17T10:19:01.000+05:30'
+          capturedMode: IN_APP_CHECKBOX
+          declarationTextVersion: consent-text-v2.1-en-IN
+          evidenceRef: EVD-EXAPP-88213
+          retentionPolicy:
+            retentionPeriod: P30D
+          withdrawalConsequences:
+          - dataCategory: IDENTITY
+            consequence: PROCESSING_STOPS
+            explanation: The existing-customer check will not be performed or repeated.
+          dataFiduciary: fd.examplebank.in
+        - consentId: CNS-EXAPP-0002
+          applicationId: APP-EXAPP-2026-0917-004412
+          grantedBy: PTY-1
+          grantedTo: fd.examplebank.in
+          purpose: DEPOSIT_BOOKING
+          dataCategories:
+          - IDENTITY
+          - CONTACT
+          - ADDRESS
+          - FINANCIAL_ACCOUNT
+          - TAX
+          validFrom: '2026-09-17T10:19:02.000+05:30'
+          validUntil: '2027-09-17T10:19:02.000+05:30'
+          state: GRANTED
+          capturedBy: fd.exampledistributor.in
+          capturedAt: '2026-09-17T10:19:01.000+05:30'
+          capturedMode: IN_APP_CHECKBOX
+          declarationTextVersion: consent-text-v2.1-en-IN
+          evidenceRef: EVD-EXAPP-88214
+          withdrawalConsequences:
+          - dataCategory: FINANCIAL_ACCOUNT
+            consequence: CANNOT_BE_UNWOUND
+            explanation: Once the deposit is booked it is a contract with the bank; withdrawing consent
+              does not close it. Use premature withdrawal instead.
+          dataFiduciary: fd.examplebank.in
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_1
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Request a binding quote
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: application_create
+  action_id: application_create_1
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Create an application
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: application_create
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 2f1d4a77-9ac0-4f52-b0c1-6f7b39a8f201
+        timestamp: '2026-09-17T10:19:10.000+05:30'
+        ttl: PT30S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: ASYNC_ACK_CALLBACK
+        originatorRole: INVESTOR_APP
+        correlation:
+          applicationId: APP-EXAPP-2026-0917-004412
+          quoteId: QT-EXBANK-77120031
+      message:
+        application:
+          applicationId: APP-EXAPP-2026-0917-004412
+          state: DRAFT
+          quoteId: QT-EXBANK-77120031
+          schemeId: SCH-EXBANK-REGULAR-001
+          issuerSubscriberId: fd.examplebank.in
+          investorAppSubscriberId: fd.exampledistributor.in
+          parties:
+          - partyId: PTY-1
+            role: HOLDER
+            entityClass: INDIVIDUAL_RESIDENT
+            residencyStatus: RESIDENT
+            name: Kamala Iyer
+            holdingPattern: SOLE
+            operatorAuthority: SELF
+          depositTerms:
+            principal:
+              amount: '500000.00'
+              currency: INR
+              minorUnits: 2
+            tenure:
+              duration: 1
+              unit: YEAR
+            payoutFrequency: CUMULATIVE
+            maturityInstruction:
+              instruction: CREDIT_TO_LINKED_ACCOUNT
+          consents: []
+          createdAt: '2026-09-17T10:19:10.000+05:30'
+          expiresAt: '2026-09-17T11:03:31.180+05:30'
+    saveData: {}
+    inputs: {}
+- api: on_application_create
+  action_id: on_application_create_1
+  owner: BPP
+  responseFor: application_create_1
+  unsolicited: false
+  description: Application accepted, or rejected with a coded reason
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: on_application_create
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 58cb2a10-7d2e-4c31-b9f0-7a2e1d6c0099
+        timestamp: '2026-09-17T10:19:11.640+05:30'
+        ttl: PT30S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: ASYNC_ACK_CALLBACK
+        originatorRole: DEPOSIT_ISSUER
+        inReplyTo: 2f1d4a77-9ac0-4f52-b0c1-6f7b39a8f201
+        correlation:
+          applicationId: APP-EXAPP-2026-0917-004412
+          quoteId: QT-EXBANK-77120031
+          applicationVersion: 1
+      message:
+        application:
+          applicationId: APP-EXAPP-2026-0917-004412
+          state: QUOTED
+          version: 1
+          obligedParty: A-01 investor
+          slaDeadline: '2026-09-17T11:03:31.180+05:30'
+          quoteId: QT-EXBANK-77120031
+          schemeId: SCH-EXBANK-REGULAR-001
+          issuerSubscriberId: fd.examplebank.in
+          investorAppSubscriberId: fd.exampledistributor.in
+          parties:
+          - partyId: PTY-1
+            role: HOLDER
+            entityClass: INDIVIDUAL_RESIDENT
+            residencyStatus: RESIDENT
+            name: Kamala Iyer
+            holdingPattern: SOLE
+            operatorAuthority: SELF
+          depositTerms:
+            principal:
+              amount: '500000.00'
+              currency: INR
+              minorUnits: 2
+            tenure:
+              duration: 1
+              unit: YEAR
+            payoutFrequency: CUMULATIVE
+            maturityInstruction:
+              instruction: CREDIT_TO_LINKED_ACCOUNT
+          stageStatus:
+          - stage: SELECTION
+            status: SUCCESSFUL
+            updatedAt: '2026-09-17T10:18:00.000+05:30'
+          - stage: QUOTE
+            status: SUCCESSFUL
+            updatedAt: '2026-09-17T10:18:31.180+05:30'
+          - stage: CONSENT
+            status: SUCCESSFUL
+            updatedAt: '2026-09-17T10:19:02.000+05:30'
+          - stage: ELIGIBILITY
+            status: PENDING
+            obligedParty: N-02 DEPOSIT_ISSUER
+            updatedAt: '2026-09-17T10:19:11.640+05:30'
+          resumeToken: RSM-9f22a1c47e8b4d10
+          expiresAt: '2026-09-17T11:03:31.180+05:30'
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_2
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 1 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_3
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 2 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_4
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 3 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_5
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 4 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_6
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 5 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_7
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 6 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_8
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 7 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_9
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 8 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_10
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 9 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_11
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 10 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_12
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 11 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_13
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 12 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_14
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 13 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_15
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 14 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_16
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 15 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_17
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 16 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_18
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 17 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_19
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 18 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_20
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 19 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: quote_request
+  action_id: quote_request_21
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 20 of 20 for quote_request
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload:
+      context:
+        domain: ONDC:FIS14:FD
+        location:
+          country:
+            code: IND
+          city:
+            code: '*'
+        version: 0.1.4
+        action: quote_request
+        bap_id: fd.exampledistributor.in
+        bap_uri: https://fd.exampledistributor.in/fd/v0.1/callbacks
+        bpp_id: fd.examplebank.in
+        bpp_uri: https://fd.examplebank.in/fd/v0.1
+        transaction_id: 6a0b6b2e-64c4-4c8a-9b2a-3f6f1c2d55aa
+        message_id: 9d33f6b1-0c4a-4a77-8d21-11b0c4e7a220
+        timestamp: '2026-09-17T10:18:30.000+05:30'
+        ttl: PT10S
+      fdEnvelope:
+        envelopeVersion: '1.0'
+        payloadVersion: '1.0'
+        mode: SYNC
+        originatorRole: INVESTOR_APP
+        correlation: {}
+      message:
+        schemeId: SCH-EXBANK-REGULAR-001
+        customerCategory: SENIOR_CITIZEN
+        depositTerms:
+          principal:
+            amount: '500000.00'
+            currency: INR
+            minorUnits: 2
+          tenure:
+            duration: 1
+            unit: YEAR
+          payoutFrequency: CUMULATIVE
+          maturityInstruction:
+            instruction: CREDIT_TO_LINKED_ACCOUNT
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_1
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 1 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_2
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 2 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_3
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 3 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_4
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 4 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_5
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 5 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_6
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 6 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_7
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 7 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_8
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 8 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_9
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 9 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_10
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 10 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_11
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 11 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_12
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 12 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_13
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 13 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_14
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 14 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_15
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 15 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_16
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 16 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_17
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 17 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_18
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 18 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_19
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 19 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: application_read
+  action_id: application_read_20
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 20 of 20 for application_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_1
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 1 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_2
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 2 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_3
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 3 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_4
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 4 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_5
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 5 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_6
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 6 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_7
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 7 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_8
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 8 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_9
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 9 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_10
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 10 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_11
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 11 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_12
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 12 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_13
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 13 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_14
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 14 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_15
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 15 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_16
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 16 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_17
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 17 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_18
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 18 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_19
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 19 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+- api: kyc_status_read
+  action_id: kyc_status_read_20
+  owner: BAP
+  responseFor: null
+  unsolicited: false
+  description: Answer time sample 20 of 20 for kyc_status_read
+  mock:
+    generate: YXN5bmMgZnVuY3Rpb24gZ2VuZXJhdGUoZGVmYXVsdFBheWxvYWQsIHNlc3Npb25EYXRhKSB7CiAgcmV0dXJuIHNlc3Npb25EYXRhLmZkX2RyYWZ0IHx8IGRlZmF1bHRQYXlsb2FkOwp9Cg==
+    validate: ZnVuY3Rpb24gdmFsaWRhdGUodGFyZ2V0UGF5bG9hZCwgc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    requirements: ZnVuY3Rpb24gbWVldHNSZXF1aXJlbWVudHMoc2Vzc2lvbkRhdGEpIHsKICByZXR1cm4geyB2YWxpZDogdHJ1ZSwgY29kZTogMjAwLCBkZXNjcmlwdGlvbjogImp1ZGdlZCBieSBAb25kYy9mZC1jb250cmFjdCIgfTsKfQo=
+    defaultPayload: {}
+    saveData: {}
+    inputs: {}
+transaction_history: []
+validationLib: ''
+helperLib: ''
