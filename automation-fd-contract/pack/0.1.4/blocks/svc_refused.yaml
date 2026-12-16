@@ -1,0 +1,14 @@
+# blocks/svc_refused.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SVC_REFUSED:
+  title: Servicing type refused
+  steps:
+    - action: servicing_request_create
+      expect: FD-PARTICIPANT-0003 SERVICING_ACTION_NOT_DECLARED, class PARTICIPANT
+      label: requestType {type}
+      raw: true
+      inputs:
+        requestType: "{type}"
+      scenario:
+        expectError: FD-PARTICIPANT-0003

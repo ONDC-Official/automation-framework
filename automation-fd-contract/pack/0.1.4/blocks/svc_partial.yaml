@@ -1,0 +1,10 @@
+# blocks/svc_partial.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SVC_PARTIAL:
+  title: Partly withdrawn
+  steps:
+    - action: on_lifecycle_event
+      expect: eventType PARTIALLY_WITHDRAWN; payout and remaining principal equal the preview
+      inputs:
+        eventType: PARTIALLY_WITHDRAWN

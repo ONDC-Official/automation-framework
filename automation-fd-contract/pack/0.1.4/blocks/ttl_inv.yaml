@@ -1,0 +1,15 @@
+# blocks/ttl_inv.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+TTL_INV:
+  title: Expired ttl
+  steps:
+    - action: on_application_state_change
+      expect: your app rejects it with a PROTOCOL class error and does not apply the change
+      label: ttl already lapsed
+      raw: true
+      inputs:
+        state: REJECTED
+        rejectionCode: FD-PRODUCT-0007
+      scenario:
+        expiredTtl: true

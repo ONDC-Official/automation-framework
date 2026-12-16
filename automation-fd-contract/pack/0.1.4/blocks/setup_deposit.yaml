@@ -1,0 +1,8 @@
+# blocks/setup_deposit.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SETUP_DEPOSIT:
+  title: Use a booked deposit
+  steps:
+    - setup: Uses {base}{holdx}
+      expect: DepositState ACTIVE

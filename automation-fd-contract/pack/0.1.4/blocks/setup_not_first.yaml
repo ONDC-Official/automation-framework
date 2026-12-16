@@ -1,0 +1,8 @@
+# blocks/setup_not_first.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SETUP_NOT_FIRST:
+  title: Not a first deposit
+  steps:
+    - setup: Investor already holds a deposit from {base}
+      expect: not a first deposit

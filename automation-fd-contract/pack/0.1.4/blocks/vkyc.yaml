@@ -1,0 +1,15 @@
+# blocks/vkyc.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+VKYC:
+  title: Video KYC
+  steps:
+    - action: on_action_required
+      expect: actionType COMPLETE_VKYC
+      inputs:
+        actionRequired: COMPLETE_VKYC
+    - page: Complete video KYC
+    - action: on_kyc_status
+      expect: KycStatus COMPLETED after video KYC
+      inputs:
+        kycStatus: COMPLETED

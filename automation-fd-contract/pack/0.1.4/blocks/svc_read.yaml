@@ -1,0 +1,8 @@
+# blocks/svc_read.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SVC_READ:
+  title: Read request
+  steps:
+    - action: servicing_request_read
+      expect: ServicingRequestState COMPLETED

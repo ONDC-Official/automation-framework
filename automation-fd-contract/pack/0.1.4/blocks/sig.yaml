@@ -1,0 +1,12 @@
+# blocks/sig.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SIG:
+  title: Broken signature
+  steps:
+    - action: quote_request
+      expect: "ErrorResponse, class PROTOCOL: the signature does not verify"
+      label: signature broken on purpose
+      raw: true
+      scenario:
+        badSignature: true

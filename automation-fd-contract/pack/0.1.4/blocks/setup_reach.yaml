@@ -1,0 +1,8 @@
+# blocks/setup_reach.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+SETUP_REACH:
+  title: Reach the step
+  steps:
+    - setup: "Application advanced to just before {carrier}: consent granted and every earlier journey step done"
+      expect: ready to send it

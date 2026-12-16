@@ -1,0 +1,12 @@
+# blocks/stale.yaml: reusable steps; the spec action and what must come back
+# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.
+
+STALE:
+  title: Stale version
+  steps:
+    - action: eligibility_check
+      expect: FD-PROTOCOL-0011 STALE_APPLICATION_STATE; error.reference carries the current version
+      label: old applicationVersion
+      scenario:
+        staleVersion: true
+        expectError: FD-PROTOCOL-0011
