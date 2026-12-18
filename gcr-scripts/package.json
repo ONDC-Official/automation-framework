@@ -1,0 +1,33 @@
+{
+	"name": "gcr-scripts",
+	"private": true,
+	"version": "0.0.0",
+	"description": "Run the ONDC workbench with GCR compliance locally, from this repo's service submodules. No dependencies: each service installs from its own lockfile. The parent folder (the repo root) is the workspace.",
+	"scripts": {
+		"setup": "npm run prepare:install && npm run prepare:env && npm run install:be && npm run install:ui && npm run install:mock && npm run install:db && npm run install:config && npm run install:report && npm run install:generator",
+		"prepare:install": "node prepare-install.js",
+		"prepare:env": "node prepare-env.js",
+		"install:be": "npm --prefix ../automation-frontend/backend ci",
+		"install:ui": "npm --prefix ../automation-frontend/frontend ci",
+		"install:mock": "npm --prefix ../automation-mock-playground-service ci",
+		"install:db": "npm --prefix ../automation-db ci",
+		"install:config": "npm --prefix ../automation-config-service ci",
+		"install:report": "npm --prefix ../automation-report-service ci",
+		"install:generator": "npm --prefix ../automation-api-service-generator ci",
+		"dev": "node dev.js",
+		"dev:ui": "node dev.js --frontend-only",
+		"dev:be": "node dev.js --backend-only",
+		"onix:list": "node onix-spec.js list",
+		"onix:use": "node onix-spec.js use",
+		"onix:status": "node onix-spec.js status",
+		"gcr:push": "node gcr-spec.js",
+		"gcr:stub": "node gcr-stub-np.js",
+		"gcr:e2e": "node gcr-e2e.js",
+		"gcr:validate": "node gcr-validate.js",
+		"install:lib": "npm --prefix ../automation-mock-runner-lib ci",
+		"build:lib": "npm --prefix ../automation-mock-runner-lib run build",
+		"sync:lib": "node sync-local-lib.js",
+		"verify:lib": "node sync-local-lib.js --verify",
+		"watch:lib": "node watch-local-lib.js"
+	}
+}

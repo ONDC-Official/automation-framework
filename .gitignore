@@ -3,3 +3,8 @@ api-service/
 
 # Generated compose override — re-created by build-api-service.sh
 docker-compose.api.yml
+
+# gcr-scripts: generated state, and repos cloned beside the submodules
+.local/
+/automation-api-service-generator/
+/automation-mock-runner-lib/
