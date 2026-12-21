@@ -29,6 +29,7 @@ import { Pair } from "./journey.js";
 import { ROUTES, SPEC } from "./helpers.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
+// The 13 former hand-written flows, kept as fixtures: the shape generated configs must match.
 const FIXED_DIR = resolve(here, "fixtures/fixed-flows");
 const FIXED: Record<string, PlaygroundFlowConfig> = Object.fromEntries(
   readdirSync(FIXED_DIR)
@@ -36,8 +37,11 @@ const FIXED: Record<string, PlaygroundFlowConfig> = Object.fromEntries(
     .map((f) => [f.replace(/\.yaml$/, ""), parse(readFileSync(resolve(FIXED_DIR, f), "utf8")) as PlaygroundFlowConfig]),
 );
 
+// `role` stands for the session's participant under test; without it the declaration's own role is used.
 const gen = (d: unknown, role?: "INVESTOR_APP" | "DEPOSIT_ISSUER"): GenerateResult => generateFlows(role ? { spec: SPEC, declaration: d, role } : { spec: SPEC, declaration: d });
+// Generated once per sample and shared by the describes below; tests that change a declaration clone it.
 const RESULTS = Object.fromEntries(Object.entries(SAMPLE_DECLARATIONS).map(([k, d]) => [k, gen(d)])) as Record<string, GenerateResult>;
+// The samples are shared module state: mutate a copy, never the original.
 const clone = <T>(v: T): T => structuredClone(v);
 const issuer = (): FdDeclaration => clone(SAMPLE_DECLARATIONS.issuer_full as FdDeclaration);
 const scheme = (d: FdDeclaration, i: number): Record<string, unknown> => (d.schemes as Record<string, unknown>[])[i] as Record<string, unknown>;
@@ -60,10 +64,12 @@ describe("generateFlows on the sample declarations", () => {
       for (const id of ids) expect(id).toMatch(/^fdg_[a-z0-9_]+$/);
     });
 
+    // A participant re-running the same declaration must get the same flows, hashes and configs.
     it(`${name}: is deterministic`, () => {
       expect(gen(SAMPLE_DECLARATIONS[name])).toEqual(r);
     });
 
+    // runnable and waitsOn must agree: a flow held back always names the engine feature it waits on.
     it(`${name}: every flow that is not runnable says what it waits on`, () => {
       for (const f of r.flows) expect(f.runnable).toBe(f.waitsOn.length === 0);
     });
@@ -77,6 +83,7 @@ describe("generateFlows on the sample declarations", () => {
     expect(mr?.nomination).toEqual({ maxNominees: 1, modes: ["SIMULTANEOUS"] });
   });
 
+  // issuer_booking declares no Servicing group, so no SVC block may appear in any flow.
   it("an undeclared group is reported as not tested and yields no flow", () => {
     const r = RESULTS.issuer_booking as GenerateResult;
     expect(r.skipped.join(" ")).toContain("Servicing");
@@ -87,6 +94,7 @@ describe("generateFlows on the sample declarations", () => {
     const r = RESULTS.issuer_full as GenerateResult;
     expect(r.packSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(r.declarationSha256).toMatch(/^[0-9a-f]{64}$/);
+    // A different declaration must give a different hash, or the hash would not identify it.
     expect((RESULTS.issuer_booking as GenerateResult).declarationSha256).not.toBe(r.declarationSha256);
   });
 
@@ -99,6 +107,7 @@ describe("generateFlows on the sample declarations", () => {
 describe("declaration checks", () => {
   const errorsOf = (r: GenerateResult): string[] => r.findings.filter((f) => f.level === "error").map((f) => `${f.scope}: ${f.message}`);
 
+  // An issuer's declaration in an investor-app session would generate the wrong side's flows.
   it("a role that is not the session's stops generation", () => {
     const r = gen(SAMPLE_DECLARATIONS.issuer_full, "INVESTOR_APP");
     expect(r.ok).toBe(false);
@@ -114,6 +123,7 @@ describe("declaration checks", () => {
     expect(errorsOf(r)).toContain("Participant: unknown action group LENDING");
   });
 
+  // A scheme-level error drops only that scheme; participant-level errors stop everything.
   it("FD 0.1.4: a scheme without nomination is left out, the others still generate", () => {
     const d = issuer();
     delete caps(d, 1).nomination;
@@ -139,6 +149,7 @@ describe("declaration checks", () => {
     expect(errorsOf(gen(d)).join()).toContain("PARTIAL_WITHDRAWAL listed, but partialWithdrawal.allowed is not true");
   });
 
+  // A reserved value is not active in 0.1.4: declaring one is not an error, but no flow may test it.
   it("a reserved value is a warning and is left out", () => {
     const d = issuer();
     (caps(d, 0).servicingActionsSupported as string[]).push("LIEN_MARK");
@@ -148,6 +159,7 @@ describe("declaration checks", () => {
     expect(r.ok).toBe(true);
   });
 
+  // The same check against the unchanged sample proves the flow vanishes because of the edit.
   it("an issuer under test gets flows that differ with its declaration", () => {
     const d = issuer();
     caps(d, 0).vkycSequencing = "NOT_REQUIRED";
@@ -160,7 +172,9 @@ describe("declaration checks", () => {
 });
 
 describe("compiled runner configs", () => {
+  // The playground runs generated configs with the same runner as the fixed flows, so they must look alike.
   const all = Object.values(RESULTS).flatMap((r) => Object.values(r.runnerConfigs));
+  // fd_booking is the reference shape for every generated config.
   const fixedBooking = FIXED.fd_booking as PlaygroundFlowConfig;
 
   it("have the fixed flows' keys and scripts", () => {
@@ -178,11 +192,14 @@ describe("compiled runner configs", () => {
           validate: fixedBooking.steps[0]?.mock.validate,
           requirements: fixedBooking.steps[0]?.mock.requirements,
         });
+        // And those scripts are the ones flowgen ships, not a stale copy.
         expect(s.mock.generate).toBe(FD_STEP_SCRIPTS.generate);
       }
     }
   });
 
+  // The runner links a callback to its request by action id (`<api>_<n>`), so the numbering and
+  // responseFor must be exactly what the playground expects.
   it("every step is a route; ids count per api; callbacks answer the request before them", () => {
     for (const c of all) {
       const seen = new Map<string, number>();
@@ -192,6 +209,7 @@ describe("compiled runner configs", () => {
         const n = (seen.get(s.api) ?? 0) + 1;
         seen.set(s.api, n);
         expect(s.action_id).toBe(`${s.api}_${n}`);
+        // BAP is the investor app, BPP the issuer.
         expect(s.owner).toBe(route.caller === "INVESTOR_APP" ? "BAP" : "BPP");
         expect(s.unsolicited).toBe(false);
         if (route.kind === "callback") {
@@ -204,9 +222,11 @@ describe("compiled runner configs", () => {
     }
   });
 
+  // Helpers: a step of a config by action id, and the FD directive its mock payload carries.
   const step = (c: PlaygroundFlowConfig | undefined, id: string): PlaygroundFlowConfig["steps"][number] | undefined => c?.steps.find((s) => s.action_id === id);
   const fdScenarioOf = (c: PlaygroundFlowConfig | undefined, id: string): unknown => step(c, id)?.mock.defaultPayload.fdScenario;
 
+  // The next three tests compare one generated directive with the fixed flow it replaces.
   it("an investor app under test: the mock issuer's refusal sits on the callback, as in fd_quote_expired", () => {
     const c = (RESULTS.investor_booking as GenerateResult).runnerConfigs.fdg_fail_quote_expired;
     expect(fdScenarioOf(c, "application_confirm_1")).toBeUndefined();
@@ -222,6 +242,7 @@ describe("compiled runner configs", () => {
     expect(s?.mock.defaultPayload.fdScenario).toMatchObject({ staleVersion: true, expectError: "FD-PROTOCOL-0011" });
   });
 
+  // on_kyc_initiate is answered after on_kyc_status: the out-of-order delivery is the point of the flow.
   it("a callback a block lists late is placed late, as in fd_out_of_order", () => {
     const c = (RESULTS.investor_booking as GenerateResult).runnerConfigs.fdg_fail_out_of_order as PlaygroundFlowConfig;
     const order = c.steps.map((s) => s.action_id);
@@ -230,6 +251,8 @@ describe("compiled runner configs", () => {
     expect(fdScenarioOf(c, "on_kyc_initiate_1")).toMatchObject(fdScenarioOf(FIXED.fd_out_of_order, "on_kyc_initiate_1") as object);
   });
 
+  // The mock cannot apply a retry, so the step's mock payload is empty and the instruction goes to the
+  // tester, in the step's description and the flow's notes.
   it("a directive the mock cannot apply goes to the tester", () => {
     const r = RESULTS.investor_booking as GenerateResult;
     const s = r.runnerConfigs.fdg_fail_duplicate?.steps.find((x) => x.action_id === "application_create_2");
@@ -238,6 +261,8 @@ describe("compiled runner configs", () => {
     expect(r.notes.some((n) => n.flowId === "fdg_fail_duplicate")).toBe(true);
   });
 
+  // A subsequence check: the generated flow may add steps, but must not drop or reorder fd_booking's.
+  // fd_booking's application_read is not required of the generated flow.
   it("the generated booking runs the fixed fd_booking's messages in the same order", () => {
     const fixed = fixedBooking.steps.map((s) => s.api).filter((a) => a !== "application_read");
     for (const [k, id] of [
@@ -267,6 +292,7 @@ describe("compiled runner configs", () => {
     ["fd_document_rejected", "fdg_fail_document_resubmit"],
     ["fd_answer_times", "fdg_check_answer_times"],
   ];
+  // REPLACES must list exactly the fixture files, so a fixed flow added without a counterpart fails here.
   it("every fixed flow has a generated counterpart", () => {
     expect(REPLACES.map(([f]) => f).sort()).toEqual(Object.keys(FIXED).sort());
     const generated = new Set(Object.values(RESULTS).flatMap((r) => r.flows.map((f) => f.flowId)));
@@ -279,12 +305,14 @@ describe("generated flows play on two engines", () => {
   for (const [name, r] of Object.entries(RESULTS)) {
     it(`${name}: every runnable flow plays to the end with no unexpected finding`, async () => {
       const failures: string[] = [];
+      // Non-runnable flows wait on engine features that are not there yet; they are listed, not played.
       for (const f of r.flows.filter((x) => x.runnable)) {
         // Both engines get the session's fixtures, built from the declaration (phase 3): the
         // flow's scheme is the one quoted, priced and booked.
         const fx = r.fixtures?.fixtures;
         const pair = await Pair.create(fx ? { issuerFixtures: fx, appFixtures: fx } : {});
         const res = await playPlan(planFlow(f, idx), pair);
+        // Findings on messages sent to be refused are the point; any other is an engine or flow bug.
         const bad = res.findings.filter((x) => !x.expected);
         if (!res.completed) failures.push(`${f.flowId}: stopped at ${res.stoppedAt}: ${res.error}`);
         else if (bad.length) failures.push(`${f.flowId}: ${bad.map((b) => `${b.actionId} ${b.rule}`).join(", ")}`);
@@ -293,6 +321,8 @@ describe("generated flows play on two engines", () => {
     }, 60_000);
   }
 
+  // Pinned so adding a feature is a deliberate change: it makes more flows runnable, and the play test
+  // above must then pass on them.
   it("ENGINE_FEATURES holds only what the engine does (each added once its flows play clean); the rest is listed, not hidden", () => {
     expect([...ENGINE_FEATURES].sort()).toEqual([
       "directive.fieldLimit",
@@ -317,6 +347,7 @@ describe("generated flows play on two engines", () => {
 });
 
 describe("selfPlayable (testing mode)", () => {
+  // In testing mode both sides are mocks, so a deliberate deviation would test nobody: such flows are excluded.
   it("marks flows with a deliberate deviation as not self-playable, and keeps the happy ones", async () => {
     const { generateFlows, SAMPLE_DECLARATIONS } = await import("../src/flowgen/index.js");
     const spec = (await import("node:fs")).readFileSync(new URL("./fixtures/ondc-fd-protocol.yaml", import.meta.url), "utf8");

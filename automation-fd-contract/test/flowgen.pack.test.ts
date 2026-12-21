@@ -11,7 +11,9 @@ import { BLOCKS, isRunnerStep, PACK_VERSION, renderPackFiles, renderPackLock, re
 import { SPEC, TABLE } from "./helpers.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
+// The committed pack this version of the code must reproduce byte for byte.
 const PACK_DIR = resolve(here, "..", "pack", PACK_VERSION);
+// Every FD action the 0.1.4 route table knows; a block step naming any other could never be sent.
 const ACTIONS = new Set(TABLE.routes.map((r) => r.action));
 const schemas = (SPEC.components as Record<string, unknown>).schemas as Record<string, Record<string, unknown>>;
 
@@ -23,13 +25,16 @@ const ENGINE_INPUTS = new Set([
 ]);
 
 describe("flowgen pack, FD 0.1.4", () => {
+  // A typo or a renamed action in blocks.ts would otherwise only surface when a flow is played.
   it("every message step names an action in the 0.1.4 route table", () => {
     const missing: string[] = [];
     for (const [id, b] of Object.entries(BLOCKS))
+      // `{...}` actions are placeholders filled per flow (e.g. `{carrier}`), so there is no name to check here.
       for (const s of b.steps) if (!isRunnerStep(s) && !s.action.startsWith("{") && !ACTIONS.has(s.action)) missing.push(`${id}: ${s.action}`);
     expect(missing).toEqual([]);
   });
 
+  // An input the engine never reads would be silently ignored, so the step would not test what it says.
   it("every step input is a userInputs key the engine reads", () => {
     const unknown: string[] = [];
     for (const [id, b] of Object.entries(BLOCKS))
@@ -37,9 +42,12 @@ describe("flowgen pack, FD 0.1.4", () => {
     expect(unknown).toEqual([]);
   });
 
+  // Skeletons name the KYC block by method (`KYC_{kyc}`), so a method the spec activates without a block
+  // would leave its flows with a missing block.
   it("every active KYC method has its KYC_<method> block", () => {
     const reserved = reservedValues(SPEC);
     const methods = (schemas.KycMethod?.enum as string[]).filter((m) => !reserved.has(m));
+    // Guards against an empty list passing the loop below vacuously.
     expect(methods.length).toBeGreaterThan(0);
     for (const m of methods) expect(BLOCKS[`KYC_${m}`], m).toBeDefined();
   });
@@ -52,6 +60,7 @@ describe("flowgen pack, FD 0.1.4", () => {
           if (!BLOCKS[it]) bad.push(`${id}: block ${it}`);
         } else if ("skeleton" in it) {
           if (!SKELETONS[it.skeleton]) bad.push(`${id}: skeleton ${it.skeleton}`);
+        // A conditional or repeated block; a templated id such as `KYC_{kyc}` resolves per flow.
         } else if (!it.block.includes("{") && !BLOCKS[it.block]) bad.push(`${id}: block ${it.block}`);
       }
     expect(bad).toEqual([]);
@@ -67,6 +76,7 @@ describe("flowgen pack, FD 0.1.4", () => {
     expect(ids).toContain("R57");
   });
 
+  // Read from the spec's x-fd-reserved-values, not hard-coded: values 0.1.4 activated must now generate flows.
   it("reserved values come from the spec: 0.1.4 activates partial withdrawal, NRI and minor", () => {
     const reserved = reservedValues(SPEC);
     expect(reserved.has("AA_MEDIATED")).toBe(true);
@@ -76,14 +86,18 @@ describe("flowgen pack, FD 0.1.4", () => {
     expect(reserved.has("INDIVIDUAL_MINOR")).toBe(false);
   });
 
+  // The declaration checks in declaration.ts assume this 0.1.4 nomination shape; this pins it to the spec.
   it("0.1.4 nomination: SchemeCapabilities.nomination is required, with maxNominees at least 1", () => {
     const sc = schemas.SchemeCapabilities;
     expect(sc?.required).toContain("nomination");
     const props = schemas.NominationCapability?.properties;
     expect(isRecord(props) && isRecord(props.maxNominees) ? props.maxNominees.minimum : undefined).toBe(1);
+    // The pre-0.1.4 boolean is gone.
     expect(isRecord(sc?.properties) && "nominationSupported" in sc.properties).toBe(false);
   });
 
+  // The pack is generated from TypeScript and committed; this catches a code change without a rebuilt pack,
+  // and a hand edit to the pack.
   it("the pack on disk matches the code (run `npm run build && node scripts/build-pack.mjs`)", () => {
     const files = renderPackFiles();
     for (const [rel, text] of Object.entries(files)) {
@@ -91,6 +105,7 @@ describe("flowgen pack, FD 0.1.4", () => {
       expect(existsSync(p), `${rel} missing`).toBe(true);
       expect(readFileSync(p, "utf8"), rel).toBe(text);
     }
+    // pack.lock holds each file's sha256 and the pack hash generated flows carry (packSha256).
     expect(readFileSync(join(PACK_DIR, "pack.lock"), "utf8")).toBe(renderPackLock(files));
   });
 });
