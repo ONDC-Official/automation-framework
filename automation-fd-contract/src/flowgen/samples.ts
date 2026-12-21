@@ -5,9 +5,11 @@
  */
 import type { FdDeclaration } from "./declaration.js";
 
+// Every action group.
 const ALL = ["DISCOVERY", "BOOKING", "SERVICING", "DOCUMENTS", "GRIEVANCE"];
 const money = (n: number): Record<string, unknown> => ({ amount: n.toFixed(2), currency: "INR", minorUnits: 2 });
 
+// The axes a sample scheme varies on, named as in SchemeFacts; unset ones take scheme()'s defaults.
 interface SchemeOptions {
   kyc?: string[];
   pay?: string[];
@@ -21,12 +23,14 @@ interface SchemeOptions {
   renew?: boolean;
   etb?: boolean;
   svc?: string[];
+  /** prematureWithdrawal.minimumHoldingPeriod in days; no holding period when unset. */
   hold?: number;
   partial?: boolean;
   offer?: Record<string, unknown>;
   sdc?: boolean;
 }
 
+// A valid FD 0.1.4 Scheme: the plainest booking (ISSUER_HOSTED, UPI, no video KYC) unless `o` says otherwise.
 function scheme(id: string, o: SchemeOptions = {}): Record<string, unknown> {
   const vk = o.vk ?? "NOT_REQUIRED";
   return {
@@ -44,6 +48,7 @@ function scheme(id: string, o: SchemeOptions = {}): Record<string, unknown> {
       paymentModesAccepted: o.pay ?? ["UPI"],
       servicingActionsSupported: o.svc ?? [],
       vkycSequencing: vk,
+      // A window only when video KYC is required; validation warns when one is missing.
       ...(vk !== "NOT_REQUIRED" ? { vkycWindow: o.vkw ?? "P2BD" } : {}),
       ...(o.waiver ? { kycWaiverRule: o.waiver } : {}),
       etbCheckSupported: o.etb === true,
@@ -59,6 +64,7 @@ function scheme(id: string, o: SchemeOptions = {}): Record<string, unknown> {
   };
 }
 
+/** Sample declarations by key; each generates with no finding at all (flowgen.generate.test.ts checks this). */
 export const SAMPLE_DECLARATIONS: Readonly<Record<string, FdDeclaration>> = {
   /** An issuer with every group and two schemes that differ on most axes. */
   issuer_full: {

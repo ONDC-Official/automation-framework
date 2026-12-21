@@ -5,6 +5,7 @@
 import { isRecord } from "../json.js";
 import type { SpecDocument } from "../spec.js";
 
+/** The action groups a participant can declare (`x-fd-action-group`). */
 export const ACTION_GROUPS = ["DISCOVERY", "BOOKING", "SERVICING", "DOCUMENTS", "GRIEVANCE"] as const;
 
 /** Webhooks each action group makes mandatory, and who must send them. */
@@ -17,6 +18,7 @@ export const GROUP_WEBHOOKS: Record<string, string[]> = {
 /** Servicing types that move money: they get a preview and a payout event. */
 export const MONEY_SERVICING = new Set(["PREMATURE_FULL_WITHDRAWAL", "PARTIAL_WITHDRAWAL"]);
 
+/** Every servicing type FD 0.1.4 names; some are reserved, which the spec says, not this list. */
 export const SERVICING_TYPES = [
   "MATURITY_INSTRUCTION_UPDATE",
   "NOMINEE_UPDATE",
@@ -32,8 +34,10 @@ export const SERVICING_TYPES = [
   "RE_KYC",
 ] as const;
 
+/** `SchemeCapabilities.nomination.modesSupported` values. */
 export const NOMINATION_MODES = ["SIMULTANEOUS", "SUCCESSIVE"] as const;
 
+/** Reasons an eligibility check comes back BLOCKED. */
 export const ELIGIBILITY_BLOCK_REASONS = ["RELATIONSHIP_FROZEN", "RELATIONSHIP_DORMANT", "CHANNEL_NOT_PERMITTED"] as const;
 
 const LABELS: Record<string, string> = {
@@ -86,6 +90,7 @@ export const label = (value: string): string => LABELS[value] ?? value;
 export function reservedValues(spec: SpecDocument): Set<string> {
   const out = new Set<string>();
   const walk = (node: unknown, depth: number): void => {
+    // A guard only: the spec is a tree, but a malformed one should not recurse without end.
     if (depth > 64) return;
     if (Array.isArray(node)) {
       for (const n of node) walk(n, depth + 1);
@@ -94,6 +99,7 @@ export function reservedValues(spec: SpecDocument): Set<string> {
     if (!isRecord(node)) return;
     const r = node["x-fd-reserved-values"];
     if (Array.isArray(r)) for (const v of r) if (typeof v === "string") out.add(v);
+    // Examples are sample data, not schema: a reserved marker could only appear there by accident.
     for (const [k, v] of Object.entries(node)) if (k !== "examples" && k !== "example") walk(v, depth + 1);
   };
   walk(spec.components, 0);
@@ -111,13 +117,17 @@ export function tenureText(t: unknown): string {
 export function businessDays(v: string): { n: number; calendar?: boolean } | null {
   let m: RegExpExecArray | null;
   if ((m = /^P(\d+)BD$/.exec(v))) return { n: Number(m[1]) };
+  // Calendar days and hours count as business days up to 2 days; beyond that `calendar` marks
+  // the window as one the guide's 2-business-day cap can't be checked against exactly.
   if ((m = /^P(\d+)D$/.exec(v))) return { n: Number(m[1]), calendar: Number(m[1]) > 2 };
   if ((m = /^PT(\d+)H$/.exec(v))) return { n: Number(m[1]) / 24, calendar: Number(m[1]) > 48 };
   if ((m = /^P(\d+)W$/.exec(v))) return { n: Number(m[1]) * 5 };
   return null;
 }
 
+/** An ISO 8601 date-time with a timezone offset (or Z); a bare local time is refused. */
 export const isTimestamp = (v: unknown): v is string =>
   typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(v);
 
+/** The string entries of a declared list; anything else (missing, not a list) is an empty list. */
 export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);

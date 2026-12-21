@@ -26,16 +26,21 @@ export interface FdDeclaration {
   schemes?: Record<string, unknown>[];
 }
 
+/** A check's outcome; `na` when the declaration gives it nothing to check (shown, not counted). */
 export type CheckStatus = "ok" | "error" | "warning" | "na";
 
+/** One check, recorded whatever its outcome, for the full list a UI shows. */
 export interface DeclarationCheck {
   /** `Participant` or `Scheme <id>`. */
   scope: string;
+  /** The rule checked, in words. */
   name: string;
   status: CheckStatus;
+  /** Why it failed, or why it doesn't apply; empty when ok. */
   message: string;
 }
 
+/** A failed check: an error blocks generation (participant) or leaves out a scheme; a warning only informs. */
 export interface DeclarationFinding {
   level: "error" | "warning";
   scope: string;
@@ -43,6 +48,7 @@ export interface DeclarationFinding {
 }
 
 export interface DeclarationReport {
+  /** No finding is an error. */
   ok: boolean;
   findings: DeclarationFinding[];
   checks: DeclarationCheck[];
@@ -51,9 +57,15 @@ export interface DeclarationReport {
 const recs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isRecord) : []);
 const rec = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
 
+/**
+ * Checks a declaration against the spec. Never throws on a malformed one: missing or mistyped
+ * fields read as empty, so the failures show up as findings.
+ */
 export function validateDeclaration(input: unknown, spec: SpecDocument, reserved: Set<string>): DeclarationReport {
   const findings: DeclarationFinding[] = [];
   const checks: DeclarationCheck[] = [];
+  // Records a check; on failure also a finding at `level`. Returns whether it passed, so a check
+  // can guard the ones that only make sense after it.
   const chk = (scope: string, name: string, ok: boolean, message: string, level: "error" | "warning" = "error"): boolean => {
     checks.push({ scope, name, status: ok ? "ok" : level, message: ok ? "" : message });
     if (!ok) findings.push({ level, scope, message });
@@ -62,7 +74,9 @@ export function validateDeclaration(input: unknown, spec: SpecDocument, reserved
   const na = (scope: string, name: string, why: string): void => {
     checks.push({ scope, name, status: "na", message: why });
   };
+  // A declared list without the values reserved in this release.
   const active = (v: unknown): string[] => strings(v).filter((x) => !reserved.has(x));
+  // Reserved values are left out with a warning, not refused: the declaration stays usable.
   const resv = (scope: string, vals: unknown, what: string, field: string): void => {
     const r = strings(vals).filter((v) => reserved.has(v));
     checks.push({ scope, name: `${field}: no value reserved in this release`, status: r.length ? "warning" : "ok", message: r.length ? `${r.join(", ")} left out` : "" });
@@ -84,6 +98,7 @@ export function validateDeclaration(input: unknown, spec: SpecDocument, reserved
   checks.push({ scope: PS, name: "actionGroups: every value is in the spec", status: unknown.length ? "error" : "ok", message: unknown.join(", ") });
   for (const g of unknown) findings.push({ level: "error", scope: PS, message: `unknown action group ${g}` });
 
+  // An investor app declares its KYC and payment lists at participant level; an issuer per scheme.
   if (!iss) {
     if (G.has("BOOKING")) {
       chk(PS, "Booking declared → at least one KYC method", active(C.kycMethodsAccepted).length > 0, "Booking declared but no KYC method");
@@ -110,6 +125,7 @@ export function validateDeclaration(input: unknown, spec: SpecDocument, reserved
       chk(
         PS,
         `${n}: window is ISO 8601 or business days`,
+        // ISO 8601 duration, `PnBD`, or free text that says business days.
         /^P(\d+[YMWD])*(T(\d+[HMS])+)?$/.test(w) || /^P\d+BD$/.test(w) || /business.?day/i.test(w),
         `SLA window "${w}" is neither an ISO 8601 duration nor a business-day expression`,
         "warning",
@@ -121,6 +137,7 @@ export function validateDeclaration(input: unknown, spec: SpecDocument, reserved
   fcs.forEach((x, i) => {
     const sc = `fieldConstraints[${i}]`;
     const field = typeof x.field === "string" ? x.field : "";
+    // Only a well-formed name is looked up in the spec.
     const form = chk(PS, `${sc}: field is written Schema.property`, /^[A-Z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/.test(field), `${sc}: field must be Schema.property, e.g. Address.line1`);
     if (form) {
       const [sn = "", pn = ""] = field.split(".");
@@ -157,6 +174,7 @@ export function validateDeclaration(input: unknown, spec: SpecDocument, reserved
 
     for (const s of schemes) {
       const c = rec(s.capabilities);
+      // The id is the scope of every finding below; generate.ts leaves out a scheme by it.
       const id = typeof s.schemeId === "string" && s.schemeId ? s.schemeId : "(no id)";
       const sc = `Scheme ${id}`;
       const svc = strings(c.servicingActionsSupported);
@@ -197,6 +215,7 @@ export function validateDeclaration(input: unknown, spec: SpecDocument, reserved
               "vkycWindow is at most 2 business days",
               d.n <= 2,
               d.calendar ? `vkycWindow ${vw} is in calendar time and longer than 2 days; the guide caps it at 2 business days` : `vkycWindow ${vw} is longer than the 2 business days the guide allows`,
+              // A calendar window can't be compared to business days exactly, so it only warns.
               d.calendar ? "warning" : "error",
             );
         }
@@ -225,6 +244,7 @@ export function validateDeclaration(input: unknown, spec: SpecDocument, reserved
 
       // FD 0.1.4: partial withdrawal is active; the terms and the servicing action must agree.
       const pwAllowed = rec(s.partialWithdrawal).allowed === true;
+      // Paired only while the spec leaves PARTIAL_WITHDRAWAL unreserved; if reserved, `resv` below reports it.
       if (svc.includes("PARTIAL_WITHDRAWAL") && !reserved.has("PARTIAL_WITHDRAWAL"))
         chk(sc, "PARTIAL_WITHDRAWAL → partialWithdrawal.allowed is true", pwAllowed, "PARTIAL_WITHDRAWAL listed, but partialWithdrawal.allowed is not true");
       else if (pwAllowed)

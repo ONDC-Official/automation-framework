@@ -20,9 +20,11 @@ import { isRecord } from "../json.js";
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 const records = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isRecord) : []);
 const amountOf = (v: unknown): string => (isRecord(v) ? String(v.amount ?? "") : String(v ?? ""));
+// The scheme's AUTO_RENEW* maturity option, if any: renewal flows (R23, R50) book with it.
 const autoRenew = (s: SchemeFacts): string | undefined => s.mo.find((v) => v.startsWith("AUTO_RENEW"));
 const lowerFirst = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
 
+/** The first request of each action group: what R16 sends to show an undeclared group is refused. */
 const FIRST_ACTION: Record<string, string> = {
   DISCOVERY: "discovery_schemes_query",
   BOOKING: "quote_request",
@@ -31,8 +33,15 @@ const FIRST_ACTION: Record<string, string> = {
   GRIEVANCE: "grievance_raise",
 };
 
+/** One instance when `cond` holds, none otherwise. */
 const one = (cond: boolean, inst: () => RuleInstance): RuleInstance[] => (cond ? [inst()] : []);
 
+/**
+ * Every rule, in the order their flows are emitted (and so the order of the committed pack).
+ * Most gate on `x.B` (BOOKING declared) and on `x.iss`: refusal and check flows aimed at what an
+ * issuer enforces fire only when the issuer is under test; an investor app gets the mock issuer's
+ * side of the same journeys instead. Flows that need a scheme but are run once use `x.S0`.
+ */
 export const RULES: Rule[] = [
   {
     id: "R01",
@@ -64,11 +73,15 @@ export const RULES: Rule[] = [
     type: "main",
     run: (x) => {
       const s = x.S0;
+      // An issuer must also support the check on that scheme; for an investor app the
+      // participant flag is enough, the mock issuer plays the existing-customer side.
       return s && x.B && x.C.etbCheckSupported === true && (s.etb || !x.iss)
         ? [{ id: "booking/etb", name: `Existing customer books (on ${s.id})`, why: "etbCheckSupported", p: x.base(s) }]
         : [];
     },
   },
+  // R03–R06: generic booking failure paths, run once on the first unrestricted scheme.
+  // Columns: rule id, skeleton, flow id, flow name, why, when.
   ...(
     [
       ["R03", "quote_expired", "fail/quote-expired", "Quote expires, then a fresh quote", "generic failure path", "BOOKING declared (generic failure path)"],
@@ -141,19 +154,24 @@ export const RULES: Rule[] = [
     type: "refusal",
     needs: ["directive.fieldLimit"],
     run: (x) => {
+      // Only BOOKING and SERVICING requests carry party and deposit fields a limit can apply to.
       if (!x.iss || !(x.B || x.G.has("SERVICING"))) return [];
       const out: RuleInstance[] = [];
       for (const f of records(x.C.fieldConstraints)) {
         const field = typeof f.field === "string" ? f.field : "";
+        // Only `Schema.property` paths can be traced to a carrying message; others are skipped.
         if (!/^[A-Z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/.test(field)) continue;
         const schema = field.split(".")[0] ?? "";
         const declared = x.carriers(schema).filter((a) => x.G.has(x.groupOf(a)));
+        // Prefer a booking request, the journey every issuer runs; else the nearest declared one.
         const carrier = declared.find((a) => x.groupOf(a) === "BOOKING") ?? declared[0];
         const lim = (["maxLength", "minLength", "pattern", "enumSubset"] as const)
           .filter((k) => f[k] != null)
           .map((k) => `${k} ${k === "enumSubset" ? strs(f[k]).join("/") : String(f[k])}`)
           .join(", ");
         x.log("rule", `R11: ${field}: carried by ${x.carriers(schema).join(", ") || "none"} → uses ${carrier ?? "none"}`);
+        // No declared message carries the field: nothing to send, so no flow (logged above).
+        // party_submit runs inside an application, so that flow books with S0's terms.
         if (carrier)
           out.push({
             id: `refuse/field-${field}`,
@@ -194,6 +212,7 @@ export const RULES: Rule[] = [
         id: "documents",
         name: "Documents: receipt, interest and TDS certificates",
         why: "DOCUMENTS declared",
+        // With BOOKING the flow books its own deposit first; without it, it uses one already in the sandbox.
         p: { ...(x.B && x.S0 ? x.base(x.S0, { book: true }) : {}), base: x.B && x.S0 ? `the deposit booked in ${x.S0.id}/booking/A` : "a deposit already in the sandbox (Booking not declared)", holdx: "" },
       })),
   },
@@ -247,7 +266,9 @@ export const RULES: Rule[] = [
     type: "main",
     scenarios: [1],
     run: (x, s) => {
+      // The restricted mock scheme M-R has its own booking flow (R25).
       if (!x.B || s.restricted) return [];
+      // Each axis is a declared list; an empty one falls back to the default value.
       const axes: [string, string[]][] = [
         ["KYC", s.kyc],
         ["Payment", s.pay],
@@ -255,6 +276,8 @@ export const RULES: Rule[] = [
         ["Maturity", s.mo.length ? s.mo : ["CREDIT_TO_LINKED_ACCOUNT"]],
         ["Entity", s.ec.length ? s.ec : ["INDIVIDUAL_RESIDENT"]],
       ];
+      // Variant i takes value i of each axis (wrapping shorter axes), so n = longest list covers every
+      // value once. Mock schemes after M-1 book once: M-1 already exercises the app's choices.
       const n = s.gen && s.id !== "M-1" ? 1 : Math.max(...axes.map(([, a]) => a.length));
       x.log("rule", `R20 on ${s.id}: axes ${axes.map(([k, a]) => `${k} ${a.length}`).join(", ")} → ${n} variant${n > 1 ? "s" : ""}`);
       const seen = new Set<string>();
@@ -262,6 +285,7 @@ export const RULES: Rule[] = [
       for (let i = 0; i < n; i++) {
         const L = String.fromCharCode(65 + i);
         const pick: Record<string, string> = Object.fromEntries(axes.map(([k, a]) => [k, a[i % a.length] ?? ""]));
+        // A coverage row only for the first variant that exercises each value.
         const covs: string[][] = [];
         for (const [k] of axes) {
           const v = pick[k] ?? "";
@@ -280,6 +304,7 @@ export const RULES: Rule[] = [
             vk: pick["Video KYC"],
             entityClass: pick.Entity,
             mi: ", maturityInstruction " + (pick.Maturity ?? ""),
+            // A waived scheme books outside its waiver here; R21 covers the waived case.
             amt: s.waiver ? ", outside the kycWaiverRule so video KYC applies" : "",
           }),
           covs,
@@ -312,6 +337,8 @@ export const RULES: Rule[] = [
           id: `${s.id}/vkyc-waived`,
           name: "Video KYC waived under the scheme's rule",
           why: `kycWaiverRule: ${lim}`,
+          // notFirst and etbW make the skeleton set up a prior deposit or an existing customer, so every
+          // declared waiver condition holds.
           p: x.base(s, { vk: "NOT_REQUIRED", amt: ", " + lim, notFirst: w.firstDepositExcluded === true, etbW: w.existingRelationshipRequired === true && s.etb, base: s.id + "/booking/A" }),
           cov: [s.id, "KYC waiver", "waived"],
         },
@@ -453,6 +480,7 @@ export const RULES: Rule[] = [
     skeleton: "pay_refused",
     type: "refusal",
     run: (x, s) =>
+      // Only modes another declared scheme accepts: those show the issuer enforces terms per scheme.
       x.iss && x.B
         ? [...x.U.pay]
             .filter((v) => !s.pay.includes(v))
@@ -468,6 +496,7 @@ export const RULES: Rule[] = [
     type: "refusal",
     needs: ["engine.kycOutcomes"],
     run: (x, s) =>
+      // As R29, for KYC methods.
       x.iss && x.B
         ? [...x.U.kyc]
             .filter((v) => !s.kyc.includes(v))
@@ -481,6 +510,8 @@ export const RULES: Rule[] = [
     when: "issuer; every scheme",
     skeleton: "boundary",
     type: "check",
+    // Only the scheme id here: the bound amounts and the unoffered tenure are filled in per session
+    // by refusalShape in fixtures.ts, so the pack does not depend on declared values.
     run: (x, s) => (x.iss && x.B ? [{ id: `${s.id}/boundary`, name: "Boundary quotes", why: "amountBounds and tenureOptions", p: { scheme: s.id } }] : []),
   },
   {
@@ -543,6 +574,7 @@ export const RULES: Rule[] = [
             money,
             pen: "per the declared penaltyBasis and penaltyValue",
             base: x.B ? `the deposit booked in ${s.id}/booking/A` : `a deposit on ${s.id} already in the sandbox (Booking not declared)`,
+            // A money-moving request must wait out the minimum holding period (R36 tests inside it).
             holdx: money && hold ? `; test clock past the ${tenureText(hold)} minimum holding period` : "",
           },
           cov: [s.id, "Servicing", label(v)],
@@ -582,6 +614,7 @@ export const RULES: Rule[] = [
     needs: ["engine.servicing"],
     run: (x, s) => {
       if (!x.iss || !x.G.has("SERVICING")) return [];
+      // One left-out type is enough; reserved types are skipped (reserved values are R46's).
       const nd = SERVICING_TYPES.find((v) => !x.reserved.has(v) && !s.svc.includes(v));
       return nd ? [{ id: `${s.id}/svc-refused`, name: `${label(nd)} must be refused on ${s.id}`, why: "not in servicingActionsSupported", p: { type: nd } }] : [];
     },
@@ -596,6 +629,7 @@ export const RULES: Rule[] = [
     run: (x, s) => {
       const w = s.waiver;
       if (!x.iss || !x.B || !w) return [];
+      // One flow per declared condition, each breaking that condition alone.
       const c: [string, string][] = [];
       if (w.maxAmount) c.push(["amount", "Amount just above maxAmount " + amountOf(w.maxAmount)]);
       if (w.maxTenure) c.push(["tenure", "Tenure just above maxTenure " + tenureText(w.maxTenure)]);
@@ -618,6 +652,7 @@ export const RULES: Rule[] = [
     type: "main",
     run: (x) =>
       x.S0 && x.B
+        // nom false swaps the NOMINEE block for NO_NOMINEE in the booking skeleton.
         ? [{ id: "booking/no-nominee", name: `Investor declares no nominee (on ${x.S0.id})`, why: "nominee-or-declaration is mandatory", p: x.base(x.S0, { nom: false }) }]
         : [],
   },
@@ -629,6 +664,7 @@ export const RULES: Rule[] = [
     skeleton: "not_yet",
     type: "check",
     run: (x, s) =>
+      // Read against the wall clock: the same declaration stops producing this flow once effectiveFrom passes.
       x.iss && x.B && s.effFrom && Date.parse(s.effFrom) > Date.now()
         ? [{ id: `${s.id}/not-yet`, name: "Scheme can't be quoted before effectiveFrom", why: `effectiveFrom ${s.effFrom}`, p: { scheme: s.id, from: s.effFrom } }]
         : [],
@@ -661,6 +697,7 @@ export const RULES: Rule[] = [
     type: "failure",
     needs: ["engine.kycOutcomes"],
     run: (x) => {
+      // The first scheme with issuer-hosted KYC, not necessarily S0: only that method has a redirect leg.
       const s = x.B ? x.SCH.find((c) => !c.restricted && c.kyc.includes("ISSUER_HOSTED")) : undefined;
       return s
         ? [
@@ -770,6 +807,7 @@ export const RULES: Rule[] = [
     run: (x) => {
       const s = x.S0;
       if (!x.B || !s) return [];
+      // An issuer is tested on every reason it may block for; an investor app only on stopping.
       if (x.iss)
         return ELIGIBILITY_BLOCK_REASONS.map((r) => ({
           id: `fail/blocked-${r.toLowerCase()}`,
@@ -796,6 +834,7 @@ export const RULES: Rule[] = [
     type: "failure",
     needs: ["engine.lifecycle"],
     run: (x, s) => {
+      // A cumulative deposit pays nothing until maturity, so there is no periodic payout to fail.
       const pf = s.pf.find((v) => v !== "CUMULATIVE");
       return x.G.has("SERVICING") && !s.restricted && pf
         ? [
@@ -929,6 +968,7 @@ export const RULES: Rule[] = [
     type: "failure",
     scenarios: [38],
     run: (x) => {
+      // The race needs both a kyc_initiate callback and an on_kyc_status webhook: issuer-hosted KYC.
       const s = !x.iss && x.B ? x.SCH.find((c) => !c.restricted && c.kyc.includes("ISSUER_HOSTED")) : undefined;
       return s
         ? [
@@ -952,6 +992,7 @@ export const RULES: Rule[] = [
     scenarios: [103],
     run: (x) => {
       if (!x.iss || !x.B || !x.S0) return [];
+      // Each sample is one `each` entry the answer_times skeleton repeats its block for.
       const samples = (n: number): Params[] => Array.from({ length: n }, (_, i) => ({ n: i + 1, of: n }));
       return [
         {

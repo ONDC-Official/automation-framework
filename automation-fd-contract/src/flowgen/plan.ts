@@ -15,8 +15,11 @@ import type { Side } from "./types.js";
 /** Directives the drafter of an answer applies; the others shape the request itself. */
 export const ANSWER_DIRECTIVES: ReadonlySet<string> = new Set(["expectError", "mutate", "staleSnapshot", "withhold", "outOfOrder", "deliveries", "expectRequest"]);
 
+/** One message of a flow, in send order, with what the drafting engine needs. */
 export interface PlannedMessage {
+  /** The spec action. */
   api: string;
+  /** `<api>_<n>`, unique in the flow: the playground step's action_id. */
   actionId: string;
   /** The sender. */
   side: Side;
@@ -26,6 +29,7 @@ export interface PlannedMessage {
   responseFor: string | null;
   /** For an async request, the action id of its callback step. */
   answeredBy: string | null;
+  /** For the tester: what must come back, the step label, and a note when sent wrong on purpose. */
   description: string;
   raw: boolean;
   /** Engine userInputs and directives for drafting this message. */
@@ -41,12 +45,14 @@ export interface PlannedMessage {
   before: { runner: string; text: string; expect?: string }[];
 }
 
+/** A flow as messages; runner steps ride on the message after them, or in `after`. */
 export interface FlowPlan {
   messages: PlannedMessage[];
   /** Runner steps after the last message. */
   after: { runner: string; text: string; expect?: string }[];
 }
 
+// A step's directives, split into those for its answer and those for the request itself.
 const split = (s: Record<string, unknown> | undefined): { answer: Record<string, unknown>; request: Record<string, unknown> } => {
   const answer: Record<string, unknown> = {};
   const request: Record<string, unknown> = {};
@@ -54,6 +60,7 @@ const split = (s: Record<string, unknown> | undefined): { answer: Record<string,
   return { answer, request };
 };
 
+/** Orders a generated flow's messages, adding the callback each async request implies. */
 export function planFlow(flow: GeneratedFlow, spec: SpecIndex): FlowPlan {
   const messages: PlannedMessage[] = [];
   const counts = new Map<string, number>();
@@ -67,6 +74,8 @@ export function planFlow(flow: GeneratedFlow, spec: SpecIndex): FlowPlan {
   const awaiting = new Map<string, PlannedMessage>();
   const steps = flow.steps;
 
+  // Whether a later step lists `callback` itself before `request` is sent again; if so, that step
+  // is where the callback goes rather than right after the request.
   const explicitCallbackLater = (from: number, callback: string, request: string): boolean => {
     for (let j = from + 1; j < steps.length; j++) {
       const s = steps[j];
@@ -77,6 +86,8 @@ export function planFlow(flow: GeneratedFlow, spec: SpecIndex): FlowPlan {
     return false;
   };
 
+  // The callback answering `req`: it inherits the request's answer directives and inputs, plus any
+  // answer directives the explicit callback step `m` (when there is one) adds.
   const callbackFor = (req: PlannedMessage, m: GeneratedMessageStep | undefined, cb: string): PlannedMessage => {
     const { answer } = split(m?.scenario);
     const id = nextId(cb);
@@ -100,11 +111,13 @@ export function planFlow(flow: GeneratedFlow, spec: SpecIndex): FlowPlan {
   };
 
   steps.forEach((st, i) => {
+    // Runner steps collect until the next message, which carries them.
     if (st.kind === "runner") {
       before.push(st.expect === undefined ? { runner: st.runner, text: st.text } : { runner: st.runner, text: st.text, expect: st.expect });
       return;
     }
     const route = spec.find(st.action)?.route;
+    // A callback a block lists for a request already sent: answer that request here.
     if (route?.kind === "callback") {
       const req = awaiting.get(st.action);
       if (req) {
@@ -131,6 +144,7 @@ export function planFlow(flow: GeneratedFlow, spec: SpecIndex): FlowPlan {
       inputs: { ...(st.inputs ?? {}) },
       // The request keeps every directive: an investor-app engine reads expectError on its own request.
       scenario: { ...request, ...answer },
+      // A webhook has no answer to draft beyond its Ack.
       answerScenario: st.mode === "WEBHOOK" ? {} : answer,
       answerInputs: st.mode === "WEBHOOK" ? {} : { ...(st.inputs ?? {}) },
       before,

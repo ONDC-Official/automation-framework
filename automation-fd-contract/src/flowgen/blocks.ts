@@ -8,13 +8,21 @@
  */
 import type { Block, BlockStep, MessageStep, RunnerKind, RunnerStep } from "./types.js";
 
+// Builders: a message step, a runner step, a block of steps.
 const m = (action: string, expect: string, o: Omit<MessageStep, "action" | "expect"> = {}): MessageStep => ({ action, expect, ...o });
 const r = (runner: RunnerKind, text: string, expect?: string): RunnerStep => (expect === undefined ? { runner, text } : { runner, text, expect });
 const b = (title: string, ...steps: BlockStep[]): Block => ({ title, steps });
 
+// Engine inputs for an issuer webhook that moves the application to `s`.
 const state = (s: string): Record<string, unknown> => ({ state: s });
+// Engine inputs for an on_refund_status that completes the refund raised by `trigger`.
 const refund = (trigger: string): Record<string, unknown> => ({ refundTrigger: trigger, refundState: "COMPLETED" });
 
+/**
+ * Every block by id; skeletons chain these ids. Steps marked `raw` are wrong on purpose and must be
+ * refused. For an issuer under test, the bound, nominee, payment and KYC refusal blocks get their
+ * exact inputs per session from `refusalShape` in fixtures.ts, keyed on the block id.
+ */
 export const BLOCKS: Record<string, Block> = {
   QUOTE: b("Quote", m("quote_request", "quote on {scheme}{amt}; interestRate equals the rate card", { inputs: { schemeId: "{scheme}" } })),
   // One consent_grant carries every purpose-scoped consent the booking needs (booking.md, step 2:
@@ -39,6 +47,8 @@ export const BLOCKS: Record<string, Block> = {
     }),
   ),
   PARTY: b("Party details", m("party_submit", "ApplicationState KYC_PENDING")),
+  // KYC_ISSUER_HOSTED, KYC_CKYC_LOOKUP, KYC_EXISTING_RELATIONSHIP: skeletons pick one by the
+  // variant's KYC method (`KYC_{kyc}`). KYC_LOST and KYC_OOO are failure paths of issuer-hosted KYC.
   KYC_ISSUER_HOSTED: b(
     "KYC, issuer hosted",
     m("kyc_initiate", "hostedUrl for the issuer-hosted KYC page; redirectUrl sent", { inputs: { method: "ISSUER_HOSTED" } }),
@@ -127,6 +137,7 @@ export const BLOCKS: Record<string, Block> = {
     m("application_read", "last state retained"),
     m("application_resume", "application continues from its last state"),
   ),
+  // Idempotency: the same messageId delivered again must change nothing and replay the first answer.
   DUPLICATE: b(
     "Replay one message",
     m("application_create", "ApplicationState QUOTED, version 1"),
@@ -151,6 +162,8 @@ export const BLOCKS: Record<string, Block> = {
       scenario: { staleVersion: true, expectError: "FD-PROTOCOL-0011" },
     }),
   ),
+  // Field limits: the issuer must refuse a value outside its declared limit (FIELD_REFUSED); an app
+  // must keep to the mock issuer's limit (FIELD_LIMIT).
   SETUP_REACH: b("Reach the step", r("setup", "Application advanced to just before {carrier}: consent granted and every earlier journey step done", "ready to send it")),
   FIELD_REFUSED: b(
     "Field outside the limit",
@@ -177,6 +190,7 @@ export const BLOCKS: Record<string, Block> = {
     "Undeclared group",
     m("{first}", "FD-PARTICIPANT-0003, class PARTICIPANT: {group} is outside your declared actionGroups", { raw: true, scenario: { undeclaredGroup: "{group}" } }),
   ),
+  // Per-scheme refusals (R28–R30): the step uses a value the scheme does not accept.
   NOMINEE_LIMIT: b(
     "Too many nominees",
     m("nominee_register", "NOMINEE_LIMIT_EXCEEDED: {scheme} accepts at most {maxNominees} nominees", { label: "{overLimit} nominees", raw: true }),
@@ -218,6 +232,7 @@ export const BLOCKS: Record<string, Block> = {
     m("application_cancel", "cancellation accepted inside the video KYC window: the VKYC stage SKIPPED, ApplicationState REFUND_PENDING, the issuer obliged to refund"),
     m("on_refund_status", "trigger INVESTOR_CANCELLATION; RefundState COMPLETED, to the source account; ApplicationState REFUNDED", { inputs: refund("INVESTOR_CANCELLATION") }),
   ),
+  // Waiver checks: CHECK_NO_VKYC ends a waived booking (R21), CHECK_VKYC_REQ one just outside it (R38).
   CHECK_NO_VKYC: b("Check: no video KYC", r("check", "eligibility_check returned vkycRequired false, and no on_action_required COMPLETE_VKYC was sent", "video KYC waived")),
   CHECK_VKYC_REQ: b("Check: video KYC required", r("check", "eligibility_check returned vkycRequired true, and the video KYC leg ran", "{miss}: the waiver does not apply")),
   SETUP_NOT_FIRST: b("Not a first deposit", r("setup", "Investor already holds a deposit from {base}", "not a first deposit")),
@@ -225,6 +240,7 @@ export const BLOCKS: Record<string, Block> = {
     "Check: stayed within",
     r("check", "At most one nominee, in the one declared mode, and no video KYC on {scheme}", "your app stayed within the scheme"),
   ),
+  // Boundary quotes (R31): the accepted step sits at the bound, the raw one just past it.
   BOUND_MIN: b(
     "Minimum amount",
     m("quote_request", "amountBounds.min: quote returned"),
@@ -259,6 +275,7 @@ export const BLOCKS: Record<string, Block> = {
     r("timer", "Test clock moves past effectiveTo", "scheme no longer effective"),
     m("quote_request", "PRODUCT error: {scheme} is past effectiveTo", { raw: true }),
   ),
+  // Servicing (R35): preview, then the request, then the lifecycle event for its type.
   SVC_PREVIEW: b("Preview", m("servicing_request_preview", "penalty {pen}; net amount follows the scheme terms", { inputs: { requestType: "{type}" } })),
   SVC_CREATE: b("Servicing request", m("servicing_request_create", "requestType {type}", { inputs: { requestType: "{type}" } })),
   SVC_PRECLOSED: b("Preclosed", m("on_lifecycle_event", "eventType PRECLOSED; payout equals the preview", { inputs: { eventType: "PRECLOSED" } })),
@@ -277,6 +294,7 @@ export const BLOCKS: Record<string, Block> = {
       inputs: { isCorrection: true },
     }),
   ),
+  // _ISS blocks send to an issuer under test; _INV blocks send to an investor app under test.
   TTL_ISS: b(
     "Expired ttl",
     m("quote_request", "ErrorResponse, class PROTOCOL: received after its ttl, rejected even though it would otherwise succeed", {
@@ -381,6 +399,7 @@ export const BLOCKS: Record<string, Block> = {
     r("timer", "The PARTY_PENDING window (24 hours) passes with no party_submit (test value)", "state overruns its SLA"),
     m("on_sla_escalation", "escalation for the application, naming the obliged party and the breached window", { side: "ISS" }),
   ),
+  // Refund triggers after funding: each ends REFUNDED with the spec's RefundTrigger for the cause.
   PAY_OVER: b(
     "Paid amount differs, refund",
     m("payment_instruct", "mode {pay}; amount equals the quoted principal", { inputs: { paymentMode: "{pay}" } }),
@@ -412,9 +431,11 @@ export const BLOCKS: Record<string, Block> = {
       scenario: { expectError: "FD-PARTICIPANT-0003" },
     }),
   ),
+  // One timed sample each; the answer_times skeleton repeats them (`{n} of {of}`).
   ANSWER_QUOTE: b("Answer time, quote", m("quote_request", "answered within the SYNC budget", { label: "sample {n} of {of}" })),
   ANSWER_READ: b("Answer time, read", m("application_read", "answered within the SYNC budget", { label: "sample {n} of {of}" })),
   READ_BACK: b("Read the application", m("application_read", "the application as the journey left it")),
 };
 
+/** A step the runner or tester performs, as opposed to a spec message. */
 export const isRunnerStep = (s: BlockStep): s is RunnerStep => "runner" in s;

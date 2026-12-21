@@ -33,19 +33,25 @@ export interface SessionFixtures {
   schemeIds: Record<string, string>;
   /** Fixture scheme id → the terms the investor side books it with. */
   selections: Record<string, SchemeSelection>;
+  /** One line per scheme: the terms chosen for it. */
   log: string[];
 }
 
 /** The ids the mock schemes carry in the fixtures and on the wire. */
 export const MOCK_SCHEME_IDS: Readonly<Record<string, string>> = { "M-1": "SCH-WBMOCK-M1", "M-2": "SCH-WBMOCK-M2", "M-R": "SCH-WBMOCK-MR" };
 
+// The tenure booked when a scheme offers it, and the one offered when a scheme lists none.
 const ONE_YEAR = { duration: 1, unit: "YEAR" };
 const rec = (v: unknown): JsonObject => (isRecord(v) ? (v as JsonObject) : {});
 const clone = <T>(v: T): T => structuredClone(v);
+// Structural equality for small JSON values built in the same key order (tenures, etc.).
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** Nomination capture authentication methods the engine can draft. */
 export const NOMINATION_AUTH_METHODS = ["ELECTRONIC_SIGNATURE", "AADHAAR_E_AUTHENTICATION", "INTERNET_BANKING_2FA", "MOBILE_BANKING_2FA", "WET_SIGNATURE"] as const;
+// `prefer` if the scheme allows it, else the scheme's first allowed value (undefined if none).
 const pick = <T>(prefer: T, from: readonly T[]): T | undefined => (from.includes(prefer) ? prefer : from[0]);
 
+/** A decimal rupee string as integer paise, so bounds and multiples compare exactly; null if malformed. */
 function toPaise(amount: unknown): bigint | null {
   if (typeof amount !== "string" || !/^\d+(\.\d{1,2})?$/.test(amount)) return null;
   const [r, f = ""] = amount.split(".");
@@ -86,10 +92,12 @@ function nominationFor(base: JsonObject, f: SchemeFacts, authMethods: unknown): 
   const nominees = Array.isArray(n.nominees) ? (n.nominees as JsonObject[]) : [];
   const count = Math.max(1, Math.min(nominees.length, f.nomination.maxNominees));
   const kept = nominees.slice(0, count);
+  // Allocations must total 100; with one nominee left, it takes everything.
   if (count === 1 && kept[0]) kept[0].nomineeAllocationPercent = 100;
   n.nominees = kept;
   const mode = pick(String(n.mode), f.nomination.modes);
   if (mode) n.mode = mode;
+  // Capture with an authentication method the scheme accepts, among those the engine can draft.
   const auth = Array.isArray(authMethods) ? authMethods.filter((a): a is string => typeof a === "string" && (NOMINATION_AUTH_METHODS as readonly string[]).includes(a)) : [];
   const capture = rec(n.capture);
   const method = pick(String(capture.authenticationMethod), auth);
@@ -105,6 +113,10 @@ export interface FixturesInput {
   base?: FdFixtures;
 }
 
+/**
+ * The session's fixtures: the base fixtures plus one priced scheme per scheme the rules saw, each
+ * modelled on the home issuer's scheme, and the investor-side terms to book each with.
+ */
 export function fixturesFor(input: FixturesInput): SessionFixtures {
   const base = input.base ? clone(input.base) : defaultFixtures();
   const log: string[] = [];
@@ -112,6 +124,7 @@ export function fixturesFor(input: FixturesInput): SessionFixtures {
   const homeCard = base.rateCards.find((c) => c.schemeId === home.schemeId) ?? (base.rateCards[0] as JsonObject);
   const homePoints = base.pricePoints.filter((p) => p.schemeId === home.schemeId && p.rateCardId === homeCard.rateCardId);
   const homeResult = base.discoveryResults.find((r) => r.schemeId === home.schemeId) ?? (base.discoveryResults[0] as JsonObject);
+  // Declared field limits replace the fixtures' issuer-desk limits.
   const fcs = (input.declaration.participant as { capabilities?: { fieldConstraints?: unknown } } | undefined)?.capabilities?.fieldConstraints;
   if (Array.isArray(fcs) && fcs.length) base.issuerDesk.fieldConstraints = clone(fcs.filter(isRecord) as JsonObject[]);
   const declared = new Map((input.declaration.schemes ?? []).filter(isRecord).map((s) => [String(s.schemeId), s as JsonObject]));
@@ -122,11 +135,14 @@ export function fixturesFor(input: FixturesInput): SessionFixtures {
   const known = new Set(base.schemes.map((s) => String(s.schemeId)));
 
   for (const f of input.schemes) {
+    // Mock schemes get wire-safe ids; a declared scheme keeps its own.
     const id = f.gen ? (MOCK_SCHEME_IDS[f.id] ?? `SCH-WBMOCK-${f.id.replace(/\W/g, "")}`) : f.id;
     schemeIds[f.id] = id;
     if (selections[id]) continue; // an EITHER scheme is two facts, one fixture scheme
     const d = declared.get(f.id) ?? {};
     const dCaps = rec(d.capabilities);
+    // Home capabilities, then the declared ones, then the facts the rules used, so the engine
+    // enforces exactly what the flows assume.
     const caps: JsonObject = {
       ...clone(rec(home.capabilities)),
       ...clone(dCaps),
@@ -134,11 +150,14 @@ export function fixturesFor(input: FixturesInput): SessionFixtures {
       kycMethodsAccepted: [...f.kyc],
       paymentModesAccepted: [...f.pay],
       servicingActionsSupported: [...f.svc],
+      // A declared scheme keeps its declared timing (EITHER too, which the facts split in two);
+      // a mock scheme takes its one timing.
       vkycSequencing: f.gen ? (f.vk[0] ?? "NOT_REQUIRED") : (typeof dCaps.vkycSequencing === "string" ? dCaps.vkycSequencing : (f.vk[0] ?? "NOT_REQUIRED")),
       etbCheckSupported: f.etb,
       autoRenewalSupported: f.renew,
       nomination: { ...rec(rec(home.capabilities).nomination), ...rec(dCaps.nomination), maxNominees: f.nomination.maxNominees, modesSupported: [...f.nomination.modes] },
     };
+    // A window only when the facts carry one; the home scheme's must not leak in.
     if (f.vkw) caps.vkycWindow = f.vkw;
     else delete caps.vkycWindow;
     if (f.waiver) caps.kycWaiverRule = clone(f.waiver as JsonObject);
@@ -154,12 +173,14 @@ export function fixturesFor(input: FixturesInput): SessionFixtures {
       partialWithdrawal: f.partial ? clone(rec(home.partialWithdrawal)) : { allowed: false },
       capabilities: caps,
     };
+    // Tenures as the scheme lists them (one year if none); book one year where offered.
     const tenures = Array.isArray(scheme.tenureOptions) && scheme.tenureOptions.length ? (scheme.tenureOptions as JsonObject[]) : [ONE_YEAR];
     scheme.tenureOptions = clone(tenures);
     const tenure = tenures.find((t) => same(t, ONE_YEAR)) ?? (tenures[0] as JsonObject);
     const pf = pick("CUMULATIVE", f.pf) ?? "CUMULATIVE";
 
     // The rate card and price points: the home scheme's, moved to this scheme's tenure and payout.
+    // A scheme the base already has keeps its rate card id; a new one gets `RC-<scheme id>`.
     const rateCardId = known.has(id) ? String(homeCard.rateCardId) : `RC-${id.replace(/^SCH-/, "")}`;
     // One bucket and price point per declared payout frequency (the quoted one first); each yield
     // is the normative one for the scheme's compounding (a non-cumulative yield is the rate).
@@ -185,6 +206,7 @@ export function fixturesFor(input: FixturesInput): SessionFixtures {
       known.add(id);
     }
 
+    // The investor's default terms, each moved to a value this scheme accepts.
     const mo = pick(String(rec(rec(sel.depositTerms).maturityInstruction).instruction), f.mo) ?? "CREDIT_TO_LINKED_ACCOUNT";
     selections[id] = {
       schemeId: id,
@@ -246,6 +268,7 @@ function nominationOf(base: JsonObject, count: number, mode: string): JsonObject
   return n;
 }
 
+// Unusual tenures for BOUND_TENURE: the first a scheme does not offer is the one sent.
 const TENURE_CANDIDATES: JsonObject[] = [
   { duration: 7, unit: "YEAR" },
   { duration: 13, unit: "MONTH" },
@@ -261,6 +284,7 @@ const TENURE_CANDIDATES: JsonObject[] = [
  */
 function refusalShape(st: GeneratedMessageStep, flow: GeneratedFlow, scheme: JsonObject | undefined, s: SchemeSelection): { inputs?: Record<string, unknown>; scenario?: Record<string, unknown> } | null {
   const bounds = rec(scheme?.amountBounds);
+  // One step past a bound is one amount multiple (one rupee if none), so only the bound is broken.
   const unit = toPaise(rec(bounds.multiples).amount) ?? 100n;
   const at = (paise: bigint | null): Record<string, unknown> | null =>
     paise === null || paise <= 0n ? null : { depositTerms: { ...clone(s.depositTerms), principal: { ...rec(s.depositTerms.principal), amount: fromPaise(paise) } } };
@@ -276,6 +300,7 @@ function refusalShape(st: GeneratedMessageStep, flow: GeneratedFlow, scheme: Jso
       return inputs ? { inputs, ...(st.raw ? { scenario: { expectRefusal: "AMOUNT_OUT_OF_BOUNDS" } } : {}) } : null;
     }
     case "BOUND_MULT": {
+      // Half a multiple above the minimum (50 paise with none declared): in bounds, not a multiple.
       const inputs = unit >= 2n && min !== null ? at(min + unit / 2n) : null;
       return inputs && st.raw ? { inputs, scenario: { expectRefusal: "PRODUCT" } } : null;
     }
@@ -329,6 +354,7 @@ export function withSchemeInputs(flow: GeneratedFlow, sf: SessionFixtures, npRol
     if (st.kind !== "message" || st.side !== "INV") return st;
     const own = { ...(st.inputs ?? {}) };
     if (own.schemeId === ruleScheme) own.schemeId = s.schemeId;
+    // A no-nominee declaration must not be given the scheme's nomination.
     if (own.noNominee === true) return { ...st, inputs: own } as GeneratedMessageStep;
     const add = schemeInputs(st.action, s);
     if (!add) return Object.keys(own).length ? ({ ...st, inputs: own } as GeneratedMessageStep) : st;
@@ -339,6 +365,7 @@ export function withSchemeInputs(flow: GeneratedFlow, sf: SessionFixtures, npRol
     }
     const inputs = { ...add, ...own };
     const expect = npRole === "INVESTOR_APP" && !st.raw ? expectedRequest(st.action, inputs) : null;
+    // An expectRequest the block set itself wins.
     if (!expect || st.scenario?.expectRequest !== undefined) return { ...st, inputs } as GeneratedMessageStep;
     return { ...st, inputs, scenario: { ...(st.scenario ?? {}), expectRequest: expect } } as GeneratedMessageStep;
   });

@@ -8,6 +8,7 @@ import { actionOf, resolveRef, specOperations, type SpecDocument } from "../spec
 import { GROUP_WEBHOOKS } from "./vocab.js";
 import type { Side } from "./types.js";
 
+/** One spec action as flowgen reads it. */
 export interface ActionInfo {
   route: FdRoute;
   /** `x-fd-action-group`; for a callback, its request's group; for a webhook, the group that makes it mandatory. */
@@ -16,17 +17,22 @@ export interface ActionInfo {
   requestBody: unknown;
 }
 
+/** Lookups over one spec, built once per generation. */
 export interface SpecIndex {
   routes: RouteIndex;
+  /** The spec version (e.g. `0.1.4`), from the route table. */
   release: string;
+  /** Undefined when the spec has no such action; build.ts reports it as missing. */
   find(action: string): ActionInfo | undefined;
   /** The side that sends an action: the investor app or the issuer (INDEX counts as the issuer side). */
   sideOf(action: string): Side;
+  /** The action group of an action; empty when the spec gives none. */
   groupOf(action: string): string;
   /** Requests an investor app sends whose body carries `schema`, fewest `$ref` hops first. */
   carriers(schema: string): string[];
 }
 
+/** The `$ref`s a node holds, without following them; examples are skipped as sample data. */
 const directRefs = (node: unknown, out: string[] = []): string[] => {
   if (Array.isArray(node)) {
     for (const n of node) directRefs(n, out);
@@ -41,6 +47,7 @@ const directRefs = (node: unknown, out: string[] = []): string[] => {
   return out;
 };
 
+/** Indexes a spec; `routes` saves deriving the route table again when the caller has it. */
 export function indexSpec(spec: SpecDocument, routes?: RouteIndex): SpecIndex {
   const index = routes ?? loadRouteTable(deriveRouteTable(spec));
   const groups = new Map<string, string>();
@@ -52,6 +59,8 @@ export function indexSpec(spec: SpecDocument, routes?: RouteIndex): SpecIndex {
     if (typeof g === "string") groups.set(action, g);
     if (op.op.requestBody !== undefined) bodies.set(action, op.op.requestBody);
   }
+  // Callbacks and webhooks carry no group of their own: take it from the request answered, or the
+  // group that makes the webhook mandatory.
   for (const r of index.routes) {
     if (r.kind === "callback" && r.inReplyTo && !groups.has(r.action)) {
       const g = groups.get(r.inReplyTo);
@@ -60,6 +69,8 @@ export function indexSpec(spec: SpecDocument, routes?: RouteIndex): SpecIndex {
   }
   for (const [g, hooks] of Object.entries(GROUP_WEBHOOKS)) for (const h of hooks) if (!groups.has(h)) groups.set(h, g);
 
+  // Breadth-first over `$ref`s: how many hops from a request body to `schema`, Infinity if it
+  // isn't reachable (or is more than 11 hops away).
   const hops = (body: unknown, schema: string): number => {
     let frontier = directRefs(body);
     const seen = new Set<string>();
@@ -70,6 +81,7 @@ export function indexSpec(spec: SpecDocument, routes?: RouteIndex): SpecIndex {
         seen.add(ref);
         const m = /^#\/components\/schemas\/(.+)$/.exec(ref);
         if (m && m[1] === schema) return d;
+        // An unresolvable ref is a dead end, not an error.
         let target: unknown;
         try {
           target = resolveRef(spec, ref);

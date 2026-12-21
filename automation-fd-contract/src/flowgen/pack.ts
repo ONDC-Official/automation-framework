@@ -10,11 +10,14 @@ import { RULES } from "./rules.js";
 import { SKELETONS } from "./skeletons.js";
 import type { BlockStep } from "./types.js";
 
+/** The pack's version, the FD release it is written for: the folder under `pack/`. */
 export const PACK_VERSION = "0.1.4";
 
 const HEADER = (what: string): string =>
   `# ${what}\n# GENERATED from src/flowgen by scripts/build-pack.mjs: edit the TypeScript, then rebuild.\n\n`;
 
+// A block step as YAML: a runner step becomes `{<runner>: text}`; optional keys appear only when set,
+// so the pack shows what each step specifies and nothing else.
 const stepOut = (s: BlockStep): Record<string, unknown> => {
   if (isRunnerStep(s)) return s.expect === undefined ? { [s.runner]: s.text } : { [s.runner]: s.text, expect: s.expect };
   const o: Record<string, unknown> = { action: s.action, expect: s.expect };
@@ -48,6 +51,7 @@ export function renderPackFiles(): Record<string, string> {
           id,
           {
             title: sk.title,
+            // Conditions are functions: the pack carries their wording (`cond`) under `if`.
             chain: sk.chain.map((it) => {
               if (typeof it === "string") return it;
               const o: Record<string, unknown> = "skeleton" in it ? { skeleton: it.skeleton } : { block: it.block };
@@ -67,6 +71,7 @@ export function renderPackFiles(): Record<string, string> {
   return files;
 }
 
+// Over the UTF-8 bytes, as the files are written, so pack.lock can be checked with sha256sum.
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
 /** `pack.lock`: sha256 of every file, sorted by path, and `packSha256` over those lines. */
@@ -79,6 +84,7 @@ export function renderPackLock(files: Record<string, string>): string {
 
 /** The pack's own hash, as the certificate records it. */
 export function packSha256(): string {
+  // Computed from the rendered files, not read from pack.lock: it is what this code generates.
   const files = renderPackFiles();
   const lines = Object.keys(files)
     .sort()

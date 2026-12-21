@@ -8,12 +8,15 @@
  */
 import type { Params, Skeleton, SkeletonItem } from "./types.js";
 
+// The nomination step, one of two by `nom`; spread into every skeleton that reaches confirm.
 const NOM: SkeletonItem[] = [
   { block: "NOMINEE", if: (p: Params) => p.nom !== false, cond: "the investor registers nominees" },
   { block: "NO_NOMINEE", if: (p: Params) => p.nom === false, cond: "the investor declares no nominee" },
 ];
 
+/** Every skeleton by id; rules name one, and skeletons nest others by id. */
 export const SKELETONS: Record<string, Skeleton> = {
+  // The shared prefix of every booking: consent, quote, application, eligibility, party, KYC.
   head: {
     title: "Up to KYC",
     chain: [
@@ -31,7 +34,9 @@ export const SKELETONS: Record<string, Skeleton> = {
     title: "Booking",
     chain: [{ skeleton: "to_confirm" }, "PAY", { block: "VKYC", if: (p) => p.vk === "AFTER_FUNDING", cond: "vkycSequencing = AFTER_FUNDING" }, "BOOKED"],
   },
+  // An existing customer skips the new-to-bank steps (party details, KYC, account).
   booking_etb: { title: "Existing-customer booking", chain: ["CONSENT", "QUOTE", "APP_CREATE", "ELIG_ETB", ...NOM, "CONFIRM", "PAY", "BOOKED"] },
+  // `notFirst`, `etbW` mirror kycWaiverRule's firstDepositExcluded and existingRelationshipRequired.
   waived: {
     title: "Booking, video KYC waived",
     chain: [
@@ -66,12 +71,14 @@ export const SKELETONS: Record<string, Skeleton> = {
     ],
   },
   field_limit: { title: "Field limit kept", chain: ["FIELD_LIMIT"] },
+  // `each` skeletons repeat one block per list entry the rule passes (`sla`, `schemes`, `off`, …).
   sla: { title: "SLA commitments", chain: [{ block: "SLA_ITEM", each: "sla" }] },
   discovery: { title: "Discovery", chain: ["DISCOVERY", { block: "DISC_SCHEME", each: "schemes" }] },
   documents: { title: "Documents", chain: [{ skeleton: "booking", if: (p) => p.book === true, cond: "Booking declared: book the deposit first" }, { block: "SETUP_DEPOSIT", if: (p) => p.book !== true, cond: "a deposit already in the sandbox" }, "DOCS"] },
   grievance: { title: "Grievance", chain: ["GRV"] },
   grievance_sla: { title: "Grievance escalation", chain: ["GRV_SLA"] },
   group_off: { title: "Undeclared groups", chain: [{ block: "GROUP_OFF", each: "off" }] },
+  // The refused nominee_register comes first; the valid NOMINEE after it shows the journey recovers.
   nominee_limit: { title: "Nominee limit refused", chain: [{ skeleton: "head" }, "ACCOUNT", "NOMINEE_LIMIT", "NOMINEE", "CONFIRM"] },
   nominee_mode: { title: "Nomination mode refused", chain: [{ skeleton: "head" }, "ACCOUNT", "NOMINEE_MODE", "NOMINEE", "CONFIRM"] },
   waiver_miss: { title: "Booking outside the waiver", chain: [{ skeleton: "booking" }, "CHECK_VKYC_REQ"] },
@@ -100,6 +107,8 @@ export const SKELETONS: Record<string, Skeleton> = {
     chain: [{ skeleton: "pre_app" }, "ELIG_NTB", "DOC_RESUBMIT", { block: "KYC_{kyc}", cond: "block named by the KYC method" }],
   },
   kyc_lost: { title: "KYC redirect lost", chain: [{ skeleton: "pre_app" }, "ELIG_NTB", "PARTY", "KYC_LOST", "ACCOUNT"] },
+  // The lapsed message goes to the participant: an issuer gets a quote_request at once; an app needs
+  // an application first (pre_app) before it can be sent a state change.
   ttl: {
     title: "Expired ttl",
     chain: [

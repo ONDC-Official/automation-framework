@@ -9,6 +9,7 @@
 import type { GeneratedFlow } from "./build.js";
 import type { FlowgenRole } from "./types.js";
 
+/** The features the workbench has today: a flow needing only these is runnable. */
 export const ENGINE_FEATURES: ReadonlySet<string> = new Set<string>([
   // Phase 3: a message the mock sends to be refused carries scenario.expectRefusal (and the inputs
   // or mutation that make it wrong); the engine judges the participant's refusal against it.
@@ -74,6 +75,7 @@ export const KNOWN_FEATURES: Readonly<Record<string, string>> = {
  */
 export function derivedNeeds(flow: GeneratedFlow, role?: FlowgenRole): string[] {
   const out: string[] = [];
+  // Video KYC before funding is a property of the scheme, not of the rule that picked the flow.
   if (flow.params.vk === "BEFORE_FUNDING" && flow.blocks.includes("VKYC")) out.push("engine.vkycBeforeFunding");
   const npSide = role === "INVESTOR_APP" ? "INV" : role === "DEPOSIT_ISSUER" ? "ISS" : undefined;
   // Inputs alone do not make a refusal test: the mock must also know to expect the refusal, or a
@@ -84,11 +86,13 @@ export function derivedNeeds(flow: GeneratedFlow, role?: FlowgenRole): string[] 
 }
 
 export interface Runnability {
+  /** Every need is in the feature set. */
   runnable: boolean;
   /** Features the flow needs that the workbench does not have yet. */
   waitsOn: string[];
 }
 
+/** Whether the workbench can run a flow with `features`; its needs are the rule's plus derivedNeeds. */
 export function runnability(flow: GeneratedFlow, features: ReadonlySet<string> = ENGINE_FEATURES, role?: FlowgenRole): Runnability {
   const waitsOn = [...new Set([...flow.needs, ...derivedNeeds(flow, role)])].filter((n) => !features.has(n));
   return { runnable: waitsOn.length === 0, waitsOn };

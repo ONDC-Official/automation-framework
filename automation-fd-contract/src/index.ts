@@ -23,4 +23,5 @@ export { createEngine } from "./engine/engine.js";
 export * from "./scenarios.js";
 export * from "./spec-diff.js";
 export * from "./sla.js";
+// Namespaced (`flowgen.generateFlows`, …) so flowgen's short names can't clash with the package's own.
 export * as flowgen from "./flowgen/index.js";

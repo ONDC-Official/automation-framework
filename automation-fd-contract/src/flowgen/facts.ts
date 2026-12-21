@@ -11,14 +11,18 @@ import type { SchemeFacts } from "./types.js";
 
 export interface FactsResult {
   schemes: SchemeFacts[];
+  /** Schemes left out, with why (a reserved product class). */
   skipped: string[];
+  /** Trace lines for the generation log. */
   log: string[];
 }
 
 const rec = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
 const money = (n: number): Record<string, unknown> => ({ amount: n.toFixed(2), currency: "INR", minorUnits: 2 });
+// EITHER means the issuer may run video KYC before or after funding: test both.
 const vkycTimings = (v: unknown): string[] => (v === "EITHER" ? ["BEFORE_FUNDING", "AFTER_FUNDING"] : [typeof v === "string" ? v : "NOT_REQUIRED"]);
 
+/** The schemes the rules run on, for the declaration's role (see the file comment). */
 export function schemeFacts(decl: FdDeclaration, reserved: Set<string>): FactsResult {
   const active = (v: unknown): string[] => strings(v).filter((x) => !reserved.has(x));
   const P = decl.participant;
@@ -29,6 +33,7 @@ export function schemeFacts(decl: FdDeclaration, reserved: Set<string>): FactsRe
   if (P.role === "DEPOSIT_ISSUER") {
     const schemes: SchemeFacts[] = [];
     for (const s of (decl.schemes ?? []).filter(isRecord)) {
+      // A scheme without an id already failed validation; "?" only keeps this pass total.
       const id = typeof s.schemeId === "string" && s.schemeId ? s.schemeId : "?";
       if (typeof s.productClass === "string" && reserved.has(s.productClass)) {
         skipped.push(`Scheme ${id}: product class ${s.productClass} is reserved`);
@@ -68,9 +73,12 @@ export function schemeFacts(decl: FdDeclaration, reserved: Set<string>): FactsRe
   const pay = strings(C.paymentModesAccepted);
   const svc = active(C.servicingActionsSupported);
   const ec = active(C.entityClassesAccepted);
+  // The mock issuer's schemes are built from what the app accepts; with nothing accepted there is
+  // nothing to book (validation already reported it when Booking is declared).
   if (!kyc.length || !pay.length) return { schemes: [], skipped, log };
   const firstKyc = kyc[0] as string;
   const firstPay = pay[0] as string;
+  // What the three mock schemes share; each below overrides what it is there to exercise.
   const base = {
     kyc,
     pay,
@@ -115,6 +123,7 @@ export function schemeFacts(decl: FdDeclaration, reserved: Set<string>): FactsRe
       ...base,
       id: "M-R",
       restricted: true,
+      // Narrowed to one KYC method and one payment mode, so the app must offer only what the scheme allows.
       kyc: [firstKyc],
       pay: [firstPay],
       vk: ["NOT_REQUIRED"],

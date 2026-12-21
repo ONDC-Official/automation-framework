@@ -20,44 +20,55 @@ import type { FlowgenRole, SchemeFacts } from "./types.js";
 import { ACTION_GROUPS, label, reservedValues } from "./vocab.js";
 
 export interface GenerateInput {
+  /** The FD OpenAPI spec, as text or parsed. */
   spec: string | SpecDocument;
   /** A route table index for the spec; derived from it when absent. */
   routes?: RouteIndex;
   /** The role of the participant under test (the session's), checked against the declaration's. */
   role?: FlowgenRole;
+  /** The participant's capability declaration; validated here, so any value is accepted. */
   declaration: unknown;
   /** Features the workbench has; ENGINE_FEATURES by default. */
   features?: ReadonlySet<string>;
 }
 
+/** A generated flow with its playground id and whether the workbench can run it today. */
 export interface FlowSummary extends GeneratedFlow {
   /** The playground flow id (`fdg_…`), the key of its runner config. */
   flowId: string;
   runnable: boolean;
+  /** Features the flow needs that the workbench lacks; empty when runnable. */
   waitsOn: string[];
   /** Playable workbench against workbench (testing mode): no deliberate deviation. */
   selfPlayable: boolean;
 }
 
 export interface GenerateResult {
+  /** No participant-level error, nothing missing from the spec or pack, and at least one flow. */
   ok: boolean;
+  /** The declared role; null when it isn't one of the two. */
   role: FlowgenRole | null;
+  /** The spec version the flows were generated against. */
   release: string;
   findings: DeclarationFinding[];
   checks: DeclarationCheck[];
   flows: FlowSummary[];
   /** Playground flow id → runner config, for every flow (runnable or not). */
   runnerConfigs: Record<string, PlaygroundFlowConfig>;
+  /** Directives the mock cannot apply, left to the tester (see compile-pwb.ts). */
   notes: CompileNote[];
   /** Coverage rows: [scope, field, value, flow id]. */
   coverage: string[][];
   /** Schemes as the rules saw them. */
   schemes: SchemeFacts[];
+  /** Schemes and action groups left out, with why. */
   skipped: string[];
   /** Actions or blocks the pack names that the spec or pack does not have; empty when the pack is sound. */
   missing: string[];
+  /** What each stage did, in order, for a UI to show how the flows were reached. */
   trace: { stage: string; text: string }[];
   packSha256: string;
+  /** sha256 of the declaration in canonical JSON (JCS), so key order and spacing don't change it. */
   declarationSha256: string;
   /**
    * The engine's fixtures for this session, built from the declaration: every scheme above, priced,
@@ -68,6 +79,7 @@ export interface GenerateResult {
 
 const sha256 = (s: string): string => createHash("sha256").update(s, "utf8").digest("hex");
 
+/** Validates the declaration, then generates and compiles its flows; see GenerateResult. */
 export function generateFlows(input: GenerateInput): GenerateResult {
   const spec = parseSpec(input.spec);
   const index = indexSpec(spec, input.routes);
@@ -77,6 +89,7 @@ export function generateFlows(input: GenerateInput): GenerateResult {
     trace.push({ stage, text });
   };
   const declarationSha256 = sha256(canonicalize(input.declaration) ?? "null");
+  // The result when generation stops early: findings and checks only.
   const empty = (role: FlowgenRole | null, findings: DeclarationFinding[], checks: DeclarationCheck[]): GenerateResult => ({
     ok: false,
     role,
@@ -114,6 +127,7 @@ export function generateFlows(input: GenerateInput): GenerateResult {
   const facts = schemeFacts(decl, reserved);
   for (const t of facts.log) log("facts", t);
   const skipped = [...facts.skipped];
+  // Scheme ids with a validation error (scope `Scheme <id>`).
   const bad = new Set(findings.filter((f) => f.level === "error" && f.scope.startsWith("Scheme ")).map((f) => f.scope.slice(7)));
   const schemes = facts.schemes.filter((s) => {
     if (bad.has(s.id)) {
@@ -121,6 +135,7 @@ export function generateFlows(input: GenerateInput): GenerateResult {
       log("skip", `Scheme ${s.id} skipped: declaration validation errors`);
       return false;
     }
+    // Nothing to book with: such a scheme yields no flows (validation reports it when Booking is declared).
     return s.kyc.length > 0 && s.pay.length > 0;
   });
   const off = ACTION_GROUPS.filter((g) => !groups.has(g));
@@ -135,6 +150,7 @@ export function generateFlows(input: GenerateInput): GenerateResult {
   const runnerConfigs: Record<string, PlaygroundFlowConfig> = {};
   const notes: CompileNote[] = [];
   const flows: FlowSummary[] = built.flows.map((g) => {
+    // Fill in the scheme's booking terms from the fixtures before compiling, so configs carry them.
     const f = withSchemeInputs(g, session, role);
     const { config, notes: n } = compileFlow(f, index, { role, version: index.release });
     runnerConfigs[config.meta.flowId] = config;
@@ -142,6 +158,7 @@ export function generateFlows(input: GenerateInput): GenerateResult {
     return { ...f, flowId: playgroundFlowId(f.id), ...runnability(f, input.features ?? ENGINE_FEATURES, role), selfPlayable: selfPlayable(f) };
   });
   const ids = new Set(flows.map((f) => f.flowId));
+  // playgroundFlowId is lossy (case and punctuation fold), so two flow ids could meet.
   if (ids.size !== flows.length) findings.push({ level: "error", scope: "Participant", message: "two generated flows compile to the same playground flow id" });
   log("done", `${flows.length} flows (${flows.filter((f) => f.runnable).length} runnable), ${flows.reduce((a, f) => a + f.steps.length, 0)} steps`);
 

@@ -11,10 +11,13 @@ import type { SpecIndex } from "./spec-index.js";
 import type { FlowType, Params, Rule, RuleContext, RunnerKind, SchemeFacts, Side } from "./types.js";
 import { label } from "./vocab.js";
 
+/** A block's message step with placeholders filled and its route resolved from the spec. */
 export interface GeneratedMessageStep {
   kind: "message";
+  /** The block the step came from. */
   block: string;
   action: string;
+  /** The sender: the block's `side` override, else the spec's caller. */
   side: Side;
   mode: RouteMode;
   /** For an async request, the callback the counterparty answers with. */
@@ -26,6 +29,7 @@ export interface GeneratedMessageStep {
   scenario?: Record<string, unknown>;
 }
 
+/** A block's runner step with placeholders filled. */
 export interface GeneratedRunnerStep {
   kind: "runner";
   block: string;
@@ -36,23 +40,33 @@ export interface GeneratedRunnerStep {
 
 export type GeneratedStep = GeneratedMessageStep | GeneratedRunnerStep;
 
+/** One flow for the session: a rule instance with its skeleton expanded into steps. */
 export interface GeneratedFlow {
+  /** Unique in the session, e.g. `S-1/booking/A`. */
   id: string;
   name: string;
   why: string;
+  /** The id of the rule that asked for it. */
   rule: string;
   type: FlowType;
+  /** The skeleton expanded (the instance's override, else the rule's). */
   skeleton: string;
   /** `Scheme <id>` (with a note for mock schemes) or `Shared · run once`. */
   group: string;
+  /** Null for a participant-level flow. */
   schemeId: string | null;
+  /** The blocks in order, a block repeated back to back listed once. */
   blocks: string[];
   steps: GeneratedStep[];
+  /** The placeholder values it was expanded with. */
   params: Params;
+  /** From the rule: features the flow waits on (see runnable.ts). */
   needs: string[];
+  /** From the rule: engine scenario numbers exercised. */
   scenarios: number[];
 }
 
+/** One line of the generation trace. */
 export interface TraceEntry {
   stage: string;
   text: string;
@@ -68,6 +82,7 @@ export interface BuildResult {
   missing: string[];
 }
 
+// `{key}` → the parameter as text; an unknown or null key becomes empty, so optional text drops out.
 const fillText = (s: string, p: Params): string => s.replace(/\{(\w+)\}/g, (_m, k: string) => (p[k] == null ? "" : String(p[k])));
 
 /** Fills placeholders in a value; a string that is exactly `{key}` takes the parameter's own type. */
@@ -84,6 +99,10 @@ function fillValue(v: unknown, p: Params): unknown {
 
 const asRecord = (v: unknown): Record<string, unknown> => v as Record<string, unknown>;
 
+/**
+ * A skeleton's steps, nested skeletons inlined. Unknown blocks, skeletons and spec actions go into
+ * `missing` and are skipped, so one gap doesn't hide the rest of the flow.
+ */
 function expandSkeleton(id: string, p: Params, spec: SpecIndex, missing: Set<string>): GeneratedStep[] {
   const out: GeneratedStep[] = [];
   const blockSteps = (bid: string, q: Params): void => {
@@ -123,6 +142,7 @@ function expandSkeleton(id: string, p: Params, spec: SpecIndex, missing: Set<str
   };
   const walk = (sid: string, depth: number): void => {
     const sk = SKELETONS[sid];
+    // The depth cap stops a skeleton that (by mistake) includes itself; it is reported as missing.
     if (!sk || depth > 16) {
       missing.add(`skeleton ${sid}`);
       return;
@@ -138,6 +158,7 @@ function expandSkeleton(id: string, p: Params, spec: SpecIndex, missing: Set<str
       }
       if (it.each !== undefined) {
         const list = p[it.each];
+        // Each entry's fields are added to the placeholders for that one block.
         if (Array.isArray(list)) for (const q of list) blockSteps(fillText(it.block, p), { ...p, ...(q as Params) });
         continue;
       }
@@ -150,9 +171,13 @@ function expandSkeleton(id: string, p: Params, spec: SpecIndex, missing: Set<str
 }
 
 export interface BuildInput {
+  /** The issuer is under test. */
   iss: boolean;
+  /** Declared action groups. */
   groups: Set<string>;
+  /** ParticipantCapabilities as declared. */
   capabilities: Record<string, unknown>;
+  /** Schemes the rules run on, from schemeFacts, invalid ones already left out. */
   schemes: SchemeFacts[];
   reserved: Set<string>;
   spec: SpecIndex;
@@ -161,6 +186,7 @@ export interface BuildInput {
   rules?: Rule[];
 }
 
+/** Runs every rule over the declaration and expands what fires into flows. */
 export function buildFlows(input: BuildInput): BuildResult {
   const { iss, schemes, spec, log } = input;
   const x: RuleContext = {
@@ -174,6 +200,7 @@ export function buildFlows(input: BuildInput): BuildResult {
     reserved: input.reserved,
     log,
     base: (s, o = {}) => {
+      // payL labels the payment mode in effect: an override in `o` wins over the scheme's first.
       const pay = typeof o.pay === "string" ? o.pay : (s.pay[0] ?? "");
       return {
         iss,
@@ -212,7 +239,9 @@ export function buildFlows(input: BuildInput): BuildResult {
       const skeleton = inst.skeleton ?? r.skeleton;
       const steps = expandSkeleton(skeleton, inst.p, spec, missing);
       const blocks: string[] = [];
+      // One entry per run of steps from the same block.
       for (const st of steps) if (blocks[blocks.length - 1] !== st.block) blocks.push(st.block);
+      // Two instances may share an id (e.g. one rule firing on two schemes): suffix -2, -3, ….
       let id = inst.id;
       for (let n = 2; ids.has(id); n++) id = `${inst.id}-${n}`;
       ids.add(id);
