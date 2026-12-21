@@ -55,10 +55,10 @@ index 0000000..27bcdb3
 +}
 diff --git a/encryption-middleware/gzip_test.go b/encryption-middleware/gzip_test.go
 new file mode 100644
-index 0000000..f80b9ce
+index 0000000..25d2283
 --- /dev/null
 +++ b/encryption-middleware/gzip_test.go
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,91 @@
 +package encryptionmiddleware
 +
 +import (
@@ -67,6 +67,7 @@ index 0000000..f80b9ce
 +	"io"
 +	"net/http"
 +	"net/http/httptest"
++	"strings"
 +	"testing"
 +)
 +
@@ -144,18 +145,26 @@ index 0000000..f80b9ce
 +	if seen != nil || rec.Code != http.StatusRequestEntityTooLarge {
 +		t.Errorf("status = %d, reached next = %v; want 413 and not reached", rec.Code, seen != nil)
 +	}
++	// the NP is told why, not that the gzip is invalid
++	if body := rec.Body.String(); !strings.Contains(body, "too large") {
++		t.Errorf("body = %q, want it to say the body is too large", body)
++	}
 +}
 diff --git a/encryption-middleware/middleware.go b/encryption-middleware/middleware.go
-index 876a26d..44f84bb 100644
+index 876a26d..d156708 100644
 --- a/encryption-middleware/middleware.go
 +++ b/encryption-middleware/middleware.go
-@@ -38,6 +38,12 @@ func (m *EncryptionMiddleware) handler(next http.Handler) http.Handler {
+@@ -38,6 +38,16 @@ func (m *EncryptionMiddleware) handler(next http.Handler) http.Handler {
  	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
  		ctx := r.Context()
  
 +		if status, gzErr := decodeGzipBody(r); gzErr != nil {
 +			log.Errorf(ctx, gzErr, "encryption-middleware: failed to decode gzip request body")
-+			http.Error(w, "invalid gzip request body", status)
++			msg := "invalid gzip request body"
++			if status == http.StatusRequestEntityTooLarge {
++				msg = fmt.Sprintf("gzip request body too large: it decompresses to more than %d MB", maxDecodedBodyBytes>>20)
++			}
++			http.Error(w, msg, status)
 +			return
 +		}
 +
@@ -164,10 +173,10 @@ index 876a26d..44f84bb 100644
  			log.Errorf(ctx, err, "encryption-middleware: failed to read request body")
 diff --git a/ondc-validator/gcr.go b/ondc-validator/gcr.go
 new file mode 100644
-index 0000000..9634285
+index 0000000..9663e1d
 --- /dev/null
 +++ b/ondc-validator/gcr.go
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,140 @@
 +package ondcvalidator
 +
 +import (
@@ -185,6 +194,7 @@ index 0000000..9634285
 +//   - the auto flag of the catalog_full tag (paginated catalogue) is GCR's.
 +//   - a feature discovery search has no context.city (the domain's L1 sees "*") and its
 +//     bap_features tag is GCR's.
++//   - a provider pull names the provider in message.intent.provider, which must carry an id.
 +// Everything else, catalog_rejection included, is the domain's: its own L1 applies, and a
 +// domain whose spec has no catalog_rejection rejects it, GCR session or not.
 +
@@ -253,6 +263,13 @@ index 0000000..9634285
 +	if _, hasCity := asMap(root["context"])["city"]; !hasCity && !hasFeatures {
 +		errs = append(errs, gcrError("message.intent.tags", "a feature discovery search (no context.city) must carry the bap_features tag"))
 +	}
++	// A provider pull names the provider by ID. The domain's schema never sees
++	// intent.provider in a GCR session (it predates GCR), so its ID is checked here.
++	if provider, named := asMap(asMap(root["message"])["intent"])["provider"]; named {
++		if strings.TrimSpace(text(asMap(provider)["id"])) == "" {
++			errs = append(errs, gcrError("message.intent.provider.id", "a search that names a provider must carry message.intent.provider.id"))
++		}
++	}
 +	return errs
 +}
 +
@@ -302,10 +319,10 @@ index 0000000..9634285
 +}
 diff --git a/ondc-validator/gcr_test.go b/ondc-validator/gcr_test.go
 new file mode 100644
-index 0000000..1676e85
+index 0000000..21c97a4
 --- /dev/null
 +++ b/ondc-validator/gcr_test.go
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,190 @@
 +package ondcvalidator
 +
 +import (
@@ -333,6 +350,11 @@ index 0000000..1676e85
 +
 +func gcrSearch(city, tags string) []byte {
 +	return []byte(`{"context":{"action":"search",` + city + gcrContext + `},"message":{"intent":{` + payment + `,"tags":[` + tags + `]}}}`)
++}
++
++// The search with message.intent.provider set to provider (a JSON object).
++func withProvider(search []byte, provider string) []byte {
++	return []byte(strings.Replace(string(search), `"intent":{`, `"intent":{"provider":`+provider+`,`, 1))
 +}
 +
 +func gcrRejection(message string) []byte {
@@ -402,6 +424,7 @@ index 0000000..1676e85
 +	}{
 +		{"auto not a boolean", "search", gcrSearch(`"city":"std:080",`, bapTerms+`,{"code":"catalog_full","list":[{"code":"auto","value":"yes"}]}`), "catalog_full auto"},
 +		{"feature discovery without bap_features", "search", gcrSearch("", bapTerms), "bap_features"},
++		{"provider pull without a provider id", "search", withProvider(gcrSearch(`"city":"std:080",`, bapTerms), `{"descriptor":{"name":"P1"}}`), "provider.id"},
 +	}
 +	for _, c := range cases {
 +		err := validate(t, stepContext(gcrSession), c.endpoint, c.payload)
@@ -425,6 +448,23 @@ index 0000000..1676e85
 +			}
 +		}
 +	}
++}
++
++// A provider pull that names its provider by ID meets GCR's rules.
++func TestGcrProviderPullWithIdPasses(t *testing.T) {
++	payload := withProvider(gcrSearch(`"city":"std:080",`, bapTerms), `{"id":"P1"}`)
++	for _, e := range gcrL1("search", mustPayload(t, payload)) {
++		t.Errorf("GCR rule failed: %s", e.Message)
++	}
++}
++
++func mustPayload(t *testing.T, raw []byte) any {
++	t.Helper()
++	payload, _, _, err := convertToPayload(raw)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return payload
 +}
 +
 +// The domain's own rules still apply to the rest of a GCR search.
