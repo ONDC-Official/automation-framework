@@ -36,7 +36,7 @@ Until the GCR pull requests are merged, check out `feat/gcr-compliance` in each 
 | `automation-specifications` | `draft-gcr-1.0.0` |
 | `automation-api-service-generator` (not a submodule: clone it at the repo root) | `feat/gcr-compliance` (base `npx-generator-10-april`) |
 
-The ONIX plugins (`automation-beckn-plugins`) are cloned by the generator. `patches/onix-plugins.patch` applies the GCR plugin changes to that clone until [automation-beckn-plugins#29](https://github.com/ONDC-Official/automation-beckn-plugins/pull/29) is merged; delete the patch then.
+The ONIX plugins (`automation-beckn-plugins`) are cloned by the generator. `patches/onix-plugins.patch` applies the GCR plugin changes that are not on its `main` yet to that clone: today, signing what GCR sends as GCR ([automation-beckn-plugins#31](https://github.com/ONDC-Official/automation-beckn-plugins/pull/31)). Delete the patch once that is merged.
 
 ## Prerequisites
 
@@ -90,7 +90,7 @@ npm run gcr:stub -- seller   # run a stub app yourself, to drive cases by hand
 | --- | --- |
 | `dev.js` | Starts the whole stack and wires the services to each other |
 | `onix-spec.js` | Builds the ONIX api-service for a spec branch (`onix:use`, `onix:list`, `onix:status`) |
-| `patches/onix-plugins.patch` | The GCR plugin changes, until the plugins PR is merged |
+| `patches/onix-plugins.patch` | GCR plugin changes not on `automation-beckn-plugins` main yet |
 | `gcr-spec.js` | Generates the GCR flows and pushes them to the local db (`gcr:push`) |
 | `gcr-e2e.js`, `gcr-stub-np.js` | End-to-end run against stub seller and buyer apps |
 | `gcr-validate.js` | Offline check of GCR payloads against every retail domain's schema and L1 |

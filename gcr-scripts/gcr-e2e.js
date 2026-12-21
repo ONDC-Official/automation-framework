@@ -65,9 +65,10 @@ const rejection = (errors, at) =>
 
 const sellerSteps = (session) => ({
 	on_search: () => stub("seller", "on_search"),
-	on_search_buyer_specific: () => stub("seller", "on_search", { bapId: session.identity.testBuyerId }),
-	on_search_inc: () => stub("seller", "on_search", { incremental: true }),
-	on_search_inc_new_provider: () => stub("seller", "on_search", { incremental: true, newProvider: "P3" }),
+	// unsolicited: pushed on their own message_id, not as replies to the search
+	on_search_buyer_specific: () => stub("seller", "on_search", { bapId: session.identity.testBuyerId, unsolicited: true }),
+	on_search_inc: () => stub("seller", "on_search", { incremental: true, unsolicited: true }),
+	on_search_inc_new_provider: () => stub("seller", "on_search", { incremental: true, newProvider: "P3", unsolicited: true }),
 	on_search_invalid: () => stub("seller", "on_search", { invalid: true }),
 });
 

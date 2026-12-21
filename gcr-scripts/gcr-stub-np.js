@@ -12,7 +12,8 @@
  *
  * Calls the stub does not make by itself are triggered over HTTP:
  *   POST /_stub/search      buyer: {tags?, bppId?, providerId?, noCity?, transactionId?}
- *   POST /_stub/on_search   seller: {bapId?, incremental?, providers?, invalid?}  (on the last search's transaction)
+ *   POST /_stub/on_search   seller: {bapId?, incremental?, providers?, invalid?, unsolicited?}  (on the last search's transaction;
+ *                           unsolicited: with its own message_id instead of the search's)
  *   POST /_stub/pull        seller: {url, city?, domain?}  signed on-demand pull request to the GCR (S3)
  *   POST /_stub/send        either: {action, message? or errors?, context?}  any call, on the last transaction seen
  *   POST /_stub/config      {autoReply: false} stops the seller answering searches by itself;
@@ -146,6 +147,7 @@ function sellerOnSearch(o = {}) {
 		timestamp: new Date().toISOString(),
 	};
 	if (o.bapId) context.bap_id = o.bapId;
+	if (o.unsolicited) context.message_id = crypto.randomUUID(); // not a reply to the search
 	if (o.incremental || o.newProvider) context.city = "*"; // incremental updates are not tied to a city
 	const message = o.newProvider
 		? { catalog: { "bpp/providers": [lib.gcrNewProvider(o.newProvider)] } }
