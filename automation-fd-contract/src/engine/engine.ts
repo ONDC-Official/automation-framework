@@ -79,6 +79,9 @@ export function createEngine(cfg: EngineConfig): FdEngine {
         state = patchLedger(state, { expectations: { ...rest, [messageId]: expected } });
       }
       // A message sent to be refused (scenario.expectRefusal): the participant must refuse it.
+      // Without an explicit expectRefusal, a step that breaks something on purpose implies one: a bad
+      // signature or lapsed TTL is a PROTOCOL refusal, a broken field limit FIELD_CONSTRAINT_VIOLATED,
+      // an undeclared action group FD-PARTICIPANT-0003, matched by its code, reason or class.
       const expectRefusal =
         refusalExpectation(scenario.expectRefusal) ??
         (scenario.badSignature || scenario.expiredTtl
@@ -307,6 +310,8 @@ function sent(kit: Kit, stateIn: FdState, message: SentMessage): FdState {
   const expectError =
     kit.role === "INVESTOR_APP" && leg === "request"
       ? (message.expectError ?? (messageId ? state.engine.expectations[messageId] : undefined) ?? (earlier ? earlier.expectError : deducedExpectation(kit, state, r, body)))
+      // Any other role: a webhook or request drafted to be refused keeps the expectation set at draft,
+      // so the receipt (issuerObserveReceipt) can judge the app's NACK against it.
       : messageId && r.kind !== "callback" && leg === "request"
         ? state.engine.expectations[messageId]
         : undefined;

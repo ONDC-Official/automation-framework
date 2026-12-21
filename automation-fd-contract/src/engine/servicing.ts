@@ -24,9 +24,13 @@ interface Drafted {
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+/** Servicing actions answered SYNC, in the HTTP response. */
 export const SERVICING_SYNC = new Set(["servicing_request_preview", "servicing_request_read", "document_list", "document_read", "deposit_events_read", "grievance_read"]);
+/** Callbacks the issuer sends to answer an ASYNC servicing or grievance request. */
 export const SERVICING_CALLBACKS = new Set(["on_servicing_request", "on_grievance_raise", "on_grievance_update"]);
+/** Webhooks the issuer sends unprompted: the deposit's lifecycle events and SLA breaches. */
 export const SERVICING_WEBHOOKS = new Set(["on_lifecycle_event", "on_sla_escalation"]);
+/** Requests the investor app drafts through investorServicingDraft. */
 export const SERVICING_REQUESTS = new Set(["servicing_request_preview", "servicing_request_create", "servicing_request_read", "document_read", "grievance_raise", "grievance_update", "grievance_read"]);
 
 /** The message of a spec example, cloned. */
@@ -46,6 +50,7 @@ export function latest<T>(state: FdState, pick: (body: Json, m: MessageRecord) =
   return undefined;
 }
 
+/** The HOLDER's partyId from the booked application, the party that requests servicing. */
 const holderOf = (state: FdState): string => {
   for (const app of Object.values(state.applications)) {
     const holder = ((app.snapshot as Json)?.parties ?? []).find((p: Json) => p.role === "HOLDER");
@@ -54,12 +59,14 @@ const holderOf = (state: FdState): string => {
   return "PTY-1";
 };
 
+/** The deposit named, or the latest one held when none is named. */
 function heldDeposit(state: FdState, id: unknown): DepositRecord {
   const dep = typeof id === "string" ? state.deposits[id] : Object.values(state.deposits).pop();
   if (!dep) throw new EngineError(`no deposit ${typeof id === "string" ? id : ""} is held`.replace("  ", " "));
   return dep;
 }
 
+/** The spec example each servicing request type's payload starts from. */
 const SERVICING_EXAMPLE: Record<string, string> = {
   MATURITY_INSTRUCTION_UPDATE: "ServicingRequestMaturityInstruction",
   NOMINEE_UPDATE: "ServicingRequestNomineeUpdate",
@@ -72,6 +79,7 @@ const SERVICING_EXAMPLE: Record<string, string> = {
 
 // ── the investor app's requests ──
 
+/** A drafted investor request: the message body, its path parameters and the envelope's correlation. */
 export interface InvestorDrafted {
   state: FdState;
   message: Json;
@@ -79,6 +87,10 @@ export interface InvestorDrafted {
   correlation: Json;
 }
 
+/**
+ * The investor app's servicing, document and grievance requests. A withdrawal defaults to
+ * PREMATURE_FULL_WITHDRAWAL and cites the latest preview the issuer gave.
+ */
 export function investorServicingDraft(kit: Kit, stateIn: FdState, action: string, inputs: Record<string, unknown>): InvestorDrafted {
   let state = stateIn;
   const depositId = (): string => heldDeposit(state, inputs.depositId).depositId;
@@ -97,6 +109,7 @@ export function investorServicingDraft(kit: Kit, stateIn: FdState, action: strin
       const ex = SERVICING_EXAMPLE[requestType];
       const payload: Json = ex ? structuredClone(example(kit, ex).servicingRequest?.payload ?? {}) : {};
       const previewId = latest(state, (b) => messageOf(b)?.closurePreview?.previewId as string | undefined);
+      // A withdrawal cites the preview it accepts; PRV-NONE (no preview yet) is refused by the issuer.
       if (payload.prematureWithdrawal) {
         payload.prematureWithdrawal = { previewId: previewId ?? "PRV-NONE", requestedClosureDate: istDate(kit.now()), withdrawalBasis: "STANDARD" };
       }
@@ -172,15 +185,19 @@ export function closurePreview(kit: Kit, deposit: Json, closureType: string, amo
   const asOf = istDate(kit.now());
   const valueDate = String(deposit.valueDate);
   const terms: Json = deposit.prematureWithdrawalTerms ?? {};
+  // Days held, and the band of prematureWithdrawalTerms that covers them; a month counts 30 days,
+  // a year 365, for the band bounds only.
   const held = Math.max(0, Math.round((Date.parse(asOf) - Date.parse(valueDate)) / 86_400_000));
   const days = (t: Json): number => (t?.unit === "DAY" ? t.duration : t?.unit === "MONTH" ? t.duration * 30 : t?.unit === "YEAR" ? t.duration * 365 : 0);
   const band = Array.isArray(terms.bands) ? terms.bands.find((b: Json) => days(b.holdingFrom) <= held && held < days(b.holdingTo)) : undefined;
   const basisTerms: Json = band ?? terms;
   const contracted = String(deposit.rate?.value ?? "0");
+  // RATE_REDUCTION: the contracted rate less the penalty; no interest at all inside noInterestBefore.
   const cut = basisTerms.penaltyBasis === "RATE_REDUCTION" ? Number(basisTerms.penaltyValue?.value ?? 0) : 0;
   const noInterest = basisTerms.rateApplicable === "NO_INTEREST" || (isRecord(terms.noInterestBefore) && held < days(terms.noInterestBefore));
   const rateApplied = noInterest ? "0.00" : Math.max(0, Number(contracted) - cut).toFixed(2);
   const basis = (deposit.compounding ?? { frequency: "QUARTERLY", dayCountConvention: "ACT_365", roundingRule: "HALF_UP_TO_PAISA" }) as CompoundingBasis;
+  // Interest earned to date at a rate, by the normative computation over the withdrawn principal.
   const interestAt = (rate: string): bigint => {
     if (asOf <= valueDate || Number(rate) === 0) return 0n;
     const run = runInterest(withdrawn, rate, basis, "CUMULATIVE", valueDate, asOf);
@@ -188,6 +205,7 @@ export function closurePreview(kit: Kit, deposit: Json, closureType: string, amo
   };
   const interest = interestAt(rateApplied);
   const fee = basisTerms.penaltyBasis === "FLAT_FEE" && isRecord(basisTerms.penaltyValue) && "amount" in basisTerms.penaltyValue ? toPaise(String(basisTerms.penaltyValue.amount)) : 0n;
+  // The penalty shown is the flat fee, or else the interest forgone by the reduced rate.
   const forgone = interestAt(contracted) - interest;
   const preview: Json = {
     previewId: kit.mint("PRV"),
@@ -257,6 +275,7 @@ export function issuerServicingSync(kit: Kit, state: FdState, action: string, re
   }
 }
 
+/** The deposit's FD receipt, served by URL from the issuer's own subscriber URI for seven days. */
 function receiptDocument(kit: Kit, dep: DepositRecord): Json {
   const url = `${kit.self.subscriberUri.replace(/\/$/, "")}/documents/DOC-RCPT-${dep.depositId}`;
   return {
@@ -272,6 +291,7 @@ function receiptDocument(kit: Kit, dep: DepositRecord): Json {
   };
 }
 
+/** The investor app to address: the request's bap, else the one the session has seen. */
 function bapOf(state: FdState, reqCtx?: Json): Endpoint {
   if (reqCtx?.bap_id) return { subscriberId: reqCtx.bap_id, subscriberUri: reqCtx.bap_uri };
   const bap = state.engine.bap ?? state.engine.counterparty;
@@ -291,6 +311,7 @@ export function issuerServicingCallback(kit: Kit, stateIn: FdState, route: FdRou
   if (route.action === "on_servicing_request") {
     const srq: Json = structuredClone(reqMsg.servicingRequest ?? {});
     const refused = record.verdict?.accepted === false ? record.verdict.error : undefined;
+    // A refused request still gets its REJECTED callback, but only for a deposit actually held.
     if (refused && !state.deposits[String(srq.depositId)]) throw new EngineError(`no on_servicing_request can be drafted: deposit ${String(srq.depositId)} is not held; the request was refused`);
     const dep = heldDeposit(state, srq.depositId ?? record.pathParams?.depositId);
     Object.assign(srq, { acknowledgedAt: kit.timestamp(), resolvedAt: kit.timestamp() });
@@ -303,6 +324,7 @@ export function issuerServicingCallback(kit: Kit, stateIn: FdState, route: FdRou
       srq.resolution = `${String(srq.requestType)} done`;
       const money = srq.requestType === "PREMATURE_FULL_WITHDRAWAL" || srq.requestType === "PARTIAL_WITHDRAWAL";
       if (money) {
+        // Settle on the figures of the preview the request cited; recompute only if it is not found.
         const preview = latest(state, (b, m) => (m.direction === "out" && messageOf(b)?.closurePreview?.previewId === srq.payload?.[srq.requestType === "PARTIAL_WITHDRAWAL" ? "partialWithdrawal" : "prematureWithdrawal"]?.previewId ? messageOf(b).closurePreview : undefined));
         const p = preview ?? closurePreview(kit, dep.snapshot, srq.requestType, srq.payload?.partialWithdrawal?.amount);
         const snap: Json = structuredClone(dep.snapshot);
@@ -352,6 +374,7 @@ export function issuerServicingWebhook(kit: Kit, stateIn: FdState, route: FdRout
   if (route.action === "on_sla_escalation") {
     const grv = Object.values(state.grievances).pop();
     const app = Object.values(state.applications).pop();
+    // An escalation reports a breach: the SLA deadline is set an hour in the past.
     const deadline = istTimestamp(new Date(kit.now().getTime() - 3_600_000));
     message = grv
       ? { subjectRef: grv.grievanceId, subjectType: "GRIEVANCE", state: grv.state, obligedParty: "N-02 DEPOSIT_ISSUER", slaDeadline: deadline, breachedAt: kit.timestamp(), escalationLevel: 1 }
@@ -373,6 +396,7 @@ export function issuerServicingWebhook(kit: Kit, stateIn: FdState, route: FdRout
       }
       case "RENEWED": {
         const newId = kit.mint("FD");
+        // A renewal is a new deposit from the old one's maturity, on the maturity amount and the same tenure.
         const valueDate = String(snap.maturityDate ?? addDays(istDate(kit.now()), 1));
         const renewed: Json = { ...structuredClone(snap), depositId: newId, parentDepositId: dep.depositId, state: "ACTIVE", principal: structuredClone(snap.maturityAmount ?? snap.principal), valueDate, bookingDate: valueDate, maturityDate: addTenure(valueDate, snap.tenure) };
         event.renewal = { newDepositId: newId, principal: structuredClone(renewed.principal), rate: structuredClone(snap.rate), tenure: structuredClone(snap.tenure), valueDate, maturityDate: renewed.maturityDate };
@@ -386,6 +410,7 @@ export function issuerServicingWebhook(kit: Kit, stateIn: FdState, route: FdRout
         break;
       case "PRECLOSED":
       case "PARTIALLY_WITHDRAWN": {
+        // Reuse the closure statement the servicing callback already sent, so both messages agree.
         const closed = latest(state, (b, m) => (m.direction === "out" && isRecord(messageOf(b)?.deposit) && messageOf(b).deposit.depositId === dep.depositId ? messageOf(b).deposit : undefined));
         const statement = closed?.closure ?? { closureType: type === "PRECLOSED" ? "PREMATURE_FULL_WITHDRAWAL" : "PARTIAL_WITHDRAWAL", closureDate: istDate(kit.now()), netAmountCredited: structuredClone(snap.principal) };
         if (type === "PRECLOSED") event.closure = statement;

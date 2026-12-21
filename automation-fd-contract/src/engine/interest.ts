@@ -10,13 +10,16 @@
  */
 import { addTenure } from "./time.js";
 
+/** The scheme's `Compounding` block: how often interest compounds, the day count and the rounding rule. */
 export interface CompoundingBasis {
   frequency: string;
   dayCountConvention: string;
   roundingRule: string;
 }
 
+/** Period length in months per frequency; SIMPLE has none (a single period to maturity). */
 const MONTHS: Record<string, number> = { MONTHLY: 1, QUARTERLY: 3, HALF_YEARLY: 6, ANNUAL: 12 };
+/** Compounding periods per year, the n in the effective-yield formula. */
 const PER_YEAR: Record<string, bigint> = { MONTHLY: 12n, QUARTERLY: 4n, HALF_YEARLY: 2n, ANNUAL: 1n };
 
 /** A decimal string as a fraction: "8.00" → [800n, 100n]. */
@@ -40,10 +43,13 @@ export function dayFraction(from: string, to: string, convention: string): [bigi
     case "ACT_366":
       return [BigInt(daysBetween(from, to)), 366n];
     case "THIRTY_360": {
+      // 30/360: every month counts 30 days, a 31st counts as the 30th.
       const [y1, m1, d1] = from.split("-").map(Number) as [number, number, number];
       const [y2, m2, d2] = to.split("-").map(Number) as [number, number, number];
       return [BigInt((y2 - y1) * 360 + (m2 - m1) * 30 + (Math.min(d2, 30) - Math.min(d1, 30))), 360n];
     }
+    // Actual/actual: the span is split at each 1 January and each piece divided by its own year's
+    // length (365 or 366); the pieces are summed as exact fractions.
     case "ACT_ACT": {
       let num = 0n;
       let den = 1n;
@@ -70,6 +76,7 @@ export function roundBy(num: bigint, den: bigint, rule: string): bigint {
   const r = num % den;
   if (r === 0n || rule === "TRUNCATE_TO_PAISA") return q;
   if (rule === "HALF_UP_TO_PAISA") return 2n * r >= den ? q + 1n : q;
+  // Banker's rounding: an exact half goes to the even paisa.
   if (rule === "HALF_EVEN_TO_PAISA") return 2n * r > den || (2n * r === den && q % 2n === 1n) ? q + 1n : q;
   throw new Error(`unknown rounding rule ${rule}`);
 }
@@ -100,6 +107,8 @@ export interface InterestRun {
  */
 export function runInterest(principal: bigint, rate: string, basis: CompoundingBasis, payoutFrequency: string, valueDate: string, maturityDate: string): InterestRun {
   const [rn, rd] = decimal(rate);
+  // A cumulative deposit compounds at the basis frequency; a payout deposit's periods are its payout
+  // periods, each paying interest on the unchanged principal.
   const cumulative = payoutFrequency === "CUMULATIVE";
   const months = cumulative ? MONTHS[basis.frequency] : MONTHS[payoutFrequency];
   let balance = principal;
@@ -107,6 +116,7 @@ export function runInterest(principal: bigint, rate: string, basis: CompoundingB
   let from = valueDate;
   for (const to of periodEnds(valueDate, maturityDate, basis.frequency === "SIMPLE" ? undefined : months)) {
     const [fn, fd] = dayFraction(from, to, basis.dayCountConvention);
+    // balance × (rn / rd / 100) × (fn / fd): the rate is a percentage; one rounding per period.
     const interest = roundBy(balance * rn * fn, rd * 100n * fd, basis.roundingRule);
     periods.push(interest);
     if (cumulative) balance += interest;

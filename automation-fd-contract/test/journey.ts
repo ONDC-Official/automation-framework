@@ -77,6 +77,7 @@ export interface Exchange {
   participantFindings: Finding[];
 }
 
+/** A drafted message as the receiving engine observes it (exported for tests that observe by hand). */
 export function inboundFor(action: string, draft: DraftResult): Inbound {
   const route = ROUTES.get(action);
   const inbound: Inbound = { body: draft.body, action, method: route.method, pathParams: draft.pathParams };
@@ -94,6 +95,7 @@ export function expectSchemaValid(action: string, body: Json, leg: "request" | "
 export interface PairOptions {
   clock?: Clock;
   issuerFixtures?: EngineConfig["fixtures"];
+  /** Fixtures for the investor-app engine, as issuerFixtures are for the issuer's. */
   appFixtures?: EngineConfig["fixtures"];
   appKeyLookup?: EngineConfig["keyLookup"];
 }

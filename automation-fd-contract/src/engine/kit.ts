@@ -229,6 +229,8 @@ export function fdError(kit: Kit, refusal: VerdictError, obligedParty = "N-01 IN
   if (!/^FD-PWB-\d{4}$/.test(refusal.code)) throw new EngineError(`${refusal.code} is neither a registered code nor a workbench FD-PWB code`);
   const error: Json = {
     code: refusal.code,
+    // A workbench code standing in for an unregistered CONSENT or SERVICING reason keeps that class
+    // and reason, so an expectation by reason or class still matches it.
     class: WORKBENCH_CODE_SHAPES[refusal.code]?.class ?? "PROTOCOL",
     reason: WORKBENCH_CODE_SHAPES[refusal.code]?.reason ?? "FIELD_CONSTRAINT_VIOLATED",
     message: `${WORKBENCH_CODE_NAMES[refusal.code] ?? "WORKBENCH"}: ${refusal.message}`,

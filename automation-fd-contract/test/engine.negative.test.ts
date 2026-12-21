@@ -218,9 +218,11 @@ describe("the workbench as investor app judges the issuer", () => {
   it("a quote whose binding terms were changed after the digest → the digest does not recompute", async () => {
     const pair = await Pair.create();
     const x = await pair.request("quote_request", { answerScenario: { mutate: ['$.message.quote.interestRate.value="9.00"'] } });
+    // The changed rate also breaks the yield and maturity amount, so the arithmetic check fires too.
     expect([...new Set(rules(x.participantFindings))].sort()).toEqual(["quote.arithmetic", "quote.digest"]);
   });
 
+  // A wrong projectedMaturityAmount alone is caught by the normative computation.
   it("a quote whose maturity amount is not the normative computation → quote.arithmetic", async () => {
     const pair = await Pair.create();
     const x = await pair.request("quote_request", { answerScenario: { mutate: ['$.message.quote.projectedMaturityAmount.amount="541216.08"'] } });

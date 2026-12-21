@@ -5,6 +5,7 @@
  */
 import { isRecord } from "../json.js";
 
+/** One declared constraint: `field` is `Schema.property`; the bounds are the participant's own, tighter than the spec's. */
 export interface FieldConstraint {
   field: string;
   maxLength?: number;
@@ -27,6 +28,7 @@ function locate(node: Json, prop: string, ptr = "/message"): { ptr: string; pare
   return out;
 }
 
+/** The property part of `Schema.property` (the schema name only scopes the declaration). */
 const propOf = (c: FieldConstraint): string => c.field.split(".")[1] ?? c.field;
 
 /** Why a value breaks the constraint, or undefined. */
@@ -55,9 +57,12 @@ export function breakFieldLimit(message: Json, c: FieldConstraint): boolean {
   const at = locate(message, propOf(c))[0];
   if (!at) return false;
   const cur = String(at.parent[at.key]);
+  // One character over the maximum, padded from the current value so it stays plausible.
   if (typeof c.maxLength === "number") at.parent[at.key] = (cur + "X".repeat(c.maxLength + 1)).slice(0, c.maxLength + 1);
+  // One under the minimum; a minimum of 1 cannot be undercut by truncation without emptying it.
   else if (typeof c.minLength === "number" && c.minLength > 1) at.parent[at.key] = cur.slice(0, c.minLength - 1);
   else if (Array.isArray(c.enumSubset)) at.parent[at.key] = `NOT_${c.enumSubset[0] ?? "LISTED"}`;
+  // A value no realistic identifier pattern accepts.
   else if (typeof c.pattern === "string") at.parent[at.key] = "~~";
   else return false;
   return true;

@@ -232,12 +232,14 @@ describe("a message the workbench sends to be refused (scenario.expectRefusal, p
     const state = stored(issuer.sent(draft.state, { action: "on_action_required", body: draft.body, pathParams: draft.pathParams }));
     return { issuer, state, body: draft.body };
   }
+  /** The investor app's NACK of the webhook, with an error of the given class and reason. */
   const refusal = (body: Json, cls: string, reason: string): Json => ({
     context: structuredClone(body.context),
     message: { ack: { status: "NACK" } },
     error: { code: "FD-PROTOCOL-0099", class: cls, reason, message: "reserved value", obligedParty: "N-02 DEPOSIT_ISSUER", retryable: false },
   });
 
+  // An array expectation: a refusal of any listed class satisfies it.
   it("the app refuses it with an error of an expected class: no finding", async () => {
     const { issuer, state, body } = await reservedWebhook(["ELIGIBILITY", "PRODUCT"]);
     const seen = await issuer.observe(state, { body: refusal(body, "PRODUCT", "FIELD_CONSTRAINT_VIOLATED"), action: "on_action_required", httpStatus: 200 });
@@ -245,12 +247,14 @@ describe("a message the workbench sends to be refused (scenario.expectRefusal, p
     expect(rules(seen.findings)).not.toContain("app.acknowledgement");
   });
 
+  // An ACK where a refusal was expected is the app's defect.
   it("the app acknowledges it: app.expected-refusal", async () => {
     const { issuer, state, body } = await reservedWebhook(["ELIGIBILITY", "PRODUCT"]);
     const seen = await issuer.observe(state, { body: ack(body), action: "on_action_required", httpStatus: 200 });
     expect(seen.findings).toEqual([expect.objectContaining({ rule: "app.expected-refusal", detail: expect.stringContaining("acknowledged") })]);
   });
 
+  // A `|` string expectation: a refusal of an unlisted class does not satisfy it.
   it("the app refuses it with an error of another class: app.expected-refusal", async () => {
     const { issuer, state, body } = await reservedWebhook("ELIGIBILITY|PRODUCT");
     const seen = await issuer.observe(state, { body: refusal(body, "PROTOCOL", "FIELD_CONSTRAINT_VIOLATED"), action: "on_action_required", httpStatus: 200 });

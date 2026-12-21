@@ -202,6 +202,7 @@ export async function investorObserve(kit: Kit, stateIn: FdState, route: FdRoute
     const code = isRecord(errorObject) ? errorObject.code : undefined;
     if (!request) return;
     if (request.expectError) {
+      // The expectation may name a code, a reason, a class or ANY: any listed alternative satisfies it.
       if (!refusalMatches(request.expectError, errorObject)) find("issuer.expected-refusal", `${request.action} was sent to be refused with ${request.expectError}; the issuer refused it with ${String(code)}`, { errorCode: request.expectError, fieldPath: `${where}/code` });
     } else if (!explainedRefusal(code, errorObject, request)) {
       find("issuer.unexpected-refusal", `the issuer refused a correct ${request.action} with ${String(code)}: ${String(errorObject?.message ?? "")}`, { fieldPath: `${where}/code` });
@@ -603,6 +604,8 @@ export async function investorObserve(kit: Kit, stateIn: FdState, route: FdRoute
     const maturityDate = String(quote.projectedMaturityDate);
     const from = istDate(new Date(Date.parse(String(quote.validFrom))));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(maturityDate) || !isRecord(quote.tenure) || !isRecord(quote.requestedAmount)) return;
+    // The value date is not stated: try those near validFrom (T-1 to T+10, covering holidays and
+    // cut-offs) whose tenure ends on projectedMaturityDate; the amount must match one of them.
     const candidates: string[] = [];
     for (let k = -1; k <= 10; k++) {
       const vd = addDays(from, k);
@@ -880,6 +883,7 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
     case "quote_request": {
       const selection = { ...fixtures.selection, ...((inputs.selection as Json) ?? {}) };
       const depositTerms = structuredClone((inputs.depositTerms as Json) ?? selection.depositTerms);
+      // A flow may quote another payout frequency (a non-cumulative variant) on the same selection.
       if (typeof inputs.payoutFrequency === "string" && depositTerms) depositTerms.payoutFrequency = inputs.payoutFrequency;
       message = { schemeId: (inputs.schemeId as string | undefined) ?? selection.schemeId, depositTerms };
       const category = (inputs.customerCategory as string | undefined) ?? selection.customerCategory;
@@ -948,6 +952,7 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
             principal: structuredClone(qq.requestedAmount),
             tenure: structuredClone(qq.tenure),
             payoutFrequency: qq.payoutFrequency,
+            // The flow's own maturity instruction (renew, credit to account…) where the step names one.
             maturityInstruction: structuredClone((inputs.maturityInstruction as Json) ?? (selection.depositTerms as Json).maturityInstruction),
           },
           consents: [],
@@ -1120,6 +1125,7 @@ export async function investorDraft(kit: Kit, stateIn: FdState, route: FdRoute, 
     case "discovery_capability_read":
       pathParams = { subscriberId: (inputs.subscriberId as string | undefined) ?? (bpp as Endpoint | null)?.subscriberId ?? kit.fixtures.homeIssuer };
       break;
+    // After booking: servicing requests, documents and grievances are drafted in servicing.ts.
     case "servicing_request_preview":
     case "servicing_request_create":
     case "servicing_request_read":

@@ -69,6 +69,7 @@ import { effectiveYield, runInterest, type CompoundingBasis } from "./interest.j
 import { fieldLimitProblem } from "./field-limits.js";
 import { SERVICING_CALLBACKS, SERVICING_WEBHOOKS, issuerServicingCallback, issuerServicingSync, issuerServicingWebhook } from "./servicing.js";
 
+/** The basis used when a scheme declares no `compounding`: quarterly, ACT_365, half-up to paisa. */
 const DEFAULT_COMPOUNDING = { frequency: "QUARTERLY", dayCountConvention: "ACT_365", roundingRule: "HALF_UP_TO_PAISA" };
 
 export interface RequestOutcome {
@@ -183,6 +184,7 @@ export function issuerObserveRequest(kit: Kit, stateIn: FdState, route: FdRoute,
       const app = id ? state.applications[id] : undefined;
       if (!app) return done(refuse("journey.object-unknown", WORKBENCH_CODES.OBJECT_UNKNOWN, `application ${String(id)} is not held`, { fieldPath: "/fdEnvelope/correlation/applicationId" }), id);
       if (app.bapId !== caller) return done(refuseOwner(kit, route, findings, messageId, "application", id, app.bapId, caller), id);
+      // A resumeToken that is not the application's is refused as unknown, like an id it does not hold.
       if (route.action === "application_resume" && msg.resumeToken !== (app.snapshot as Json)?.resumeToken) {
         return done(refuse("journey.object-unknown", WORKBENCH_CODES.OBJECT_UNKNOWN, `resumeToken ${String(msg.resumeToken)} is not application ${id}'s`, { fieldPath: "/message/resumeToken" }), id);
       }
@@ -246,6 +248,7 @@ export function issuerObserveRequest(kit: Kit, stateIn: FdState, route: FdRoute,
 
   if (route.versionGuard === "application") return guardedRequest(kit, state, route, inbound, refuse, findings, messageId, forced);
   if (route.action === "servicing_request_create" || route.action === "servicing_request_preview") {
+    // Servicing is checked against the deposit's scheme declaration before it is accepted.
     const problem = servicingProblem(kit, state, route.action, msg);
     if (problem) return done(refuse("journey.servicing", problem.code, problem.message, { fieldPath: problem.fieldPath }));
   }
@@ -262,12 +265,14 @@ function servicingProblem(kit: Kit, state: FdState, action: string, msg: Json): 
   const caps = (kit.fixtures.schemes.find((s) => s.schemeId === snap.schemeId)?.capabilities ?? {}) as Json;
   const declared: string[] = Array.isArray(caps.servicingActionsSupported) ? caps.servicingActionsSupported : [];
   const ptr = action === "servicing_request_create" ? "/message/servicingRequest/requestType" : "/message/requestType";
+  // No deposit held, or a request type the scheme does not declare: both are outside its declaration.
   if (!dep || !declared.includes(type)) return { code: "FD-PARTICIPANT-0003", message: `${type} is not among the scheme's servicingActionsSupported`, fieldPath: ptr };
   // The minimum holding period is the flow's test clock, not the wall clock (a deposit the mock
   // booked minutes ago): a step inside it forces the refusal (expectError FD-PWB-0044).
   if (action === "servicing_request_create" && (type === "PREMATURE_FULL_WITHDRAWAL" || type === "PARTIAL_WITHDRAWAL")) {
     const cited = srq.payload?.[type === "PARTIAL_WITHDRAWAL" ? "partialWithdrawal" : "prematureWithdrawal"]?.previewId;
     const issued = state.engine.messages.some((m) => m.direction === "out" && messageOf(m.body as Json)?.closurePreview?.previewId === cited);
+    // A withdrawal must cite a preview this issuer issued, so the investor saw the penalty first.
     if (!issued) return { code: "FD-SERVICING-0001", message: `previewId ${String(cited)} is not a preview this issuer issued`, fieldPath: "/message/servicingRequest/payload" };
   }
   return null;
@@ -442,6 +447,7 @@ function guardedRequest(kit: Kit, stateIn: FdState, route: FdRoute, inbound: Inb
       ),
     );
   }
+  // BOOKED is terminal, except for a cancellation the scheme allows after booking (before valueDate).
   const lateCancel = route.action === "application_cancel" && cancellableAfterBooking(kit, state, app);
   if (TERMINAL_STATES.includes(app.state) && !lateCancel) {
     return done(refuse("journey.sequence", WORKBENCH_CODES.JOURNEY_REFUSED, `application ${app.applicationId} is ${app.state}, a terminal state`, { fieldPath: "/context/action" }));
@@ -565,6 +571,7 @@ function actionRules(kit: Kit, state: FdState, route: FdRoute, app: ApplicationR
       if (problem) return refused("journey.consent", WORKBENCH_CODES.CONSENT_REFUSED, problem, "/message/consentId");
       const parties: Json[] = (app.snapshot as Json)?.parties ?? [];
       if (!parties.some((p) => p.partyId === msg.partyId)) return refused("journey.object-unknown", WORKBENCH_CODES.OBJECT_UNKNOWN, `party ${String(msg.partyId)} is not on the application`, "/message/partyId");
+      // The KYC method must be one the scheme accepts (kycMethodsAccepted); none declared means any.
       const methods: string[] = (kit.fixtures.schemes.find((s) => s.schemeId === (app.snapshot as Json)?.schemeId)?.capabilities as Json)?.kycMethodsAccepted ?? [];
       if (methods.length > 0 && typeof msg.method === "string" && !methods.includes(msg.method)) {
         return refused("journey.quote-request", WORKBENCH_CODES.JOURNEY_REFUSED, `KYC method ${msg.method} is not accepted on this scheme`, "/message/method");
@@ -886,6 +893,7 @@ export function issuerObserveReceipt(kit: Kit, state: FdState, route: FdRoute, i
     const code = isRecord(b) && isRecord(b.error) ? ` ${String(b.error.code)}` : "";
     return `HTTP ${status ?? "?"} ${String(ack ?? "no ack")}${code}`;
   };
+  // A webhook sent to be refused: the app must NACK it, with an error matching the expectation.
   if (delivered.expectError !== undefined) {
     const nack = body?.message?.ack?.status === "NACK";
     const e = isRecord(body.error) ? body.error : undefined;
@@ -962,6 +970,7 @@ function appCorrelation(app: Json, quoteId: string | undefined, depositId?: stri
 }
 
 export async function issuerDraft(kit: Kit, state: FdState, route: FdRoute, req: DraftRequest): Promise<Drafted> {
+  // Servicing and grievance callbacks and the deposit's lifecycle webhooks are drafted in servicing.ts.
   if (route.kind === "callback" && SERVICING_CALLBACKS.has(route.action)) return issuerServicingCallback(kit, state, route, requestRecord(state, route.inReplyTo as string, req.answering), req);
   if (route.kind === "webhook" && SERVICING_WEBHOOKS.has(route.action)) return issuerServicingWebhook(kit, state, route, req);
   if (route.kind === "callback") return issuerCallback(kit, state, route, req);
@@ -1198,6 +1207,7 @@ async function issuerWebhook(kit: Kit, stateIn: FdState, route: FdRoute, req: Dr
       const vkyc = (Array.isArray(snap.stageStatus) ? snap.stageStatus : []).find((s: Json) => s?.stage === "VKYC");
       if (target === "REJECTED") {
         const code = inputs.rejectionCode;
+        // Without a rejectionCode, a REJECTED after an eligibility BLOCKED derives its rejection from the block.
         const blocked = snap.eligibility?.status === "BLOCKED" ? snap.eligibility : undefined;
         if (typeof code === "string") changes.rejection = fdError(kit, { code, message: (inputs.rejectionMessage as string | undefined) ?? kit.catalogue.get(code).meaning, fieldPath: (inputs.fieldPath as string | undefined) ?? "/message" });
         else if (blocked) changes.rejection = blockedRejection(kit, blocked);
@@ -1576,6 +1586,7 @@ export async function buildQuote(kit: Kit, request: Json): Promise<[Json, { valu
     payoutFrequency: terms.payoutFrequency,
     customerCategory: category,
     interestRate: structuredClone(price.bucket.interestRate),
+    // Computed, not copied from the rate card, so it always agrees with the rate and basis quoted.
     effectiveYield: { value: effectiveYield(String(price.bucket.interestRate.value), basis, terms.payoutFrequency), basis: "PER_ANNUM" },
     projectedMaturityDate: maturityDate,
     projectedMaturityAmount: { amount: fromPaise(maturity), currency: "INR", minorUnits: 2 },
