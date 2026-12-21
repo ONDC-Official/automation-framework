@@ -144,7 +144,7 @@ describe("the workbench as issuer refuses what a correct issuer refuses", () => 
       { action: "eligibility_check" },
     );
     const seen = await pair.issuer.engine.observe(pair.issuer.state, { body: forged.body, action: "eligibility_check", pathParams: forged.pathParams });
-    expect(seen.findings).toEqual([expect.objectContaining({ rule: "journey.consent", errorCode: "FD-PWB-0040", fieldPath: "/message/consentId" })]);
+    expect(seen.findings).toEqual([expect.objectContaining({ rule: "journey.consent", errorCode: "FD-PWB-0042", fieldPath: "/message/consentId" })]);
   });
 
   it("a nomination outside the scheme's declaration → its registered code (scenario 40)", async () => {
@@ -218,7 +218,15 @@ describe("the workbench as investor app judges the issuer", () => {
   it("a quote whose binding terms were changed after the digest → the digest does not recompute", async () => {
     const pair = await Pair.create();
     const x = await pair.request("quote_request", { answerScenario: { mutate: ['$.message.quote.interestRate.value="9.00"'] } });
-    expect(rules(x.participantFindings)).toEqual(["quote.digest"]);
+    // The changed rate also breaks the yield and maturity amount, so the arithmetic check fires too.
+    expect([...new Set(rules(x.participantFindings))].sort()).toEqual(["quote.arithmetic", "quote.digest"]);
+  });
+
+  // A wrong projectedMaturityAmount alone is caught by the normative computation.
+  it("a quote whose maturity amount is not the normative computation → quote.arithmetic", async () => {
+    const pair = await Pair.create();
+    const x = await pair.request("quote_request", { answerScenario: { mutate: ['$.message.quote.projectedMaturityAmount.amount="541216.08"'] } });
+    expect(x.participantFindings).toEqual(expect.arrayContaining([expect.objectContaining({ rule: "quote.arithmetic", fieldPath: "/message/quote/projectedMaturityAmount" })]));
   });
 
   it("a quote valid for less than 30 minutes → finding", async () => {

@@ -217,3 +217,56 @@ describe("the workbench as investor app judges the issuer's refusals and replays
     expect(rules(refused.findings)).toContain("issuer.replay-response");
   });
 });
+
+describe("a message the workbench sends to be refused (scenario.expectRefusal, phase 3)", () => {
+  /** The issuer delivers on_action_required with a reserved actionType, expecting the app to refuse it. */
+  async function reservedWebhook(expectRefusal: unknown) {
+    const pair = await Pair.create();
+    await pair.bookUntil("party_submit");
+    const issuer = pair.issuer.engine;
+    const draft = await issuer.draft(pair.issuer.state, {
+      action: "on_action_required",
+      scenario: { expectRefusal },
+      userInputs: { actionRequired: [{ actionType: "PARTY_ACTION_PENDING", description: "reserved on purpose" }] },
+    });
+    const state = stored(issuer.sent(draft.state, { action: "on_action_required", body: draft.body, pathParams: draft.pathParams }));
+    return { issuer, state, body: draft.body };
+  }
+  /** The investor app's NACK of the webhook, with an error of the given class and reason. */
+  const refusal = (body: Json, cls: string, reason: string): Json => ({
+    context: structuredClone(body.context),
+    message: { ack: { status: "NACK" } },
+    error: { code: "FD-PROTOCOL-0099", class: cls, reason, message: "reserved value", obligedParty: "N-02 DEPOSIT_ISSUER", retryable: false },
+  });
+
+  // An array expectation: a refusal of any listed class satisfies it.
+  it("the app refuses it with an error of an expected class: no finding", async () => {
+    const { issuer, state, body } = await reservedWebhook(["ELIGIBILITY", "PRODUCT"]);
+    const seen = await issuer.observe(state, { body: refusal(body, "PRODUCT", "FIELD_CONSTRAINT_VIOLATED"), action: "on_action_required", httpStatus: 200 });
+    expect(rules(seen.findings)).not.toContain("app.expected-refusal");
+    expect(rules(seen.findings)).not.toContain("app.acknowledgement");
+  });
+
+  // An ACK where a refusal was expected is the app's defect.
+  it("the app acknowledges it: app.expected-refusal", async () => {
+    const { issuer, state, body } = await reservedWebhook(["ELIGIBILITY", "PRODUCT"]);
+    const seen = await issuer.observe(state, { body: ack(body), action: "on_action_required", httpStatus: 200 });
+    expect(seen.findings).toEqual([expect.objectContaining({ rule: "app.expected-refusal", detail: expect.stringContaining("acknowledged") })]);
+  });
+
+  // A `|` string expectation: a refusal of an unlisted class does not satisfy it.
+  it("the app refuses it with an error of another class: app.expected-refusal", async () => {
+    const { issuer, state, body } = await reservedWebhook("ELIGIBILITY|PRODUCT");
+    const seen = await issuer.observe(state, { body: refusal(body, "PROTOCOL", "FIELD_CONSTRAINT_VIOLATED"), action: "on_action_required", httpStatus: 200 });
+    expect(rules(seen.findings)).toContain("app.expected-refusal");
+  });
+
+  it("the investor side: an issuer that accepts a request sent to be refused is caught", async () => {
+    const pair = await Pair.create();
+    await pair.bookUntil("application_create");
+    // The request a correct issuer would refuse, judged by reason; this issuer accepts it.
+    // (Pair names sides from the workbench-as-issuer view: the app engine's verdict is participantFindings.)
+    const accepted = await pair.request("eligibility_check", { scenario: { expectRefusal: "CONSENT_ABSENT_OR_EXPIRED" } });
+    expect(accepted.participantFindings).toEqual([expect.objectContaining({ rule: "issuer.expected-refusal", detail: expect.stringContaining("accepted") })]);
+  });
+});

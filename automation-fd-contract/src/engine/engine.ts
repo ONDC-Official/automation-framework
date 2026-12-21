@@ -19,6 +19,7 @@ import {
   makeFinding,
   makeKit,
   patchLedger,
+  refusalExpectation,
   withFindings,
   withMessage,
   type Kit,
@@ -76,6 +77,22 @@ export function createEngine(cfg: EngineConfig): FdEngine {
       if (expected !== undefined && messageId !== draftedId && typeof messageId === "string") {
         const { [draftedId]: _moved, ...rest } = state.engine.expectations;
         state = patchLedger(state, { expectations: { ...rest, [messageId]: expected } });
+      }
+      // A message sent to be refused (scenario.expectRefusal): the participant must refuse it.
+      // Without an explicit expectRefusal, a step that breaks something on purpose implies one: a bad
+      // signature or lapsed TTL is a PROTOCOL refusal, a broken field limit FIELD_CONSTRAINT_VIOLATED,
+      // an undeclared action group FD-PARTICIPANT-0003, matched by its code, reason or class.
+      const expectRefusal =
+        refusalExpectation(scenario.expectRefusal) ??
+        (scenario.badSignature || scenario.expiredTtl
+          ? "PROTOCOL"
+          : scenario.fieldLimit
+            ? "FIELD_CONSTRAINT_VIOLATED"
+            : scenario.undeclaredGroup
+              ? "FD-PARTICIPANT-0003|SERVICING_ACTION_NOT_DECLARED|PARTICIPANT"
+              : undefined);
+      if (expectRefusal !== undefined && typeof messageId === "string") {
+        state = patchLedger(state, { expectations: { ...state.engine.expectations, [messageId]: expectRefusal } });
       }
       const out: DraftResult = { state, body, pathParams: drafted.pathParams, messageId };
       if (drafted.httpStatus !== undefined) out.httpStatus = drafted.httpStatus;
@@ -293,7 +310,11 @@ function sent(kit: Kit, stateIn: FdState, message: SentMessage): FdState {
   const expectError =
     kit.role === "INVESTOR_APP" && leg === "request"
       ? (message.expectError ?? (messageId ? state.engine.expectations[messageId] : undefined) ?? (earlier ? earlier.expectError : deducedExpectation(kit, state, r, body)))
-      : undefined;
+      // Any other role: a webhook or request drafted to be refused keeps the expectation set at draft,
+      // so the receipt (issuerObserveReceipt) can judge the app's NACK against it.
+      : messageId && r.kind !== "callback" && leg === "request"
+        ? state.engine.expectations[messageId]
+        : undefined;
 
   if (!earlier) {
     if (kit.role === "DEPOSIT_ISSUER") state = issuerSent(kit, state, r, body, request);

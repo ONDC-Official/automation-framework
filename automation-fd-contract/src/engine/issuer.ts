@@ -42,7 +42,7 @@ import {
   upsertStage,
   WITHDRAWAL_OUTCOME,
 } from "./application.js";
-import {
+import { refusalMatches,
   contextOf,
   correlationOf,
   echoContext,
@@ -58,13 +58,19 @@ import {
   WORKBENCH_CODES,
   type Kit,
 } from "./kit.js";
-import { fromPaise, inr, moneyEqual, scaleHalfUp, toPaise } from "./money.js";
+import { fromPaise, inr, moneyEqual, toPaise } from "./money.js";
 import { isPrice, priceFor } from "./pricing.js";
 import type { JourneyRule } from "./rules.js";
 import type { FdScenario } from "./scenario.js";
 import { bodyHash, type Endpoint, type FdState, type MessageRecord, type Verdict, type VerdictError } from "./state.js";
 import { addDays, addDuration, addTenure, financialYear, istDate, istTimestamp, yearsBetween } from "./time.js";
 import type { DraftRequest, Inbound, Json } from "./types.js";
+import { effectiveYield, runInterest, type CompoundingBasis } from "./interest.js";
+import { fieldLimitProblem } from "./field-limits.js";
+import { SERVICING_CALLBACKS, SERVICING_WEBHOOKS, issuerServicingCallback, issuerServicingSync, issuerServicingWebhook } from "./servicing.js";
+
+/** The basis used when a scheme declares no `compounding`: quarterly, ACT_365, half-up to paisa. */
+const DEFAULT_COMPOUNDING = { frequency: "QUARTERLY", dayCountConvention: "ACT_365", roundingRule: "HALF_UP_TO_PAISA" };
 
 export interface RequestOutcome {
   state: FdState;
@@ -118,9 +124,36 @@ export function issuerObserveRequest(kit: Kit, stateIn: FdState, route: FdRoute,
     findings.push(makeFinding(kit, "journey.correlation", route, `correlation.quoteId ${corr.quoteId} is not application ${named.applicationId}'s current quote ${named.quoteId}`, { messageId, fieldPath: "/fdEnvelope/correlation/quoteId", reference: named.quoteId }));
   }
 
+  // The request the flow asks for (scenario.expectRequest): a field that differs is a finding, not a
+  // refusal. The request may be valid protocol, but it is not the one this flow tests.
+  const expectRequest = isRecord(inbound.scenario) && isRecord(inbound.scenario.expectRequest) ? inbound.scenario.expectRequest : undefined;
+  for (const [field, want] of Object.entries(expectRequest ?? {})) {
+    const got = field.split(".").reduce<unknown>((v, k) => (isRecord(v) ? v[k] : undefined), msg);
+    if (!jsonEqual(got, want)) {
+      findings.push(
+        makeFinding(kit, "journey.expected-request", route, `${route.action}: ${field} is ${JSON.stringify(got)}, the flow expects ${JSON.stringify(want)}`, {
+          messageId,
+          fieldPath: `/message/${field.split(".").join("/")}`,
+        }),
+      );
+    }
+  }
+
   // A refusal the step's scenario forces (D-4) is decided here, not at the draft, so the record
   // never takes the change an acceptance would make. A version-guarded request still meets the
   // version guard first: a stale request is the participant's own defect.
+  // A value outside the issuer's declared fieldConstraints is refused before anything else.
+  const overLimit = fieldLimitProblem(msg, kit.fixtures.issuerDesk.fieldConstraints);
+  if (overLimit) {
+    const id = typeof corr.applicationId === "string" ? corr.applicationId : typeof msg.applicationId === "string" ? msg.applicationId : undefined;
+    return done({ accepted: false, error: { code: WORKBENCH_CODES.FIELD_LIMIT, message: overLimit.message, fieldPath: overLimit.fieldPath } }, id);
+  }
+
+  // A request in an action group this issuer did not declare (the step plays that issuer).
+  if (isRecord(inbound.scenario) && typeof inbound.scenario.undeclaredGroup === "string") {
+    return done(refuse("journey.servicing", "FD-PARTICIPANT-0003", `${route.action} is in ${inbound.scenario.undeclaredGroup}, outside this issuer's declared actionGroups`, { fieldPath: "/context/action" }));
+  }
+
   const forced = isRecord(inbound.scenario) && typeof inbound.scenario.expectError === "string" ? inbound.scenario : undefined;
   if (forced && route.versionGuard !== "application") {
     const id = typeof corr.applicationId === "string" ? corr.applicationId : typeof msg.applicationId === "string" ? msg.applicationId : undefined;
@@ -134,7 +167,7 @@ export function issuerObserveRequest(kit: Kit, stateIn: FdState, route: FdRoute,
       const consents: Json[] = Array.isArray(msg.consents) ? msg.consents : [];
       for (const [i, c] of consents.entries()) {
         if (c.grantedTo !== kit.self.subscriberId) {
-          return done(refuse("journey.consent", WORKBENCH_CODES.JOURNEY_REFUSED, `consent ${c.consentId} names ${c.grantedTo}, not this issuer`, { fieldPath: `/message/consents/${i}/grantedTo` }));
+          return done(refuse("journey.consent", WORKBENCH_CODES.CONSENT_REFUSED, `consent ${c.consentId} names ${c.grantedTo}, not this issuer`, { fieldPath: `/message/consents/${i}/grantedTo` }));
         }
       }
       const held = { ...state.engine.consents };
@@ -151,6 +184,10 @@ export function issuerObserveRequest(kit: Kit, stateIn: FdState, route: FdRoute,
       const app = id ? state.applications[id] : undefined;
       if (!app) return done(refuse("journey.object-unknown", WORKBENCH_CODES.OBJECT_UNKNOWN, `application ${String(id)} is not held`, { fieldPath: "/fdEnvelope/correlation/applicationId" }), id);
       if (app.bapId !== caller) return done(refuseOwner(kit, route, findings, messageId, "application", id, app.bapId, caller), id);
+      // A resumeToken that is not the application's is refused as unknown, like an id it does not hold.
+      if (route.action === "application_resume" && msg.resumeToken !== (app.snapshot as Json)?.resumeToken) {
+        return done(refuse("journey.object-unknown", WORKBENCH_CODES.OBJECT_UNKNOWN, `resumeToken ${String(msg.resumeToken)} is not application ${id}'s`, { fieldPath: "/message/resumeToken" }), id);
+      }
       if (route.action === "payment_read" && !(app.snapshot as Json)?.paymentInstructionId) {
         return done(refuse("journey.object-unknown", WORKBENCH_CODES.OBJECT_UNKNOWN, `application ${id} has no payment instruction yet`, { fieldPath: "/fdEnvelope/correlation/applicationId" }), id);
       }
@@ -183,7 +220,7 @@ export function issuerObserveRequest(kit: Kit, stateIn: FdState, route: FdRoute,
       }
       const cited = typeof msg.consentId === "string" ? state.engine.consents[msg.consentId] : undefined;
       const problem = consentProblem(state, kit, msg.consentId, cited?.purpose === "ELIGIBILITY_CHECK" ? "ELIGIBILITY_CHECK" : "KYC");
-      if (problem) return done(refuse("journey.consent", WORKBENCH_CODES.JOURNEY_REFUSED, `${problem}; kyc_status_read needs a GRANTED KYC or ELIGIBILITY_CHECK consent naming this issuer`, { fieldPath: "/message/consentId" }), id);
+      if (problem) return done(refuse("journey.consent", WORKBENCH_CODES.CONSENT_REFUSED, `${problem}; kyc_status_read needs a GRANTED KYC or ELIGIBILITY_CHECK consent naming this issuer`, { fieldPath: "/message/consentId" }), id);
       return done({ accepted: true }, id);
     }
     case "consent_withdraw": {
@@ -197,7 +234,7 @@ export function issuerObserveRequest(kit: Kit, stateIn: FdState, route: FdRoute,
       }
       if (msg.withdrawnBy !== consent.grantedBy) {
         return done(
-          refuse("journey.consent", WORKBENCH_CODES.JOURNEY_REFUSED, `withdrawnBy ${JSON.stringify(msg.withdrawnBy)} is not ${String(consent.grantedBy)}, the party that granted consent ${id}: only the grantor withdraws it`, { fieldPath: "/message/withdrawnBy" }),
+          refuse("journey.consent", WORKBENCH_CODES.CONSENT_REFUSED, `withdrawnBy ${JSON.stringify(msg.withdrawnBy)} is not ${String(consent.grantedBy)}, the party that granted consent ${id}: only the grantor withdraws it`, { fieldPath: "/message/withdrawnBy" }),
           appId,
         );
       }
@@ -210,8 +247,35 @@ export function issuerObserveRequest(kit: Kit, stateIn: FdState, route: FdRoute,
   }
 
   if (route.versionGuard === "application") return guardedRequest(kit, state, route, inbound, refuse, findings, messageId, forced);
-  // Anything else (servicing, grievances, kyc_status_read, portfolio_query): accepted as received.
+  if (route.action === "servicing_request_create" || route.action === "servicing_request_preview") {
+    // Servicing is checked against the deposit's scheme declaration before it is accepted.
+    const problem = servicingProblem(kit, state, route.action, msg);
+    if (problem) return done(refuse("journey.servicing", problem.code, problem.message, { fieldPath: problem.fieldPath }));
+  }
+  // Anything else (grievances, reads, kyc_status_read, portfolio_query): accepted as received.
   return done({ accepted: true });
+}
+
+/** Why the issuer refuses a servicing request or preview, or null. */
+function servicingProblem(kit: Kit, state: FdState, action: string, msg: Json): { code: string; message: string; fieldPath: string } | null {
+  const srq = action === "servicing_request_create" ? (msg.servicingRequest ?? {}) : msg;
+  const type = String(srq.requestType);
+  const dep = state.deposits[String(srq.depositId ?? "")] ?? (action === "servicing_request_preview" ? Object.values(state.deposits).pop() : undefined);
+  const snap = (dep?.snapshot ?? {}) as Json;
+  const caps = (kit.fixtures.schemes.find((s) => s.schemeId === snap.schemeId)?.capabilities ?? {}) as Json;
+  const declared: string[] = Array.isArray(caps.servicingActionsSupported) ? caps.servicingActionsSupported : [];
+  const ptr = action === "servicing_request_create" ? "/message/servicingRequest/requestType" : "/message/requestType";
+  // No deposit held, or a request type the scheme does not declare: both are outside its declaration.
+  if (!dep || !declared.includes(type)) return { code: "FD-PARTICIPANT-0003", message: `${type} is not among the scheme's servicingActionsSupported`, fieldPath: ptr };
+  // The minimum holding period is the flow's test clock, not the wall clock (a deposit the mock
+  // booked minutes ago): a step inside it forces the refusal (expectError FD-PWB-0044).
+  if (action === "servicing_request_create" && (type === "PREMATURE_FULL_WITHDRAWAL" || type === "PARTIAL_WITHDRAWAL")) {
+    const cited = srq.payload?.[type === "PARTIAL_WITHDRAWAL" ? "partialWithdrawal" : "prematureWithdrawal"]?.previewId;
+    const issued = state.engine.messages.some((m) => m.direction === "out" && messageOf(m.body as Json)?.closurePreview?.previewId === cited);
+    // A withdrawal must cite a preview this issuer issued, so the investor saw the penalty first.
+    if (!issued) return { code: "FD-SERVICING-0001", message: `previewId ${String(cited)} is not a preview this issuer issued`, fieldPath: "/message/servicingRequest/payload" };
+  }
+  return null;
 }
 
 function refuseOwner(kit: Kit, route: FdRoute, findings: Finding[], messageId: string | null, what: string, id: string, owner: string | undefined, caller: string): Verdict {
@@ -383,7 +447,9 @@ function guardedRequest(kit: Kit, stateIn: FdState, route: FdRoute, inbound: Inb
       ),
     );
   }
-  if (TERMINAL_STATES.includes(app.state)) {
+  // BOOKED is terminal, except for a cancellation the scheme allows after booking (before valueDate).
+  const lateCancel = route.action === "application_cancel" && cancellableAfterBooking(kit, state, app);
+  if (TERMINAL_STATES.includes(app.state) && !lateCancel) {
     return done(refuse("journey.sequence", WORKBENCH_CODES.JOURNEY_REFUSED, `application ${app.applicationId} is ${app.state}, a terminal state`, { fieldPath: "/context/action" }));
   }
   const quote = app.quoteId ? state.quotes[app.quoteId] : undefined;
@@ -428,7 +494,7 @@ function guardedRequest(kit: Kit, stateIn: FdState, route: FdRoute, inbound: Inb
 
   // 4. Sequence (DP-4).
   const permitted = PERMITTED_STATES[route.action];
-  if (permitted && !permitted.includes(app.state)) {
+  if (permitted && !permitted.includes(app.state) && !lateCancel) {
     return done(refuse("journey.sequence", WORKBENCH_CODES.JOURNEY_REFUSED, `${route.action} is not permitted while the application is ${app.state}`, { fieldPath: "/context/action" }));
   }
 
@@ -451,7 +517,7 @@ function guardedRequest(kit: Kit, stateIn: FdState, route: FdRoute, inbound: Inb
 
   state = putApplication(state, acceptRequest(kit, state, route, app, quote, msg));
   // Funds realised and no deposit yet: the cancellation raises the refund, the issuer obliged (FD-REF-02).
-  if (route.action === "application_cancel" && FUNDED_STATES.includes(app.state)) {
+  if (route.action === "application_cancel" && (FUNDED_STATES.includes(app.state) || app.state === "BOOKED")) {
     let refund: Json;
     [state, refund] = raiseRefund(kit, state, app, "INVESTOR_CANCELLATION");
     const held = state.applications[app.applicationId] as ApplicationRecord;
@@ -498,18 +564,23 @@ function actionRules(kit: Kit, state: FdState, route: FdRoute, app: ApplicationR
   switch (route.action) {
     case "eligibility_check": {
       const problem = consentProblem(state, kit, msg.consentId, "ELIGIBILITY_CHECK");
-      return problem ? refused("journey.consent", WORKBENCH_CODES.JOURNEY_REFUSED, problem, "/message/consentId") : null;
+      return problem ? refused("journey.consent", WORKBENCH_CODES.CONSENT_REFUSED, problem, "/message/consentId") : null;
     }
     case "kyc_initiate": {
       const problem = consentProblem(state, kit, msg.consentId, "KYC");
-      if (problem) return refused("journey.consent", WORKBENCH_CODES.JOURNEY_REFUSED, problem, "/message/consentId");
+      if (problem) return refused("journey.consent", WORKBENCH_CODES.CONSENT_REFUSED, problem, "/message/consentId");
       const parties: Json[] = (app.snapshot as Json)?.parties ?? [];
       if (!parties.some((p) => p.partyId === msg.partyId)) return refused("journey.object-unknown", WORKBENCH_CODES.OBJECT_UNKNOWN, `party ${String(msg.partyId)} is not on the application`, "/message/partyId");
+      // The KYC method must be one the scheme accepts (kycMethodsAccepted); none declared means any.
+      const methods: string[] = (kit.fixtures.schemes.find((s) => s.schemeId === (app.snapshot as Json)?.schemeId)?.capabilities as Json)?.kycMethodsAccepted ?? [];
+      if (methods.length > 0 && typeof msg.method === "string" && !methods.includes(msg.method)) {
+        return refused("journey.quote-request", WORKBENCH_CODES.JOURNEY_REFUSED, `KYC method ${msg.method} is not accepted on this scheme`, "/message/method");
+      }
       return null;
     }
     case "account_link": {
       const problem = consentProblem(state, kit, msg.consentId, "ACCOUNT_VERIFICATION");
-      if (problem) return refused("journey.consent", WORKBENCH_CODES.JOURNEY_REFUSED, problem, "/message/consentId");
+      if (problem) return refused("journey.consent", WORKBENCH_CODES.CONSENT_REFUSED, problem, "/message/consentId");
       const held = established(app, "/fundingAccount");
       const reopened = ((app.snapshot as Json)?.actionRequired ?? []).some((a: Json) => a.actionType === "VERIFY_ACCOUNT");
       if (held !== undefined && !reopened && !jsonEqual(held, accountIdentity(msg.account))) {
@@ -791,7 +862,8 @@ function acceptRequest(kit: Kit, _state: FdState, route: FdRoute, app: Applicati
       if (Array.isArray(snap.actionRequired)) changes.actionRequired = undefined;
       const vkyc = (Array.isArray(snap.stageStatus) ? snap.stageStatus : []).find((s: Json) => s?.stage === "VKYC");
       if (vkyc) changes.stageStatus = upsertStage(snap.stageStatus, stageEntry("VKYC", vkyc.partyId, "SKIPPED", kit.timestamp(), undefined, vkyc.mode));
-      return bump(kit, app, changes, FUNDED_STATES.includes(app.state) ? "REFUND_PENDING" : "CANCELLED", validTill);
+      // After booking (sameDayCancellationAfterBooking, before valueDate) the money goes back too.
+      return bump(kit, app, changes, FUNDED_STATES.includes(app.state) || app.state === "BOOKED" ? "REFUND_PENDING" : "CANCELLED", validTill);
     }
     default:
       return bump(kit, app, {}, undefined, validTill);
@@ -821,7 +893,16 @@ export function issuerObserveReceipt(kit: Kit, state: FdState, route: FdRoute, i
     const code = isRecord(b) && isRecord(b.error) ? ` ${String(b.error.code)}` : "";
     return `HTTP ${status ?? "?"} ${String(ack ?? "no ack")}${code}`;
   };
-  if (body?.message?.ack?.status === "NACK" && delivered.expectError === undefined) {
+  // A webhook sent to be refused: the app must NACK it, with an error matching the expectation.
+  if (delivered.expectError !== undefined) {
+    const nack = body?.message?.ack?.status === "NACK";
+    const e = isRecord(body.error) ? body.error : undefined;
+    if (!nack) {
+      findings.push(makeFinding(kit, "app.expected-refusal", route, `${route.action} ${id} was sent to be refused (${delivered.expectError}); the investor app acknowledged it`, { messageId: id, fieldPath: "/message/ack/status" }));
+    } else if (!refusalMatches(delivered.expectError, e)) {
+      findings.push(makeFinding(kit, "app.expected-refusal", route, `${route.action} ${id} was sent to be refused (${delivered.expectError}); the investor app refused it with ${String(e?.code)} ${String(e?.reason ?? "")}`.trim(), { messageId: id, fieldPath: "/error" }));
+    }
+  } else if (body?.message?.ack?.status === "NACK") {
     const e = isRecord(body.error) ? body.error : {};
     findings.push(
       makeFinding(kit, "app.acknowledgement", route, `the investor app refused ${route.action} ${id}, a correct ${route.kind}, with ${String(e.code)}: ${String(e.message ?? "")}`, {
@@ -889,6 +970,9 @@ function appCorrelation(app: Json, quoteId: string | undefined, depositId?: stri
 }
 
 export async function issuerDraft(kit: Kit, state: FdState, route: FdRoute, req: DraftRequest): Promise<Drafted> {
+  // Servicing and grievance callbacks and the deposit's lifecycle webhooks are drafted in servicing.ts.
+  if (route.kind === "callback" && SERVICING_CALLBACKS.has(route.action)) return issuerServicingCallback(kit, state, route, requestRecord(state, route.inReplyTo as string, req.answering), req);
+  if (route.kind === "webhook" && SERVICING_WEBHOOKS.has(route.action)) return issuerServicingWebhook(kit, state, route, req);
   if (route.kind === "callback") return issuerCallback(kit, state, route, req);
   if (route.kind === "webhook" && route.caller === "DEPOSIT_ISSUER") return issuerWebhook(kit, state, route, req);
   if (route.kind === "request" && route.mode === "SYNC" && route.callee === "DEPOSIT_ISSUER") return issuerSyncAnswer(kit, state, route, req);
@@ -925,6 +1009,18 @@ function issuerCallback(kit: Kit, stateIn: FdState, route: FdRoute, req: DraftRe
     if (holder) eligibility.prefilledParties = [partyForResponse(holder)];
     const snapshot = applyObligation(kit, { ...app.snapshot, state: "KYC_COMPLETE", eligibility }, state.quotes[app.quoteId as string]?.validTill);
     app = { ...app, state: "KYC_COMPLETE", snapshot };
+    state = putApplication(state, app);
+  }
+
+  // A BLOCKED outcome: the issuer will not proceed; the blockReason (and its remedy) only where disclosed.
+  if (route.action === "on_eligibility_check" && !refusal && req.userInputs?.eligibilityStatus === "BLOCKED") {
+    const reason = typeof req.userInputs.blockReason === "string" && req.userInputs.blockReason ? req.userInputs.blockReason : undefined;
+    const eligibility: Json = { status: "BLOCKED", determinedAt: kit.timestamp() };
+    if (reason) {
+      eligibility.blockReason = reason;
+      eligibility.remedy = (req.userInputs.remedy as string | undefined) ?? "Visit a branch of the issuer to review your relationship";
+    }
+    app = { ...app, snapshot: { ...app.snapshot, eligibility } };
     state = putApplication(state, app);
   }
 
@@ -1048,25 +1144,31 @@ async function issuerWebhook(kit: Kit, stateIn: FdState, route: FdRoute, req: Dr
   let next: ApplicationRecord;
   switch (route.action) {
     case "on_kyc_status": {
-      requireState(app, ["KYC_PENDING", "FUNDED", "VERIFICATION_PENDING"], route.action, req.scenario);
+      // ACTION_REQUIRED with COMPLETE_VKYC open: video KYC before funding (vkycSequencing BEFORE_FUNDING).
+      const vkycBefore = app.state === "ACTION_REQUIRED" && (Array.isArray(snap.actionRequired) ? snap.actionRequired : []).some((a: Json) => a?.actionType === "COMPLETE_VKYC");
+      if (!vkycBefore) requireState(app, ["KYC_PENDING", "FUNDED", "VERIFICATION_PENDING"], route.action, req.scenario);
       const status = (inputs.kycStatus as string | undefined) ?? "COMPLETED";
-      if (status !== "COMPLETED") throw new EngineError(`on_kyc_status drafts a COMPLETED outcome; ${status} is not supported yet`);
+      if (!["COMPLETED", "REJECTED", "FAILED"].includes(status)) throw new EngineError(`on_kyc_status drafts COMPLETED, REJECTED or FAILED; ${status} is not supported`);
+      const passed = status === "COMPLETED";
       const assertions: Json[] = structuredClone(snap.kycAssertions ?? []);
       const open = [...assertions].reverse().find((a) => a.status !== "COMPLETED");
       const holder = (snap.parties ?? []).find((p: Json) => p.role === "HOLDER");
-      const isVkyc = ["FUNDED", "VERIFICATION_PENDING"].includes(app.state);
+      const isVkyc = vkycBefore || ["FUNDED", "VERIFICATION_PENDING"].includes(app.state);
       const assertion: Json = {
         assertionId: open?.assertionId ?? kit.mint("KYC"),
         partyId: open?.partyId ?? holder?.partyId ?? "PTY-1",
         method: open?.method ?? "ISSUER_HOSTED",
         performedBy: kit.self.subscriberId,
         performedAt: kit.timestamp(),
-        status: "COMPLETED",
-        acceptedByIssuer: true,
+        status,
+        acceptedByIssuer: passed,
         isVkyc,
       };
+      if (!passed) assertion.rejectionReason = status === "REJECTED" ? "KYC_REJECTED" : "KYC_FAILED";
       const rest = assertions.filter((a) => a.assertionId !== assertion.assertionId);
-      next = bump(kit, app, { kycAssertions: [...rest, assertion] }, isVkyc ? "FUNDED" : "KYC_COMPLETE", validTill);
+      // A failed or rejected outcome leaves the state for the issuer's next move (a refund after funding).
+      const after = vkycBefore ? "KYC_COMPLETE" : isVkyc ? "FUNDED" : "KYC_COMPLETE";
+      next = bump(kit, app, { kycAssertions: [...rest, assertion], ...(vkycBefore && passed ? { actionRequired: undefined } : {}) }, passed ? after : app.state, validTill);
       message.kycAssertion = assertion;
       break;
     }
@@ -1105,8 +1207,11 @@ async function issuerWebhook(kit: Kit, stateIn: FdState, route: FdRoute, req: Dr
       const vkyc = (Array.isArray(snap.stageStatus) ? snap.stageStatus : []).find((s: Json) => s?.stage === "VKYC");
       if (target === "REJECTED") {
         const code = inputs.rejectionCode;
-        if (typeof code !== "string") throw new EngineError("a REJECTED state must carry a coded reason: userInputs.rejectionCode");
-        changes.rejection = fdError(kit, { code, message: (inputs.rejectionMessage as string | undefined) ?? kit.catalogue.get(code).meaning, fieldPath: (inputs.fieldPath as string | undefined) ?? "/message" });
+        // Without a rejectionCode, a REJECTED after an eligibility BLOCKED derives its rejection from the block.
+        const blocked = snap.eligibility?.status === "BLOCKED" ? snap.eligibility : undefined;
+        if (typeof code === "string") changes.rejection = fdError(kit, { code, message: (inputs.rejectionMessage as string | undefined) ?? kit.catalogue.get(code).meaning, fieldPath: (inputs.fieldPath as string | undefined) ?? "/message" });
+        else if (blocked) changes.rejection = blockedRejection(kit, blocked);
+        else throw new EngineError("a REJECTED state must carry a coded reason: userInputs.rejectionCode");
       } else if (target === "VERIFICATION_PENDING") {
         // Funds realised, VKYC outstanding (vkycSequencing AFTER_FUNDING): the VKYC stage says who owes the next move.
         requireState(app, ["FUNDED"], `${route.action} to VERIFICATION_PENDING`, req.scenario);
@@ -1134,13 +1239,17 @@ async function issuerWebhook(kit: Kit, stateIn: FdState, route: FdRoute, req: Dr
       const vkycOpen = FUNDED_STATES.includes(app.state);
       const holder = (snap.parties ?? []).find((p: Json) => p.role === "HOLDER");
       const deadline = istTimestamp(addDuration(kit.now(), vkycOpen ? "PT48H" : "PT24H"));
+      // Video KYC is the action after funding, or before it when the step asks for COMPLETE_VKYC.
+      const vkycAction = vkycOpen || inputs.actionRequired === "COMPLETE_VKYC";
       const actions: Json[] = Array.isArray(inputs.actionRequired)
         ? structuredClone(inputs.actionRequired as Json[])
-        : vkycOpen
+        : vkycAction
           ? [
               {
                 actionType: "COMPLETE_VKYC",
-                description: "Complete the video KYC call on the issuer's page. The deposit is booked once it is done; if the window lapses, the money is refunded.",
+                description: vkycOpen
+                  ? "Complete the video KYC call on the issuer's page. The deposit is booked once it is done; if the window lapses, the money is refunded."
+                  : "Complete the video KYC call on the issuer's page before you fund the deposit.",
                 obligedParty: "A-01 investor",
                 deadline,
                 reference: kit.mint("VKYC"),
@@ -1236,7 +1345,7 @@ function bookDeposit(kit: Kit, state: FdState, app: ApplicationRecord, quote: Qu
     rate: structuredClone(q.interestRate),
     effectiveYield: structuredClone(q.effectiveYield),
     tenure: structuredClone(q.tenure),
-    compounding: structuredClone(scheme.compounding ?? { frequency: "QUARTERLY", dayCountConvention: "ACT_365", roundingRule: "HALF_UP_TO_PAISA" }),
+    compounding: structuredClone(scheme.compounding ?? DEFAULT_COMPOUNDING),
     payoutFrequency: q.payoutFrequency,
     bookingDate,
     valueDate,
@@ -1396,8 +1505,13 @@ async function issuerSyncAnswer(kit: Kit, state: FdState, route: FdRoute, req: D
       message = { kycStanding: standing };
       break;
     }
-    default:
-      throw new EngineError(`the SYNC answer to ${route.action} is not drafted by this engine version`);
+    default: {
+      const s = issuerServicingSync(kit, next, route.action, record, reqMsg);
+      if (!s) throw new EngineError(`the SYNC answer to ${route.action} is not drafted by this engine version`);
+      message = s.message;
+      correlation = s.correlation;
+      next = s.state;
+    }
   }
   const body: Json = {
     context: echoContext(kit, reqCtx, isGet),
@@ -1405,6 +1519,35 @@ async function issuerSyncAnswer(kit: Kit, state: FdState, route: FdRoute, req: D
     message,
   };
   return { state: next, body, pathParams: record.pathParams ?? {}, httpStatus: 200 };
+}
+
+/**
+ * The rejection after an eligibility BLOCKED: REJECTED "with the matching RejectionReason where a
+ * blockReason was disclosed". The spec registers no code for the block reasons, so the reason's
+ * registered code is used where one exists, and the workbench code FD-PWB-0041 otherwise.
+ */
+function blockedRejection(kit: Kit, eligibility: Json): Json {
+  const reason = typeof eligibility.blockReason === "string" ? eligibility.blockReason : undefined;
+  const registered = reason ? kit.catalogue.codesForReason(reason)[0] : undefined;
+  const message = reason ? `the issuer will not proceed: ${reason}` : "the issuer will not proceed with this investor";
+  if (registered) return fdError(kit, { code: registered, message, fieldPath: "/message/eligibility" });
+  const error: Json = { code: WORKBENCH_CODES.ELIGIBILITY_BLOCKED, class: "ELIGIBILITY", message, obligedParty: "N-01 INVESTOR_APP", retryable: false, fieldPath: "/message/eligibility/status" };
+  if (reason) error.reason = reason;
+  if (typeof eligibility.remedy === "string") error.remedy = eligibility.remedy;
+  return error;
+}
+
+/**
+ * A BOOKED application the investor may still cancel: the scheme declares
+ * sameDayCancellationAfterBooking.allowed, and the deposit's valueDate has not come.
+ */
+function cancellableAfterBooking(kit: Kit, state: FdState, app: ApplicationRecord): boolean {
+  if (app.state !== "BOOKED") return false;
+  const snap = app.snapshot as Json;
+  const caps = (kit.fixtures.schemes.find((s) => s.schemeId === snap?.schemeId)?.capabilities ?? {}) as Json;
+  if (caps.sameDayCancellationAfterBooking?.allowed !== true) return false;
+  const valueDate = (app.quoteId ? state.engine.quoteMeta[app.quoteId]?.valueDate : undefined) as string | undefined;
+  return valueDate === undefined || istDate(kit.now()) < valueDate;
 }
 
 function nextActionFor(state: string): string {
@@ -1428,9 +1571,11 @@ export async function buildQuote(kit: Kit, request: Json): Promise<[Json, { valu
   const now = kit.now();
   const terms = request.depositTerms;
   const valueDate = addDays(istDate(now), 1);
-  const pp = price.pricePoint;
-  const maturity = scaleHalfUp(toPaise(pp.maturityAmount), toPaise(terms.principal.amount), toPaise(pp.principal));
   const scheme = price.scheme as Json;
+  // The spec's normative computation (Compounding), on the scheme's own basis.
+  const basis = (scheme.compounding ?? DEFAULT_COMPOUNDING) as CompoundingBasis;
+  const maturityDate = addTenure(valueDate, terms.tenure);
+  const maturity = runInterest(toPaise(terms.principal.amount), String(price.bucket.interestRate.value), basis, terms.payoutFrequency, valueDate, maturityDate).maturity;
   const quote: Json = {
     quoteId: kit.mint("QT"),
     issuerSubscriberId: kit.self.subscriberId,
@@ -1441,8 +1586,9 @@ export async function buildQuote(kit: Kit, request: Json): Promise<[Json, { valu
     payoutFrequency: terms.payoutFrequency,
     customerCategory: category,
     interestRate: structuredClone(price.bucket.interestRate),
-    effectiveYield: structuredClone(price.bucket.effectiveYield),
-    projectedMaturityDate: addTenure(valueDate, terms.tenure),
+    // Computed, not copied from the rate card, so it always agrees with the rate and basis quoted.
+    effectiveYield: { value: effectiveYield(String(price.bucket.interestRate.value), basis, terms.payoutFrequency), basis: "PER_ANNUM" },
+    projectedMaturityDate: maturityDate,
     projectedMaturityAmount: { amount: fromPaise(maturity), currency: "INR", minorUnits: 2 },
     interestScheduleProjection: [],
     taxProjection: {

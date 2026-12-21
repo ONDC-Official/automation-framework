@@ -290,7 +290,7 @@ describe("scenario 102: consent withdrawn after booking (either role under test)
     const x = await pair.request("consent_withdraw", { userInputs: { withdrawnBy: "fd.exampledistributor.in" } });
     expect(rules(x.workbenchFindings)).toEqual(["journey.consent"]);
     expect(x.workbenchFindings[0]).toMatchObject({ fieldPath: "/message/withdrawnBy", requirementIds: expect.arrayContaining(["FD-CON-05", "FD-CON-07"]) });
-    expect(x.answer?.body.message).toMatchObject({ consent: { state: "GRANTED" }, consequences: [], error: { code: "FD-PWB-0040" } });
+    expect(x.answer?.body.message).toMatchObject({ consent: { state: "GRANTED" }, consequences: [], error: { code: "FD-PWB-0042" } });
     expect(pair.issuer.state.engine.consents[x.request.pathParams.consentId as string]?.state).toBe("GRANTED");
   });
 });
@@ -311,7 +311,7 @@ describe("kyc_status_read: consent-gated, and a KycStanding that holds together"
     const account = Object.values(pair.app.state.engine.consents).find((c) => c.purpose === "ACCOUNT_VERIFICATION")?.consentId as string;
     const wrong = await pair.issuer.engine.observe(pair.issuer.state, { body: { ...read.body, message: { ...read.body.message, consentId: account } }, action: "kyc_status_read", pathParams: read.pathParams });
     expect(rules(wrong.findings)).toEqual(["journey.consent"]);
-    expect(wrong.verdict?.error).toMatchObject({ code: "FD-PWB-0040", fieldPath: "/message/consentId" });
+    expect(wrong.verdict?.error).toMatchObject({ code: "FD-PWB-0042", fieldPath: "/message/consentId" });
     const elsewhere = await pair.issuer.engine.observe(pair.issuer.state, { body: read.body, action: "kyc_status_read", pathParams: { issuerSubscriberId: "fd.otherbank.in" } });
     expect(rules(elsewhere.findings)).toEqual(["context.addressing"]);
   });
