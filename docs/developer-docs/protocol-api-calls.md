@@ -5,26 +5,27 @@
 ONDC's protocol is structured as two distinct layers: an open base layer (Beckn) and an ONDC network extension on top of it.
 
 ```mermaid
-block-beta
-    columns 1
-    block:ext
-        columns 3
-        extTitle["<b>ONDC Network Extension Layer</b>: rules and services for the ONDC network"]:3
-        e1["Domain API contracts"] e2["Network policies"] e3["IGM"]
-        e4["RSF"] e5["Network Observability"] e6["Registry"]
+flowchart TB
+    subgraph EXT["<b>ONDC Network Extension Layer</b> — rules &amp; services for the ONDC network"]
+        direction LR
+        e1["Domain API<br/>contracts"]
+        e2["Network<br/>policies"]
+        e3["IGM"]
+        e4["RSF"]
+        e5["Network<br/>Observability"]
+        e6["Registry"]
     end
-    space
-    block:beckn
-        columns 3
-        bTitle["<b>Beckn Protocol</b>: the open base layer"]:3
-        b1["Core APIs"] b2["Core schema"] b3["Communication protocol"]
-        b4["Authentication"] b5["Domain taxonomy"] space
+    subgraph BECKN["<b>Beckn Protocol</b> — the open base layer"]
+        direction LR
+        b1["Core<br/>APIs"]
+        b2["Core<br/>schema"]
+        b3["Communication<br/>protocol"]
+        b4["Authentication"]
+        b5["Domain<br/>taxonomy"]
     end
-    ext -- "builds on" --> beckn
-    style ext fill:#0081cc14,stroke:#0081cc,stroke-width:1.5px
-    style beckn fill:#64748b14,stroke:#64748b,stroke-width:1.5px
-    style extTitle fill:none,stroke:none
-    style bTitle fill:none,stroke:none
+    EXT == "builds on" ==> BECKN
+    style EXT fill:#0081cc14,stroke:#0081cc,stroke-width:1.5px
+    style BECKN fill:#64748b14,stroke:#64748b,stroke-width:1.5px
 ```
 
 **Beckn — the base layer.** [Beckn](https://becknprotocol.io/) is an open-source, domain-agnostic protocol for decentralized commerce. It defines the **Core APIs** (transaction APIs modeled after the order lifecycle — `search`, `select`, `init`, `confirm`, `status`, `track`, `update`, `cancel` — and their callbacks `on_search`, `on_select`, etc., plus supporting APIs like `rating` and `support`), the **Core Schema** (the data model: `Order`, `Item`, `Provider`, `Fulfillment`, `Payment`, `Billing`, …), the **Communication Protocol** (how APIs are called — async, server-to-server, ACK-based), **Authentication** (how participants sign and verify messages) and a **Domain Taxonomy** for industry-specific attributes. Beckn is transport-layer-agnostic; HTTP is the common implementation but not mandated.

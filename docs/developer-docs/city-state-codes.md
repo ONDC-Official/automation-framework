@@ -23,7 +23,7 @@ A few rules to remember:
 - Several cities and towns can share one STD code. The code identifies the area, not one exact town.
 - State codes are two-letter codes, used in address and location fields where a state code is expected.
 
-The official source is the [ONDC city & state codes sheet](https://docs.google.com/spreadsheets/d/12A_B-nDtvxyFh_FWDfp85ss2qpb65kZ7/edit?usp=sharing&ouid=118227851397691643336&rtpof=true&sd=true), linked from [ONDC-Official/developer-docs](https://github.com/ONDC-Official/developer-docs/blob/main/City-codes.md). The sheet also has a full **pincode → city → STD code** mapping (over 20,000 pincodes), which is too large to list here.
+The official source is the [ONDC city & state codes sheet](https://docs.google.com/spreadsheets/d/12A_B-nDtvxyFh_FWDfp85ss2qpb65kZ7/edit?usp=sharing&ouid=118227851397691643336&rtpof=true&sd=true). The sheet also has a full **pincode → city → STD code** mapping (over 20,000 pincodes), which is too large to list here.
 
 ---
 

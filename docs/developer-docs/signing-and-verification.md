@@ -2,6 +2,8 @@
 
 > Every request and callback on the ONDC network is signed with the sender's Ed25519 private key and verified by the receiver using the sender's public key fetched from the Registry. This is how the network establishes who sent a message and that it was not tampered with in transit.
 
+> **Try it live:** use the [Signature Playground](/developer-guide/docs/auth-tool-playground) to generate and verify signatures and build the `Authorization` header by hand before you wire signing into your stack.
+
 ---
 
 ## Key Pairs
@@ -77,7 +79,7 @@ Authorization: Signature
 Example header:
 
 ```text
-Signature keyId="buyer-app.ondc.org|207|ed25519",algorithm="ed25519",created="1641287875",expires="1641291475",headers="(created) (expires) digest",signature="fKQWvXhln4UdyZdL87ViXQObdBme0dHnsclD2LvvnHoNxIgcvAwUZOmwAnH5QKi9Upg5tRaxpoGhCFGHD+d+Bw=="
+Signature keyId="example-buyer.com|207|ed25519",algorithm="ed25519",created="1641287875",expires="1641291475",headers="(created) (expires) digest",signature="fKQWvXhln4UdyZdL87ViXQObdBme0dHnsclD2LvvnHoNxIgcvAwUZOmwAnH5QKi9Upg5tRaxpoGhCFGHD+d+Bw=="
 ```
 
 The `keyId` tells the receiver which NP sent the request (`subscriber_id`) and which registered key to verify against (`unique_key_id`). The signature travels in the `Authorization` header, never in the request body.

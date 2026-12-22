@@ -223,7 +223,7 @@ You can also use the **ONDC header generation utility** to simplify this process
 
 ---
 
-### I'm facing signature verification issues with the Reference Apps or Mock Servers. How do I resolve this?
+### I'm facing signature verification issues with the Reference Apps. How do I resolve this?
 
 Check the following common causes:
 
@@ -381,7 +381,7 @@ Yes. Caching lookup responses can significantly improve performance. However, re
 **Expected header format:**
 
 ```
-Signature keyId="buyer-app.ondc.org|207|ed25519",algorithm="ed25519",created="1641287875",expires="1641291475",headers="(created) (expires) digest",signature="fKQWvXhln4UdyZdL87ViXQObdBme0dHnsclD2LvvnHoNxIgcvAwUZOmwAnH5QKi9Upg5tRaxpoGhCFGHD+d+Bw=="
+Signature keyId="example-buyer.com|207|ed25519",algorithm="ed25519",created="1641287875",expires="1641291475",headers="(created) (expires) digest",signature="fKQWvXhln4UdyZdL87ViXQObdBme0dHnsclD2LvvnHoNxIgcvAwUZOmwAnH5QKi9Upg5tRaxpoGhCFGHD+d+Bw=="
 ```
 
 ---
