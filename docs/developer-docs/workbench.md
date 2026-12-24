@@ -6,7 +6,7 @@ The ONDC Workbench is the shared integration test bench that Network Participant
 
 Rather than a single tool, the Workbench is the set of ONDC-provided testing capabilities an integrator works through during onboarding:
 
-- **Flow execution** against mock servers and reference applications so flows can be driven without a live counterparty.
+- **Flow execution** against reference applications so flows can be driven without a live counterparty.
 - **Log capture and validation** of all enabled APIs for a given scenario, which produce the records used for debugging, validation, and certification.
 - **Report and conformance output** that demonstrates an application's flows and compliance with the ONDC protocol.
 
@@ -22,18 +22,17 @@ Each environment is separate: participants must onboard and subscribe to each on
 
 ## Who uses it
 
-Every NP integrating as a BAP or BPP uses the Workbench. To certify for a domain, an NP must test its application against both buyer and seller reference applications for that domain and complete log verification. Testing tooling such as Pramaan, mock servers, reference apps, and the log validation utility are the building blocks an NP works through here.
+Every NP integrating as a BAP or BPP uses the Workbench. To certify for a domain, an NP must test its application against both buyer and seller reference applications for that domain and complete log verification. Testing tooling such as the reference apps and the log validation utility are the building blocks an NP works through here.
 
 ## Typical workflow
 
 1. Subscribe to the staging environment and configure your application.
-2. Drive the required flows against mock servers or reference apps for your domain.
+2. Drive the required flows against the reference apps for your domain.
 3. Capture logs for each enabled API and validate them with the log validation utility.
 4. Submit logs for review (commonly by forking the verification-logs repository and raising a pull request).
 5. Pass conformance, give the staging demo, then get whitelisted and promote to pre-prod for final validation before go-live.
 
 ## Related tools
 
-- **Pramaan** - automation tool for validating flows through automated checks and simulated scenarios.
-- **Mock Servers** - reference BAP/BPP endpoints for testing flows without a live counterparty.
+- **Reference Apps** - reference BAP/BPP applications for exercising flows without a live counterparty.
 - **Log Validation Utility** - validates request/response logs across domains.

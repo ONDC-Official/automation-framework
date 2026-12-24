@@ -41,14 +41,17 @@ The Gateway is used only for `search`. Every other call goes directly between th
 
 ## Where to Go Next
 
-| To Learn About | See |
-| --- | --- |
-| How a complete transaction works, the protocol architecture, subscription and signing | [Protocol](/developer-guide/docs/protocol) |
-| Every API, the `context` object and payload structure | [API Reference](/developer-guide/docs/api-reference) |
-| Creating and verifying the `Authorization` header | [Signing & Verification](/developer-guide/auth-tools) |
-| Signing and encryption keys | [Keys & Encryption](/developer-guide/docs/keys-and-encryption) |
-| The Registry, lookup and the Gateway | [Registry & Gateway](/developer-guide/docs/registry-gateway) |
-| Pushing transaction logs to ONDC | [Network Observability](/developer-guide/docs/network-observability) |
-| City codes for `context.city` | [City & State Codes](/developer-guide/docs/city-state-codes) |
-| `NACK` error codes | [Core Error Codes](/developer-guide/docs/error-codes) |
-| Flows, payloads and rules of a specific domain | **Explore by Domain** |
+> The one-page map of the whole guide — every concept, role, API and reference in one place — is the **[Cheat Sheet](/developer-guide/docs/cheat-sheet)**. Start there if you want the full picture at a glance.
+
+Otherwise, follow the path in order:
+
+| Step | To Learn About | See |
+| --- | --- | --- |
+| 1 | Signing and encryption keys, and how identity works on the network | [Signing & Verification → Key Pairs](/developer-guide/docs/signing-and-verification) |
+| 2 | Creating and verifying the `Authorization` header (hands-on) | [Signature Playground](/developer-guide/docs/auth-tool-playground) |
+| 3 | How a complete transaction works and the protocol architecture | [Protocol](/developer-guide/docs/protocol-context) |
+| 4 | Every API, the `context` object and payload structure | [API Reference](/developer-guide/docs/api-reference) |
+| 5 | The Registry, lookup and the Gateway | [Registry](/developer-guide/docs/registry) · [Gateway](/developer-guide/docs/gateway) |
+| 6 | Pushing transaction logs to ONDC | [Network Observability](/developer-guide/docs/network-observability) |
+| 7 | City codes, `NACK` error codes and other lookups | [Cheat Sheet](/developer-guide/docs/cheat-sheet) |
+| 8 | Flows, payloads and rules of a specific domain | **Explore by Domain** |

@@ -38,7 +38,5 @@ On a closed platform, a seller reaches only that platform's buyers. On ONDC, eve
 | Resource | URL |
 | --- | --- |
 | **ONDC GitHub (Official)** | [github.com/ONDC-Official](https://github.com/ONDC-Official) |
-| **Protocol Specs** | [github.com/ONDC-Official/automation-specifications](https://github.com/ONDC-Official/automation-specifications) |
-| **Network Extension Layer** | [github.com/ONDC-Official/protocol-network-extension](https://github.com/ONDC-Official/protocol-network-extension) |
-| **Signing & Verification** | [developer-docs/registry/signing-verification.md](https://github.com/ONDC-Official/developer-docs/blob/main/registry/signing-verification.md) |
+| **Signing & Verification** | [Signing & Verification](/developer-guide/docs/signing-and-verification) |
 | **ONDC Portal** | [portal.ondc.org](https://portal.ondc.org) |
