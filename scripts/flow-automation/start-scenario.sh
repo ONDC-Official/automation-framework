@@ -40,6 +40,8 @@ DRIVE=0
 DRIVE_TIMEOUT=900
 POLL_INTERVAL=5
 START_INPUTS="{}"   # from --inputs-file, for the flow's first step
+DECLARATION_FILE="" # FD: the capability declaration (JSON) the session's flows are generated from
+FD_DOMAIN="ONDC:FIS14:FD"
 STEPS_JSON="{}"     # from --inputs-file, keyed per step, used by --drive
 
 usage() {
@@ -59,6 +61,10 @@ Optional:
   --env ENV               environment                    (default: PRE-PRODUCTION)
   --user-id ID            associates the session with a user
   --inputs-file FILE      values to feed the flow's input steps; see below
+  --declaration FILE      FD (ONDC:FIS14:FD) only, required there: the participant's capability
+                          declaration (JSON). FD has no fixed flows; the session's flows are
+                          generated from it, so --flow-id names a generated flow (fdg_...) and is
+                          checked against the new session. Its participant.subscriberId is sent too.
   --drive                 don't stop after starting — keep polling and answer every
                           input step until the flow completes
   --drive-timeout SECONDS give up driving after this long (default: 900)
@@ -135,6 +141,7 @@ while [[ $# -gt 0 ]]; do
         --env)            need_value "$1" "${2:-}"; ENVIRONMENT="$2";    shift 2 ;;
         --user-id)        need_value "$1" "${2:-}"; USER_ID="$2";        shift 2 ;;
         --inputs-file)    need_value "$1" "${2:-}"; INPUTS_FILE="$2";    shift 2 ;;
+        --declaration)    need_value "$1" "${2:-}"; DECLARATION_FILE="$2"; shift 2 ;;
         --timeout)        need_value "$1" "${2:-}"; TIMEOUT="$2";        shift 2 ;;
         --drive-timeout)  need_value "$1" "${2:-}"; DRIVE_TIMEOUT="$2";  shift 2 ;;
         --poll-interval)  need_value "$1" "${2:-}"; POLL_INTERVAL="$2";  shift 2 ;;
@@ -278,6 +285,20 @@ if ! jq -e --arg d "$DOMAIN" --arg v "$VERSION" --arg u "$USECASE" \
 fi
 log "  domain/version/usecase ok"
 
+# ── FD: the declaration ───────────────────────────────────────────────────────
+FD_DECLARATION=""
+if [[ $DOMAIN == "$FD_DOMAIN" ]]; then
+    [[ -n $DECLARATION_FILE ]] \
+        || fail $EX_USAGE "declaration" "FD has no fixed flows: give --declaration FILE (the capability declaration the session's flows are generated from)."
+    [[ -r $DECLARATION_FILE ]] || fail $EX_USAGE "declaration" "Cannot read $DECLARATION_FILE."
+    FD_DECLARATION=$(jq -c . "$DECLARATION_FILE" 2>/dev/null) \
+        || fail $EX_USAGE "declaration" "$DECLARATION_FILE is not JSON."
+    jq -e '.participant.subscriberId | type == "string" and length > 0' <<<"$FD_DECLARATION" >/dev/null \
+        || fail $EX_USAGE "declaration" "$DECLARATION_FILE has no participant.subscriberId."
+    log "  FD: flows are generated from $DECLARATION_FILE; the flow id is checked against the new session"
+fi
+
+if [[ -z $FD_DECLARATION ]]; then
 # ── step 2: validate the flow id ──────────────────────────────────────────────
 log "→ validating flow id ..."
 api GET "$API_BASE/config/flows" -G \
@@ -325,6 +346,7 @@ if [[ $NP_TYPE == "BAP" && -n $FIRST_ACTION ]]; then
         warn "flow permission check did not answer (http $HTTP_STATUS) — continuing anyway"
     fi
 fi
+fi # not FD: steps 2 and 2b
 
 # ── dry-run stop point ────────────────────────────────────────────────────────
 if [[ $DRY_RUN -eq 1 ]]; then
@@ -369,9 +391,18 @@ session_payload=$(jq -n \
       difficulty_cache: {stopAfterFirstNack: true, timeValidations: true,
                          protocolValidations: true, useGateway: true, headerValidaton: true}}
      + (if $userId == "" then {} else {userId: $userId} end)')
+if [[ -n $FD_DECLARATION ]]; then
+    session_payload=$(jq --argjson d "$FD_DECLARATION" \
+        '. + {fdDeclaration: $d, subscriberId: $d.participant.subscriberId}' <<<"$session_payload")
+fi
 
 api POST "$API_BASE/sessions" -H "Content-Type: application/json" --data-binary "$session_payload" \
     || fail $EX_SESSION "create-session" "Request to $API_BASE/sessions failed (network/timeout)."
+if [[ $HTTP_STATUS != "201" && -n $FD_DECLARATION ]]; then
+    # A refused declaration: name its errors.
+    errs=$(jq -r '[.data.findings[]? | select(.level == "error") | "  - " + .scope + ": " + .message] | join("\n")' <<<"$HTTP_BODY" 2>/dev/null || true)
+    [[ -z $errs ]] || fail $EX_SESSION "create-session" "$(printf 'The declaration was refused:\n%s' "$errs")" "$HTTP_STATUS" "$HTTP_BODY"
+fi
 [[ $HTTP_STATUS == "201" ]] \
     || fail $EX_SESSION "create-session" "Session creation failed." "$HTTP_STATUS" "$HTTP_BODY"
 
@@ -390,7 +421,7 @@ api GET "$API_BASE/sessions" -G --data-urlencode "session_id=$SESSION_ID" \
     || fail $EX_SESSION "verify-session" "Could not read back session $SESSION_ID." "$HTTP_STATUS" "$HTTP_BODY"
 
 if ! jq -e --arg f "$FLOW_ID" '.flowConfigs | has($f)' <<<"$HTTP_BODY" >/dev/null 2>&1; then
-    present=$(jq -r '(.flowConfigs // {}) | keys | join(", ")' <<<"$HTTP_BODY" 2>/dev/null || echo "<none>")
+    present=$(jq -r '(.flowConfigs // {}) | to_entries | map("\n  - " + .key + (if .value.title then " (" + .value.title + ")" else "" end)) | join("")' <<<"$HTTP_BODY" 2>/dev/null || echo "<none>")
     fail $EX_SESSION "verify-session" \
         "Flow '$FLOW_ID' is not in session $SESSION_ID. Flows in the session: $present"
 fi
