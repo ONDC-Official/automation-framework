@@ -11,6 +11,8 @@
 #   target-dir         where to set it up (default ./ondc-workbench)
 #   --spec <branch>    automation-specifications branch to build the ONIX api-service
 #                      for (default draft-TRV11-2.1.0). One build serves one domain/version.
+#   --branch <repo>=<branch>   clone that repo at another branch, e.g. one with an open PR
+#                      (repeatable; studio-bootstrap.sh uses it)
 #   --skip-install     clone and configure only: no npm ci, no Go build, no ONIX build
 #   --skip-docker      don't pre-pull Mongo or pre-build the ONIX image (the first
 #                      `npm run dev` does it instead, which takes a few minutes)
@@ -55,7 +57,21 @@ die() {
 	exit 1
 }
 have() { command -v "$1" >/dev/null 2>&1; }
-usage() { sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//'; }
+set_branch() { # <repo>=<branch>: change the branch REPOS names for that repo
+	local repo="${1%%=*}" branch="${1#*=}" entry out="" found=0
+	case "$1" in ?*=?*) ;; *) die "--branch needs <repo>=<branch>, got '$1'" ;; esac
+	for entry in $REPOS; do
+		if [ "${entry%%:*}" = "$repo" ]; then
+			entry="$repo:$branch"
+			found=1
+		fi
+		out="$out$entry
+"
+	done
+	[ "$found" = 1 ] || die "--branch: '$repo' is not one of the workbench's repos"
+	REPOS="$out"
+}
 
 WARNINGS=""
 STEP="startup"
@@ -73,6 +89,12 @@ while [ $# -gt 0 ]; do
 		shift
 		;;
 	--spec=*) SPEC="${1#--spec=}" ;;
+	--branch)
+		[ $# -ge 2 ] || die "--branch needs <repo>=<branch>"
+		set_branch "$2"
+		shift
+		;;
+	--branch=*) set_branch "${1#--branch=}" ;;
 	--skip-install) SKIP_INSTALL=1 ;;
 	--skip-docker) SKIP_DOCKER=1 ;;
 	-h | --help)
@@ -89,6 +111,10 @@ done
 TARGET="${TARGET:-$PWD/ondc-workbench}"
 mkdir -p "$TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
+# Prefixes the ONIX container, image and compose project, so that two workbench folders
+# on one machine never pick up each other's build.
+WORKBENCH_NAME="$(basename "$TARGET" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//')"
+WORKBENCH_NAME="${WORKBENCH_NAME:-workbench}"
 OS="$(uname -s)"
 install_hint() { if [ "$OS" = Darwin ]; then echo "brew install $1"; else echo "$2"; fi; }
 
@@ -317,18 +343,21 @@ PORT=80
 SERVICE_NAME=$SERVICE_NAME
 DOMAIN=$DOMAIN
 DOMAIN_VERSION=$VERSION
+WORKBENCH_NAME=$WORKBENCH_NAME
 EOF
 	# The container listens on the same port it is published on, because it proxies to
 	# the workbench.localhost URLs it hands out. The ONIX_* overrides are what dev.js
 	# sets when the monitor fronts it; the defaults give the plain setup.
 	cat >"$ONIX/docker-compose.yml" <<'EOF'
+name: "${WORKBENCH_NAME}-onix"
 services:
   onix-server:
     platform: linux/amd64
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: "api-service-${SERVICE_NAME}"
+    image: "${WORKBENCH_NAME}-onix:${SERVICE_NAME}"
+    container_name: "${WORKBENCH_NAME}-api-service-${SERVICE_NAME}"
     # Defaults reproduce the plain setup; scripts/dev.js overrides them when the
     # workbench monitor runs in front (publish on 127.0.0.1:8080, self-calls via the host).
     ports:
